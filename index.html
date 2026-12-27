@@ -1831,6 +1831,7 @@ body{font-family:var(--mercury-font,Poppins),sans-serif}
 @media(max-width:600px){#quickViewDialog .quick-grid{grid-template-columns:minmax(0,1fr)}#quickViewDialog .quick-grid>img{height:min(36dvh,280px)}}
 #ai2 .card-mini-actions{display:flex!important;opacity:1;transform:none}
 #ai2 .mini-act-btn{width:34px;height:34px;padding:0;display:grid;place-items:center;background:#fff;color:#111}
+body[data-preview=true]::after{content:"MERCURY ÖNİZLEME · KAYIT YAPILMAZ";position:fixed;bottom:0;left:0;right:0;z-index:99999;text-align:center;background:#3b2170;color:white;font-size:11px;padding:3px;pointer-events:none}
 </style></head><body><div id="scrollProg"></div>
 <div class="ambient"></div>
 <div class="app">
@@ -1900,6 +1901,9 @@ Sana Özel
 'use strict';
 const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 const seller='https://popitry-seller-web.pages.dev/';
+const mercuryOrigin='https://popitry-mercur-admin.pages.dev';
+const previewMode=window.self!==window.top&&new URLSearchParams(location.search||'').get('preview')==='mercury';
+let baseSettings={},previewPatch=null;
 const $=selector=>document.querySelector(selector), main=$('#shop');
 const e=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc=encodeURIComponent, tl=n=>Number(n).toLocaleString('tr-TR',{style:'currency',currency:'TRY'}), cents=n=>Math.round(100*Number(n));
@@ -1924,6 +1928,7 @@ function count(){
  const n=cart.reduce((s,i)=>s+Number(i.quantity),0);$('#cartCount').textContent=n;$('#cartCount').hidden=!n;
 }
 async function request(path,method='GET',body){
+ if(previewMode&&method!=='GET')throw Error('Önizleme modunda veri değiştirilemez.');
  const headers={};if(token)headers.authorization='Bearer '+token;
  if(body)headers['content-type']='application/json';
  const res=await fetch(api+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -1931,6 +1936,29 @@ async function request(path,method='GET',body){
  if(res.status===401&&token){clearAccount();location.hash='login'}
  if(!res.ok||data.success===false)throw Error(data.message||'İşlem tamamlanamadı.');
  return data;
+}
+function validatedPreview(data){
+ if(!data||data.type!=='popitry-preview-settings'||!data.homeHeader||typeof data.homeHeader!=='object')return null;
+ const h=data.homeHeader,header={},rawTheme=data.theme||{},theme={};
+ for(const k of ['brandName','searchPlaceholder','webAnnouncementText','webLogoUrl','webFaviconUrl'])if(typeof h[k]==='string')header[k]=h[k].slice(0,500);
+ for(const k of ['showFavorites','showNotifications','showCart'])if(typeof h[k]==='boolean')header[k]=h[k];
+ if(Array.isArray(h.webWidgetOrder))header.webWidgetOrder=h.webWidgetOrder.filter(k=>typeof k==='string').slice(0,13);
+ for(const k of ['primaryColor','secondaryColor','accentColor'])if(/^#[0-9a-f]{6}$/i.test(rawTheme[k]||''))theme[k]=rawTheme[k];
+ for(const k of ['buttonRadius','cardRadius'])if(typeof rawTheme[k]==='number'&&Number.isFinite(rawTheme[k])&&rawTheme[k]>=0&&rawTheme[k]<=80)theme[k]=rawTheme[k];
+ if(typeof rawTheme.darkModeEnabled==='boolean')theme.darkModeEnabled=rawTheme.darkModeEnabled;
+ if(['Inter','Poppins','Roboto','Arial','system-ui'].includes(rawTheme.fontFamily))theme.fontFamily=rawTheme.fontFamily;
+ return {homeHeader:header,theme};
+}
+function withPreview(settings){
+ return previewMode&&previewPatch?{...settings,homeHeader:{...settings.homeHeader,...previewPatch.homeHeader},theme:{...settings.theme,...previewPatch.theme}}:settings;
+}
+if(previewMode){
+ window.addEventListener('message',event=>{
+  if(event.origin!==mercuryOrigin||event.source!==window.parent)return;
+  const patch=validatedPreview(event.data);if(!patch)return;
+  previewPatch=patch;if(stamp){cfg=withPreview(baseSettings);applyPublicSettings(cfg);go('home')}
+ });
+ window.parent.postMessage({type:'popitry-preview-ready'},mercuryOrigin);
 }
 function applyPublicSettings(settings){
  const header=settings.homeHeader||{},theme=settings.theme||{},root=document.documentElement;
@@ -1950,7 +1978,7 @@ function applyPublicSettings(settings){
  if(['Inter','Poppins','Roboto','Arial','system-ui'].includes(theme.fontFamily))root.style.setProperty('--mercury-font',theme.fontFamily);
  else root.style.removeProperty('--mercury-font');
  const dark=theme.darkModeEnabled??theme.darkMode;if(typeof dark==='boolean'&&!document.body.dataset.themeOverride)document.body.classList.toggle('dark',dark);
- const announcement=$('#mercuryAnnouncement');const rawMessage=header.webAnnouncementText??settings.announcementText;const message=typeof rawMessage==='string'?rawMessage.trim():'';
+ const announcement=$('#mercuryAnnouncement');if(previewMode)document.body.dataset.preview='true';const rawMessage=header.webAnnouncementText??settings.announcementText;const message=typeof rawMessage==='string'?rawMessage.trim():'';
  if(announcement){announcement.textContent=message;announcement.hidden=!message}
 }
 async function catalog(){
@@ -1963,7 +1991,7 @@ async function catalog(){
   rows=await request('products/public?limit=100&page='+(++page));
   const size=all.size;rows.data.forEach(p=>all.set(p.id,p));if(size===all.size)break;
  }
- cfg=settings.data;products=[...all.values()];cats=groups.data;banners=ads.data;stores=shops.data;
+ baseSettings=settings.data;cfg=withPreview(baseSettings);products=[...all.values()];cats=groups.data;banners=ads.data;stores=shops.data;
  applyPublicSettings(cfg);
  stamp=Date.now();
 }
@@ -2273,6 +2301,7 @@ function openSpotlight(){go('search')}
 function toggleNotif(){go('notifications')}
 function toggleTheme(){document.body.dataset.themeOverride='1';document.body.classList.toggle('dark')}
 function login(){
+ if(previewMode){notify('Önizlemede hesap ve sipariş işlemleri kapalıdır.');return false}
  if(token)return true;
  returnTo=location.hash.slice(1);go('login');return false;
 }
