@@ -39,7 +39,7 @@ function mappedCategory(c){return {id:String(c.id),key:uiId('category:'+c.id),na
 function categoryMatches(p,c){return c&&(p.catId===c.id||p.subId===c.id||state.categories.some(x=>x.parentId===c.id&&(p.catId===x.id||p.subId===x.id)))}
 function relevantCategory(p,c){return categoryMatches(p,c)}
 function categoryImg(c){return c.img||state.products.find(p=>categoryMatches(p,c)&&p.img)?.img||''}
-function categoryImage(c){const src=c.key?categoryImg(c):c.img;return src?'<img src="'+src+'" alt="'+escHTML(c.name)+'">':''}
+function categoryImage(c){const src=c.key?categoryImg(c):c.img;const initials=String(c.name||"").split(/\s+/).filter(x=>x!=="&").slice(0,2).map(x=>x.slice(0,1).toLocaleUpperCase("tr")).join("");return src?'<img src="'+src+'" alt="">':'<div class="category-placeholder" aria-hidden="true">'+escHTML(initials||"P")+'</div>'}
 function mapSettings(data){
  baseSettings=data;state.settings=preview&&previewPatch?{...data,homeHeader:{...data.homeHeader,...previewPatch.homeHeader},theme:{...data.theme,...previewPatch.theme}}:data;
  const settings=state.settings,h=settings.homeHeader||{},t=settings.theme||{};
