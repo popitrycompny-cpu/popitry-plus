@@ -136,7 +136,7 @@ async function syncCart(){privateRead.cart=false;state.cart=validArray(await req
 async function syncOrders(){privateRead.orders=false;state.orders=validArray(await request('orders/my-orders'),'orders');privateRead.orders=true}
 async function syncAddresses(){privateRead.addresses=false;state.addresses=validArray(await request('addresses'),'addresses');if(!state.addresses.some(a=>a.id===selectedAddress))selectedAddress=state.addresses[0]?.id||null;privateRead.addresses=true}
 async function syncWallet(){privateRead.wallet=false;state.wallet=(await request('wallet')).wallet||null;privateRead.wallet=true}
-async function syncNotifs(){privateRead.notifications=false;state.notifications=validArray(await request('notifications'),'notifications');privateRead.notifications=true;renderNotifs()}
+async function syncNotifs(){privateRead.notifications=false;try{state.notifications=validArray(await request('notifications'),'notifications');privateRead.notifications=true}finally{renderNotifs()}}
 async function syncAlerts(){privateRead.alerts=false;state.alerts=validArray(await request('price-alerts'),'items');privateRead.alerts=true;syncAlertButton()}
 async function syncFollows(){privateRead.follows=false;state.follows=validArray(await request('store-follows'),'items');privateRead.follows=true;updateFollowUI()}
 async function refreshPrivate(){if(!token)return;const results=await Promise.allSettled([syncFavorites(),syncCart(),syncOrders(),syncAddresses(),syncWallet(),syncNotifs(),syncAlerts(),syncFollows()]);if(results.some(x=>x.status==='rejected'))toast('Bazı hesap verileri alınamadı. Yeniden deneyin.')}
@@ -215,7 +215,13 @@ function openCompareModal() {
 }
 function closeCompareModal() { document.getElementById("compareModal").classList.remove("open"); }function renderFavorites() {
   if (!state.user) { $('favCountLabel').textContent='—'; $('favTotalValue').textContent='Giriş yap'; $('favProducts').innerHTML='<button class="btn-primary" onclick="requireAuth(()=>go(\'favorites\'))">Favorilerin için giriş yap</button>'; return; }
-  if (!privateRead.favorites) { $('favProducts').innerHTML=empty('Favori bilgisi alınamadı. Yeniden dene.'); $('favCountLabel').textContent='—'; $('favTotalValue').textContent='—'; return; }
+  if (!privateRead.favorites) {
+    const disabled=state.settings?.commerce?.wishlistEnabled===false;
+    const last=state.products.filter(p=>state.favorites.includes(p.id));
+    const message=disabled?'Favoriler şu anda kapalı. Kayıtlı favoriler silinmedi.':'Favori bilgisi alınamadı. Yeniden dene.';
+    $('favProducts').innerHTML=empty(message)+(last.length?empty('Son alınan kayıtlar:')+last.map(p=>cardHTML(p)).join(''):'');
+    $('favCountLabel').textContent='—'; $('favTotalValue').textContent='—'; return;
+  }
   const list = PopitryDB.data.products.filter(p => PopitryDB.data.favorites.includes(p.id));
   document.getElementById("favCountLabel").textContent = `${list.length} Ürün`;
   document.getElementById("favTotalValue").textContent = `Toplam ${fmt(list.reduce((s, p) => s + p.price, 0))}`;
@@ -228,7 +234,7 @@ function closeCompareModal() { document.getElementById("compareModal").classList
       <div style="display:flex;justify-content:space-between;"><strong>${escHTML(r.user)}</strong><span style="color:#ff9f0a;font-weight:600;">${"★".repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</span></div>
       <div style="color:var(--ink-2);margin-top:3px;">${escHTML(r.text)}</div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">${escHTML(r.date)}</div>
-    </div>`).join("") : `<div style="font-size:12.5px;color:var(--muted);">Henüz yorum yok. </div>`;
+    </div>`).join("") : state.settings?.commerce?.reviewsEnabled===false ? empty("Ürün değerlendirmeleri şu anda kapalı.") : `<div style="font-size:12.5px;color:var(--muted);">Henüz yorum yok. </div>`;
 }
 function setRevStar(n, btn) { revStar = n; document.querySelectorAll("#revStars .chip").forEach(b => b.classList.remove("active")); btn.classList.add("active"); }function filterOnlySale(flag, btn) { onlySale = flag; btn.parentNode.querySelectorAll(".chip").forEach(b => b.classList.remove("active")); btn.classList.add("active"); renderCatProducts(); }function filterDeals(mode, btn) {
   currentDealFilter = mode;
@@ -626,7 +632,13 @@ function openDetail(id){
  showView('detail');history.replaceState(null,'','#product/'+encodeURIComponent(p.realId));drawBar();loadDetailData(p.id).catch(()=>{});
 }
 async function shareProduct(id){const p=P5(id);if(!p)return;const url='https://popitry-plus.popitrycompny.workers.dev/#product/'+encodeURIComponent(p.realId);try{if(navigator.share){await navigator.share({title:p.title,url});return}if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('Ürün bağlantısı kopyalandı.');return}}catch(err){if(err.name==='AbortError')return}prompt('Ürün bağlantısı',url)}
-function renderNotifs(){const list=state.notifications;$('notifDot').style.display=list.some(n=>n.isRead===false)?'block':'none';$('notifList').innerHTML=list.length?list.map((n,i)=>`<div class="notif-item" onclick="openNotif(${i})" style="opacity:${n.isRead?0.65:1};"><div><strong style="font-weight:600;">${escHTML(n.title)}</strong><div style="color:var(--muted)">${escHTML(n.message)}</div></div></div>`).join(''):empty(state.user?'Bildirim yok.':'Bildirimler için giriş yap.')}
+function renderNotifs(){
+ const list=state.notifications,fresh=privateRead.notifications;
+ $('notifDot').style.display=state.user&&fresh&&list.some(n=>n.isRead===false)?'block':'none';
+ if(!state.user){$('notifList').innerHTML=empty('Bildirimler için giriş yap.');return}
+ const rows=list.map((n,i)=>`<div class="notif-item" onclick="openNotif(${i})" style="opacity:${n.isRead?0.65:1};"><div><strong style="font-weight:600;">${escHTML(n.title)}</strong><div style="color:var(--muted)">${escHTML(n.message)}</div></div></div>`).join('');
+ $('notifList').innerHTML=fresh?(rows||empty('Bildirim yok.')):(rows?empty('Bildirimler yenilenemedi; son alınan kayıtlar.')+rows:empty('Bildirimler alınamadı. Yeniden dene.'));
+}
 function toggleNotif(){if(!requireAuth(()=>toggleNotif()))return;$('notifPop').classList.toggle('open');task(syncNotifs)}
 function openNotif(i){const n=state.notifications[i];if(!n)return;task(async()=>{await request('notifications/'+encodeURIComponent(n.id)+'/read','POST');await syncNotifs();$('notifPop').classList.remove('open')})}
 function markNotifsRead(){if(!requireAuth(()=>markNotifsRead()))return;task(async()=>{await request('notifications/read/all','POST');await syncNotifs()})}

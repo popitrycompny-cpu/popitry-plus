@@ -188,3 +188,31 @@ test('CMS hero assets and actions are strictly opt-in, public HTTPS allowlisted,
  assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:false}}).homeHeader.useCmsHeroImageLink,false);
  assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:'true'}}).homeHeader.useCmsHeroImageLink,undefined);
 });
+
+test('Favorites and reviews distinguish an explicit disabled flag from an ordinary empty result',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id)) nodes.set(id,{style:{},textContent:'',innerHTML:''});return nodes.get(id)};
+ const state={user:{id:'customer'},settings:{commerce:{}},products:[{id:1,price:5}],favorites:[],reviews:{1:[]}};
+ const privateRead={favorites:false},context={state,PopitryDB:{data:state},privateRead,activeDetailId:1,$:get,document:{getElementById:get},empty:s=>s,fmt:String,cardHTML:p=>'product-'+p.id,escHTML:String};
+ const functions=script.slice(script.indexOf('function renderFavorites()'),script.indexOf('function setRevStar'));
+ const run=vm.runInNewContext(functions+'\n({renderFavorites,renderReviews})',context);
+ run.renderFavorites();assert.match(get('favProducts').innerHTML,/alınamadı/);
+ state.settings.commerce.wishlistEnabled=false;run.renderFavorites();assert.match(get('favProducts').innerHTML,/Favoriler şu anda kapalı/);
+ state.favorites=[1];run.renderFavorites();assert.match(get('favProducts').innerHTML,/product-1/);
+ privateRead.favorites=true;state.favorites=[];state.settings.commerce.wishlistEnabled=true;run.renderFavorites();assert.match(get('favProducts').innerHTML,/Henüz favori/);
+ run.renderReviews();assert.match(get('reviewList').innerHTML,/Henüz yorum yok/);
+ state.settings.commerce.reviewsEnabled=false;run.renderReviews();assert.match(get('reviewList').innerHTML,/değerlendirmeleri şu anda kapalı/);
+ state.reviews[1]=[{user:'recorded',stars:5,text:'actual',date:''}];run.renderReviews();assert.match(get('reviewList').innerHTML,/actual/);
+});
+test('Notification rendering differentiates guest, unavailable, fresh empty and stale records',async()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},innerHTML:''});return nodes.get(id)};
+ const state={user:null,notifications:[]},privateRead={notifications:false};
+ const context={state,privateRead,$:get,empty:s=>s,escHTML:String,validArray:d=>d.notifications,request:async()=>{throw Error('offline')}};
+ const fn=script.slice(script.indexOf('function renderNotifs()'),script.indexOf('function toggleNotif()'));
+ const sync=script.slice(script.indexOf('async function syncNotifs()'),script.indexOf('async function syncAlerts()'));
+ const run=vm.runInNewContext(fn+'\n'+sync+'\n({renderNotifs,syncNotifs})',context);
+ run.renderNotifs();assert.match(get('notifList').innerHTML,/giriş yap/);
+ state.user={id:'customer'};run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirimler alınamadı/);
+ privateRead.notifications=true;run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirim yok/);
+ state.notifications=[{title:'Saved notice',message:'old',isRead:false}];run.renderNotifs();assert.equal(get('notifDot').style.display,'block');
+ await assert.rejects(run.syncNotifs(),/offline/);assert.match(get('notifList').innerHTML,/son alınan kayıtlar/);assert.match(get('notifList').innerHTML,/Saved notice/);assert.equal(get('notifDot').style.display,'none');
+});
