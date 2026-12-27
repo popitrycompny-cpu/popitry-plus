@@ -1810,6 +1810,34 @@ function relevant(){
  const viewed=seen.map(find).filter(Boolean),ids=new Set(viewed.map(p=>p.category?.id));
  return [...viewed,...products.filter(p=>!seen.includes(p.id)&&ids.has(p.category?.id))];
 }
+
+function publishedSections(raw){
+ if(typeof raw!=='string'||!raw.trim()||raw.length>2000000)return null;
+ let project;
+ try{project=JSON.parse(raw)}catch{return null}
+ if(!Array.isArray(project?.screens))return null;
+ if(!['home-only','screen-overrides'].includes(project.renderTarget)&&
+   !(project.renderTarget==null&&project.screens.length===1))return null;
+ const homes=project.screens.filter(s=>s?.id==='home');
+ const nodes=homes.length===1&&homes[0].root?.children;
+ if(!Array.isArray(nodes)||nodes.length>500)return null;
+ const ids=new Map([
+  ['categories-category-grid','categories'],['stores-grid','stores'],
+  ['bestsellers-grid','personalized_bestsellers'],['discovery-grid','personalized_discovery'],
+  ['premium-grid','premium_showcase'],['featured-grid','featured'],
+  ['flash-sales-grid','flash_sales'],['new-arrivals-grid','new_arrivals'],
+  ['live-products-product-grid','catalog']
+ ]);
+ const sections=new Set();
+ for(const node of nodes){
+  if(typeof node?.id!=='string'||!node.id.startsWith('popitry-home-'))continue;
+  const key=node.id.slice('popitry-home-'.length);
+  if(node.type==='card'&&/^banners-banner-\d+$/.test(key))sections.add('banners');
+  if(node.type==='grid'&&ids.has(key))sections.add(ids.get(key));
+ }
+ return sections.size?[...sections]:null;
+}
+
 function home(){
  const ad=banners.map(banner).filter(Boolean);
  const categories=cats.filter(c=>!c.parentId&&products.some(p=>active(p,c.id)));
@@ -1824,9 +1852,15 @@ function home(){
  stores:`<section><h2>Mağazalar</h2><div class="stores">${stores.map(s=>nav(s.name,'store',s.id)).join('')}</div></section>`,
  new_arrivals:`<section><h2>Yeni gelenler</h2>${grid(products.slice(0,6))}</section>`
  };
- const layout=Array.isArray(cfg.commerce?.homeLayout)?cfg.commerce.homeLayout:Object.keys(widgets);
+ const canvas=publishedSections(cfg.flutterCanvas?.published);
+ const layout=canvas??(Array.isArray(cfg.commerce?.homeLayout)?cfg.commerce.homeLayout:Object.keys(widgets));
+ const featured=products.filter(p=>p.featured===true);
+ const premium=products.filter(p=>p.featured===true||price(p)<p.price);
+ widgets.featured=featured.length?'<section><h2>Öne çıkanlar</h2>'+grid(featured.slice(0,6))+'</section>':'';
+ widgets.premium_showcase=premium.length?'<section><h2>Özel seçkiler</h2>'+grid(premium.slice(0,4))+'</section>':'';
+ widgets.catalog=grid(products.slice(0,12));
  return `<div id="view-home"><form class="cmd-wrap" id="query"><div class="cmd-bar ai-ring"><input name="q" aria-label="Ara" placeholder="Ürün, marka veya mağaza ara"><button class="cta">Ara</button></div></form>
- <div id="hf">${[...new Set(layout)].map(k=>Object.hasOwn(widgets,k)?widgets[k]:'').join('')}${nav('Tüm ürünler','search','','cta')}</div></div>`
+ <div id="hf" data-layout="${canvas?'canvas':'commerce'}">${[...new Set(layout)].map(k=>Object.hasOwn(widgets,k)?widgets[k]:'').join('')}${nav('Tüm ürünler','search','','cta')}</div></div>`
 }
 
 const option=(value,label)=>`<option value="${e(value)}">${e(label)}</option>`;
@@ -1972,7 +2006,7 @@ async function render(){
  const back=page==='home'?'':`<div class="lineup">${btn('‹ Geri','back')}${nav('Keşfet','home')}</div>`;
  main.innerHTML='<p>Yükleniyor…</p>';scrollTo(0,0);
  try{
-  if(!stamp||Date.now()-stamp>60000)await catalog();
+  if(!stamp||Date.now()-stamp>60000||page==='home'&&location.hash==='#home')await catalog();
   if(current!==seq)return;
   if(closed()){main.innerHTML=`<h1>${e(cfg.maintenanceTitle||'Bakım sürüyor')}</h1><p>${e(cfg.maintenanceMessage)}</p>`+btn('Yenile','refresh');return}
   if(['cart','favorites','orders','returns','addresses','notifications'].includes(page)&&!login())return;

@@ -33,3 +33,20 @@ test("Bestseller label is gated by paid delivery history",()=>{
  assert.ok(script.includes("ranking?.source==='recent_paid_deliveries'"));
  assert.ok(!script.includes("stock?.sold"));
 });
+
+const parseLayout=new Function(script.slice(script.indexOf('function publishedSections'),script.indexOf('function home()'))+';return publishedSections')();
+function design(nodes){return JSON.stringify({renderTarget:'screen-overrides',screens:[{id:'cart'},{id:'home',root:{children:nodes}}]})}
+const block=(id,type='grid')=>({id:'popitry-home-'+id,type});
+test('Editor order, duplicate banners and omitted sections',()=>{
+ assert.deepEqual(parseLayout(design([block('stores-grid'),block('banners-banner-0','card'),block('banners-banner-1','card'),block('new-arrivals-grid')])),['stores','banners','new_arrivals']);
+});
+test('Reject invalid documents and unsupported actions',()=>{
+ for(const raw of ['{',null,'{}',design([block('stores-grid','button')]),design([block('unknown')]),design(Array(501).fill(block('stores-grid')))])assert.equal(parseLayout(raw),null);
+});
+test('Only published home changes the runtime and no saved product snapshot is injected',()=>{
+ const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
+ const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null);
+ const raw=design([{...block('stores-grid'),children:[{props:{text:'STALE'}}]}]);
+ assert.match(run({draft:raw}),/id="homeCats"/);
+ const rendered=run({published:raw});assert.match(rendered,/Mağazalar/);assert.doesNotMatch(rendered,/STALE|id="homeCats"/);
+});
