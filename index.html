@@ -1823,6 +1823,12 @@ body{font-family:var(--mercury-font,Poppins),sans-serif}
  #view-reels-real .sl .art{aspect-ratio:4/5}
 }
 .mercury-brand-logo{width:auto;max-width:150px;height:34px;object-fit:contain}
+#quickViewDialog{position:fixed;inset:0;margin:auto;border:1px solid var(--hairline);border-radius:28px;padding:20px;width:min(720px,calc(100vw - 32px));max-height:90dvh;overflow:auto;background:var(--bg-elevated);color:var(--ink)}
+#quickViewDialog::backdrop{background:#0009;backdrop-filter:blur(6px)}
+#quickViewDialog .quick-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#quickViewDialog .quick-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+#quickViewDialog .quick-grid>img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:18px}
+@media(max-width:600px){#quickViewDialog .quick-grid{grid-template-columns:minmax(0,1fr)}#quickViewDialog .quick-grid>img{height:min(36dvh,280px)}}
 </style></head><body><div id="scrollProg"></div>
 <div class="ambient"></div>
 <div class="app">
@@ -1965,7 +1971,7 @@ function card(p){
  return `<article class="prod-card" ${attr('nav',dest)}>
  <div class="prod-img">${discounted?`<span class="prod-badge sale">-%${Math.round((1-price(p)/p.price)*100)}</span>`:''}
  <button class="fav-dot ${fav.has(p.id)?'saved':''}" ${attr('fav',p.id)} aria-label="Favorile"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"/></svg></button>
- <div class="card-mini-actions"><button class="mini-act-btn" ${attr('nav',dest)} title="Hızlı Bakış"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="mini-act-btn" ${attr('compare',p.id)} title="Karşılaştır">⇄</button></div>${pic(p.image,p.name)}</div>
+ <div class="card-mini-actions"><button class="mini-act-btn" ${attr('quickView',p.id)} title="Hızlı Bakış"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="mini-act-btn" ${attr('compare',p.id)} title="Karşılaştır">⇄</button></div>${pic(p.image,p.name)}</div>
  <div class="prod-store">${e(p.store?.name||'')}</div><div class="prod-title">${e(p.name)}</div>
  <div class="prod-meta">${Number(p.reviewCount)>0?'★ '+e(Number(p.reviewAverage).toFixed(1))+' ('+e(p.reviewCount)+')':''}</div>
  <div class="prod-foot"><div class="prod-price-col"><strong>${tl(price(p))}</strong>${discounted?`<s>${tl(p.price)}</s>`:''}</div>${btn('+ Ekle','quickAdd',p.id,'mini-add')}</div></article>`
@@ -2244,8 +2250,18 @@ async function orders(){
  ${o.status==='delivered'&&!i.isReviewed?`<details><summary>Değerlendir</summary><form class="boxy" data-kind="reviews" data-id="${e(o.id)}" data-item="${e(i.id)}" data-product="${e(i.product)}">${field('rating','Puan (1–5)','number','min="1" max="5"')+field('comment','Yorum')}<button class="cta">Yorumu gönder</button></form></details>`:''}</div>`).join('')}
  <details><summary>Sipariş desteği</summary><form class="boxy" data-kind="disputes" data-id="${e(o.id)}">${field('subject','Konu','text','minlength="4"')+field('description','Sorunun açıklaması','text','minlength="10"')}<button class="cta">Destek talebi oluştur</button></form></details></section>`).join(''):'<p>Henüz siparişin yok.</p>')
 }
-function originalAI(){
- return '<section id="ai2" class="open"><header>'+btn('‹ Geri','nav','home')+'<b>✦ Popitry AI</b>'+nav('Karşılaştır','compare')+'</header><div id="ailog"><div class="bot">Yapay zekâ sohbet sağlayıcısı henüz bağlı değil. Ürünleri gerçek Popitry kataloğundan arayabilir ve karşılaştırabilirsin.</div>'+aiRecommendationWidget(recommendationState)+'</div><div id="aich">'+nav('Fiyatı düşenler','deals')+nav('Kategoriler','categories')+nav('Koleksiyon','favorites')+'</div><form id="query"><input name="q" aria-label="Katalogda ara" placeholder="Katalogda ürün ara..."><button>Ara →</button></form></section>';
+function originalAI(query=''){
+ const terms=norm(query).split(/\s+/).filter(x=>x&&!['oner','oneri','bana','bir','urun','goster'].includes(x));
+ const result=terms.length?products.filter(p=>terms.every(t=>norm([p.name,p.category?.name,p.subCategory?.name,p.store?.name,p.attributes?.brand].join(' ')).includes(t))).slice(0,8):[];
+ const catalog=query?'<div class="me">'+e(query)+'</div><div class="bot">Gerçek katalog arama sonuçları (AI önerisi değil).</div>'+(result.length?'<div class="rail">'+result.map(card).join('')+'</div>':'<div class="bot">Eşleşen ürün bulunamadı.</div>'):'';
+ return '<section id="ai2" class="open"><header>'+btn('‹ Geri','nav','home')+'<b>✦ Popitry AI</b>'+nav('Karşılaştır','compare')+'</header><div id="ailog"><div class="bot">Yapay zekâ sohbet sağlayıcısı henüz bağlı değil. Ürünleri gerçek Popitry kataloğundan arayabilir ve karşılaştırabilirsin.</div>'+aiRecommendationWidget(recommendationState)+catalog+'</div><div id="aich">'+nav('Kulaklık öner','ai','Kulaklık öner')+nav('Fiyatı düşenler','deals')+nav('Kategoriler','categories')+nav('Koleksiyon','favorites')+'</div><form id="ai-query"><input name="q" aria-label="Katalogda ara" placeholder="Katalogda ürün ara..." value="'+e(query)+'"><button>Ara →</button></form></section>';
+}
+function quickView(id){
+ const p=find(id);if(!p)return;
+ const previous=$('#quickViewDialog');if(previous)previous.remove();
+ const dialog=document.createElement('dialog');dialog.id='quickViewDialog';dialog.setAttribute('aria-label',p.name);
+ dialog.innerHTML='<div class="quick-head"><b>Hızlı Bakış</b>'+btn('Kapat','closeQuickView','','chip')+'</div><div class="quick-grid">'+pic(p.image,p.name)+'<div><h2>'+e(p.name)+'</h2><p>'+e(p.store?.name||'')+'</p><strong class="amount">'+tl(price(p))+'</strong><p>'+e(p.description||'')+'</p><div class="lineup">'+nav('Ürünü incele','product',p.id,'cta')+btn('Sepete ekle','quickAdd',p.id,'chip')+'</div></div></div>';
+ main.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function go(page){
  if(busy)return;
@@ -2261,7 +2277,7 @@ function login(){
 async function pageContent(page,id){
  switch(page){
  case 'home':if(user){await Promise.allSettled([syncCart(),syncFav(),request('orders/my-orders').then(x=>ordersSummary=Array.isArray(x.orders)?x.orders:null).catch(()=>ordersSummary=null)])}return home();
- case 'ai':return originalAI();
+ case 'ai':return originalAI(id);
  case 'search':return search(id);
  case 'categories':return categoryScreen();
  case 'category':return categoryScreen(id);
@@ -2318,6 +2334,8 @@ main.addEventListener('click',ev=>{
  const el=ev.target.closest('[data-act]');if(!el||busy)return;
  const {act:a,val:v}=el.dataset;
  if(a==='nav'){go(v);return}
+ if(a==='quickView'){quickView(v);return}
+ if(a==='closeQuickView'){$('#quickViewDialog')?.close();return}
  if(a==='slide'){$('#car').scrollTo({left:$('#car').clientWidth*Number(v),behavior:'smooth'});return}
  if(a==='back'){if(history.state?.internal)history.back();else go('home');return}
  if(a==='refresh'){stamp=0;render();return}
@@ -2352,6 +2370,7 @@ main.addEventListener('submit',ev=>{
  ev.preventDefault();
  const f=ev.target,d=Object.fromEntries(new FormData(f)),{kind,id,item,product}=f.dataset;
  if(f.id==='query'){go('search/'+enc(d.q));return}
+ if(f.id==='ai-query'){go('ai/'+enc(d.q));return}
  if(f.id==='filter'){filter();return}
  if(['buy','profile-save','password-change'].includes(f.id)&&!login())return;
  run(async()=>{
