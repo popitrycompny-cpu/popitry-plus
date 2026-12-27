@@ -44,8 +44,8 @@ test('Reject invalid documents and unsupported actions',()=>{
  for(const raw of ['{',null,'{}',design([block('stores-grid','button')]),design([block('unknown')]),design(Array(501).fill(block('stores-grid')))])assert.equal(parseLayout(raw),null);
 });
 test('Only published home changes the runtime and no saved product snapshot is injected',()=>{
- const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find','recommendationState',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
- const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null);
+ const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find','recommendationState','e','pic','card','attr','user','cart','ordersSummary',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
+ const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null,null,runtime().e,()=>'',()=>'',()=>'',null,[],null);
  const raw=design([{...block('stores-grid'),children:[{props:{text:'STALE'}}]}]);
  assert.match(run({draft:raw}),/id="homeCats"/);
  const rendered=run({published:raw});assert.match(rendered,/Mağazalar/);assert.doesNotMatch(rendered,/STALE|id="homeCats"/);
@@ -118,9 +118,9 @@ test('Account overview displays server counts and keeps failed reads unknown',as
  const account=factory(runtime().e,(l,p)=>l+':'+p,(l)=>l,(a,v)=>'data-act="'+a+'" data-val="'+v+'"','',()=>'',{id:'u'},request);
  const result=await account('profile');
  assert.deepEqual(calls,['auth/profile','orders/my-orders','wishlist','addresses','cart']);
- assert.match(result,/data-val="orders"><strong>1<\/strong>/);
- assert.match(result,/data-val="favorites"><strong>—<\/strong>/);
- assert.match(result,/data-val="cart"><strong>3<\/strong>/);
+ assert.match(result,/data-val="orders"><b>1<\/b>/);
+ assert.match(result,/data-val="favorites"><b>—<\/b>/);
+ assert.match(result,/data-val="cart"><strong>Sepetim<\/strong><b>3<\/b>/);
  assert.doesNotMatch(result,/actual-order/);
 });
 
@@ -132,4 +132,45 @@ test('Guest seller route retains the official seller center entry without invent
  assert.match(result,/Popitry’de mağazanı aç/);
  assert.match(result,/https:\/\/popitry-seller-web.pages.dev\//);
  assert.doesNotMatch(result,/Demo|Popitry Audio/);
+});
+
+test('Original supplied HTML navigation and mixed widget sequence are restored',()=>{
+ const top=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
+ assert.match(top,/data-view="ai"[^>]*>AI Stil/);
+ assert.doesNotMatch(top,/data-view="compare"/);
+ const from=script.indexOf('function originalMixedFeed('),to=script.indexOf('function home()',from);
+ assert.ok(from>=0&&to>from,'original mixed feed exists');
+ const make=new Function('products','stores','user','cart','ordersSummary','e','price','tl','pic','card','attr','nav','btn','deals',script.slice(from,to)+';return originalMixedFeed');
+ const p=Array.from({length:15},(_,i)=>({id:'actual-'+i,name:'Product '+i,price:100+i,store:{id:'store'}}));
+ const safe=runtime().e;
+ const feed=make(p,[{id:'store',name:'Real Store'}],null,[],null,safe,x=>x.price,String,()=>'',x=>'<article>'+x.id+'</article>',(a,v)=>'data-act="'+a+'" data-val="'+v+'"',()=>'',()=>'',()=>[])();
+ const sequence=[...feed.matchAll(/class="(mos|duo|tall|rail|big)(?:\s[^"]*)?"/g)].map(x=>x[1]);
+ assert.deepEqual(sequence,['mos','big','duo','big','tall','big','rail','big','mos','big','duo','big','tall']);
+ assert.doesNotMatch(feed,/POPITRY10|DEMO-|₺3.839|%10 kupon/);
+ assert.match(feed,/Real Store/);
+ assert.match(feed,/actual-0/);
+});
+
+test('Original design makes AI styling a first-class navigation without falsely claiming inference',()=>{
+ assert.ok(html.includes('data-dock="ai"'));
+ assert.ok(script.includes("case 'ai':return"));
+ assert.ok(script.includes('function originalAI('));
+});
+
+test('Mercury web widget order changes only selected original widget blocks; invalid and duplicate IDs are ignored',()=>{
+ const code=script.slice(script.indexOf('function originalMixedFeed('),script.indexOf('function home()'));
+ const make=new Function('products','stores','user','cart','ordersSummary','e','price','tl','pic','card','attr','nav','btn','deals',code+';return originalMixedFeed');
+ const product={id:'p',name:'Real',price:42};
+ const feed=make([product],[],null,[],null,runtime().e,x=>x.price,String,()=>'',()=>'<article>Real</article>',(a,v)=>'data-act="'+a+'" data-val="'+v+'"',()=>'',()=>'',()=>[]);
+ const ordered=feed(['deals','mosaic-1','deals','<malicious>']);
+ assert.deepEqual([...ordered.matchAll(/class="(mos|duo|tall|rail|big)"/g)].map(x=>x[1]),['big','mos']);
+ assert.doesNotMatch(ordered,/malicious/);
+ assert.equal(feed([]),'');
+});
+test('Original category and reels responsive DOM use actual categories and full-width layouts',()=>{
+ assert.match(script,/case 'categories':return categoryScreen\(\)/);
+ assert.match(html,/#view-categories #catSidebar\{display:grid!important/);
+ assert.match(html,/#view-categories #catSidebar\{display:flex!important/);
+ assert.match(html,/#view-reels-real\{position:fixed;inset:0;[^}]*scroll-snap-type:y mandatory/);
+ assert.match(html,/#view-reels-real \.reel-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
 });
