@@ -26,7 +26,7 @@ const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerc
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-reel-'+width+'.png'});
   await page.evaluate(()=>go('profile'));await page.waitForSelector('#ph .seg');assert.equal(await page.locator('#ph .seg button').count(),2);
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-profile-'+width+'.png'});
-  await page.evaluate(()=>go('ai'));await page.waitForSelector('#ai2.open');await page.evaluate(()=>go('home'));await page.waitForSelector('#hf .mos');
+  await page.evaluate(()=>go('ai/'+encodeURIComponent('Kulaklık öner')));await page.waitForSelector('#ai2.open');await page.waitForSelector('#ailog [title="Hızlı Bakış"]');await page.locator('#ailog [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewDialog[open]');assert.equal(await page.evaluate(()=>document.querySelector('#quickViewDialog').matches(':modal')),true);assert.equal(await page.locator('#ai2.open').count(),1);assert.equal(await page.locator('#quickViewDialog').isVisible(),true);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-quickview-'+width+'.png'});await page.locator('#quickViewDialog').getByRole('button',{name:'Kapat'}).click();await page.waitForSelector('#quickViewDialog',{state:'detached'});assert.equal(await page.locator('#ai2.open').count(),1);await page.evaluate(()=>go('home'));await page.waitForSelector('#hf .mos');
   if(width===1440){
    // API contract test: emulate a saved Mercury response locally, never write production.
    settings.data.homeHeader={brandName:'Mercury Test',searchPlaceholder:'Kontrol araması',showCart:false};
@@ -34,6 +34,7 @@ const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerc
    settings.data.flutterCanvas={published:JSON.stringify({renderTarget:'screen-overrides',screens:[{id:'home',root:{children:[{id:'popitry-home-stores-grid',type:'grid'}]}}]})};
    await page.evaluate(()=>{stamp=0;render()});await page.waitForSelector('#hf[data-layout=canvas]');
    assert.match(await page.locator('.brand').textContent(),/mercury test/i);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kontrol araması');assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);assert.equal(await page.locator('#hf .mos').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--blue')),'#123456');
+   settings.data.homeHeader.webWidgetOrder=['deals','mosaic-1'];await page.evaluate(()=>{stamp=0;render()});await page.waitForSelector('#hf[data-layout=original]');assert.deepEqual(await page.locator('#hf > *').evaluateAll(els=>els.map(e=>e.className)),['big','mos']);
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,m,c,r,requests,errors}));await ctx.close();
  }
