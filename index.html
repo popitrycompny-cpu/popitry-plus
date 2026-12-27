@@ -2001,10 +2001,17 @@ function sellerCenter(profile){
  return '<h1>Mağazam</h1><div class="surface ai-card"><h2>Popitry’de mağazanı aç</h2><p>Mevcut satıcı merkezinde başvuru yap, kimlik/şirket bilgilerini güvenli şekilde tamamla ve onaydan sonra mağazanı yönet. Müşteri oturumu satıcı yetkisi vermez.</p>'+linkSeller+'</div>';
 }
 async function walletPanel(){
- const {methods}=await request('payments/methods');
- const valid=Array.isArray(methods)?methods:[];
- return '<h1>Cüzdan</h1><div class="wallet-pass"><h2>Popitry Wallet</h2><p>Kart veya bakiye saklama hizmeti doğrulanmadı. Burada gerçek ödeme seçenekleri gösterilir.</p></div><h2>Ödeme yöntemleri</h2><div class="ios-group">'+
- (valid.length?valid.map(m=>'<div class="ios-row"><div><div class="ios-row-title">'+e(m.label||m.id)+'</div><div class="ios-row-sub">'+e(m.description||'')+'</div></div><span class="status-pill '+(m.enabled===true?'ok':'')+'">'+(m.enabled===true?'Etkin':'Etkin değil')+'</span></div>').join(''):'<p>Etkin ödeme yöntemi bulunamadı.</p>')+'</div>';
+ const [paymentResult,walletResult]=await Promise.allSettled([request('payments/methods'),request('wallet')]);
+ const valid=paymentResult.status==='fulfilled'&&Array.isArray(paymentResult.value.methods)?paymentResult.value.methods:[];
+ const wallet=walletResult.status==='fulfilled'?walletResult.value.wallet:null;
+ const isValid=wallet&&typeof wallet.balance==='string'&&/^-?\d+(\.\d+)?$/.test(wallet.balance)&&Number.isFinite(Number(wallet.balance))&&typeof wallet.loyaltyPoints==='string'&&/^\d+$/.test(wallet.loyaltyPoints)&&/^[A-Z]{3}$/.test(wallet.currency);
+ let summary=walletResult.status==='rejected'?'<p>Cüzdan bilgisi şu anda alınamadı.</p>':'<p>Bu hesap için cüzdan kaydı bulunamadı.</p>';
+ if(isValid){
+  const balance=Number(wallet.balance).toLocaleString('tr-TR',{style:'currency',currency:wallet.currency});
+  summary='<div class="lineup"><strong class="amount">'+e(balance)+'</strong><span>'+e(BigInt(wallet.loyaltyPoints).toLocaleString('tr-TR'))+' puan</span></div>';
+ }
+ return '<h1>Cüzdan</h1><div class="wallet-pass"><h2>Popitry Wallet</h2>'+summary+'<p>Kart bilgileri burada saklanmaz. Harcama veya puan dönüşümü sunucu desteği doğrulanmadan etkinleştirilmez.</p></div><h2>Ödeme yöntemleri</h2><div class="ios-group">'+
+ (valid.length?valid.map(m=>'<div class="ios-row"><div><div class="ios-row-title">'+e(m.label||m.id)+'</div><div class="ios-row-sub">'+e(m.description||'')+'</div></div><span class="status-pill '+(m.enabled===true?'ok':'')+'">'+(m.enabled===true?'Etkin':'Etkin değil')+'</span></div>').join(''):'<p>Ödeme yöntemleri doğrulanamadı.</p>')+'</div>';
 }
 function profileSettings(profile){
  return '<h1>Ayarlar</h1><form class="boxy" id="profile-save"><h2>Profil bilgileri</h2><label>Ad soyad<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="'+e(profile.name||'')+'"></label><label>Telefon<input name="phone" type="tel" maxlength="40" autocomplete="tel" value="'+e(profile.phone||'')+'"></label><p>E-posta: '+e(profile.email||'')+'</p><button class="cta">Bilgileri kaydet</button></form>'+
