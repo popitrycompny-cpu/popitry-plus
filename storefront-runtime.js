@@ -193,7 +193,7 @@ function setRevStar(n, btn) { revStar = n; document.querySelectorAll("#revStars 
 function clearRecent() { PopitryDB.data.recent = []; renderRecent(); }function selectCat(key){const c=state.categories.find(x=>x.key===Number(key));activeCat=c?c.id:'Tümü';$('catViewTitle').textContent=c?.name||'Tüm Ürünler';renderCategories()}
 function renderCategories(){
  const items=[...state.categories].sort((a,b)=>(a.parentId?1:0)-(b.parentId?1:0));
- const homeItems=items.filter(c=>!c.parentId).sort((a,b)=>b.count-a.count).slice(0,6);
+ const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
  $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}</div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
  const all=[{key:0,name:'Tümü',id:'Tümü'},...items];
  $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" style="text-align:left;padding:8px 12px;width:100%" onclick="selectCat(${c.key})">${escHTML(c.name)}</button>`).join('');
@@ -210,7 +210,7 @@ function renderCatProducts(){
 }
 function setHomeMood(mood,button){homeMood=mood;document.querySelectorAll('#homeMoodPills .chip').forEach(b=>b.classList.toggle('active',b===button));renderHomeProducts()}
 function renderHomeProducts(){
- const items=state.products.filter(p=>homeMood==='all'||homeMood==='deal'&&p.old>p.price||p.tags.includes(homeMood));
+ const items=homeMood==='all'?rankHomeFeatured(state.products,state.settings.homeHeader?.featuredProductIds):state.products.filter(p=>homeMood==='deal'&&p.old>p.price||p.tags.includes(homeMood));
  $('homeMoodNote').textContent=Math.min(items.length,8)+' ürün';$('homeProducts').innerHTML=items.slice(0,8).map(p=>cardHTML(p)).join('')||empty('Bu koleksiyonda ürün bulunamadı.');
  homeFeed();
 }
@@ -237,6 +237,29 @@ function homeFeed(){
  $('hf').innerHTML=keys.map(x=>blocks[x]).join('');
 }
 function validHeroProductId(id){return typeof id==='string'&&(id===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id))}
+function sanitizeCatalogIds(value,limit){
+ if(!Array.isArray(value))return [];
+ const result=[];
+ for(const id of value){
+  if(id!==''&&validHeroProductId(id)&&!result.includes(id))result.push(id);
+  if(result.length===limit)break;
+ }
+ return result;
+}
+function orderedCatalogSelection(records,configured,limit,idKey){
+ const available=new Map(records.filter(r=>r&&r[idKey]!==''&&validHeroProductId(r[idKey])).map(r=>[r[idKey],r]));
+ const ids=sanitizeCatalogIds(configured,limit),selected=[];
+ for(const id of ids){const record=available.get(id);if(record){selected.push(record);available.delete(id)}}
+ return [...selected,...available.values()].slice(0,limit);
+}
+function rankHomeFeatured(products,configured){
+ const available=products.filter(p=>p&&Number.isFinite(p.stock)&&p.stock>0&&Number.isFinite(p.price)&&p.price>=0);
+ return orderedCatalogSelection(available,configured,8,'realId');
+}
+function rankHomeCategories(categories,configured){
+ const roots=categories.filter(c=>c&&!c.parentId).sort((a,b)=>Number(b.count||0)-Number(a.count||0));
+ return orderedCatalogSelection(roots,configured,6,'id');
+}
 function selectHeroProducts(products,banners,header={}){
  // Only currently public, purchasable catalogue records may be featured.
  const available=products.filter(p=>p&&validHeroProductId(p.realId)&&p.realId!==''&&Number.isFinite(p.stock)&&p.stock>0&&Number.isFinite(p.price)&&p.price>=0)
@@ -589,6 +612,7 @@ function readPreview(data){
  for(const k of ['brandName','searchPlaceholder','webAnnouncementText','webLogoUrl','webFaviconUrl'])if(typeof h[k]==='string')header[k]=h[k].slice(0,500);
  for(const k of ['showFavorites','showNotifications','showCart','showHero','showFeaturedProducts','showCategories','showRecentProducts'])if(typeof h[k]==='boolean')header[k]=h[k];
  for(const k of ['heroProductId','heroSideProductId'])if(validHeroProductId(h[k]))header[k]=h[k];
+ for(const [k,limit] of [['featuredProductIds',8],['homeCategoryIds',6]])if(Array.isArray(h[k]))header[k]=sanitizeCatalogIds(h[k],limit);
  if(Array.isArray(h.webWidgetOrder))header.webWidgetOrder=h.webWidgetOrder.filter(x=>typeof x==='string').slice(0,13);
  for(const k of ['primaryColor','secondaryColor','accentColor'])if(/^#[0-9a-f]{6}$/i.test(raw[k]||''))theme[k]=raw[k];
  for(const k of ['buttonRadius','cardRadius'])if(typeof raw[k]==='number'&&raw[k]>=0&&raw[k]<=80)theme[k]=raw[k];
