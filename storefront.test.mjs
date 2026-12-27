@@ -28,3 +28,8 @@ test('Shipping threshold and tax use integer minor units',()=>{
  assert.equal(totals([{unit:20000,quantity:1}],10000,true).total,22000);
  assert.equal(totals([{unit:20000,quantity:1}],10000,false).total,21000);
 });
+
+test("Bestseller label is gated by paid delivery history",()=>{
+ assert.ok(script.includes("ranking?.source==='recent_paid_deliveries'"));
+ assert.ok(!script.includes("stock?.sold"));
+});

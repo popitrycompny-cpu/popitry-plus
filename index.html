@@ -1759,7 +1759,7 @@ const norm=x=>String(x??'').toLocaleLowerCase('tr').normalize('NFD').replace(/\p
 const price=(p,v)=>Number(v?.price??p.salePrice??p.price);
 const find=id=>products.find(p=>p.id===id);
 const active=(p,id)=>p.category?.id===id||p.subCategory?.id===id;
-let products=[],cats=[],banners=[],stores=[],cfg={},token='',user=null,seen=[],compare=[],fav=new Set(),cart=[],coupon='',stamp=0,seq=0,busy=false,timer,returnTo='',quote=null;
+let trending=[],products=[],cats=[],banners=[],stores=[],cfg={},token='',user=null,seen=[],compare=[],fav=new Set(),cart=[],coupon='',stamp=0,seq=0,busy=false,timer,returnTo='',quote=null;
 function notify(message){
  const n=$('#notice'); n.textContent=message;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,5500)
 }
@@ -1779,7 +1779,8 @@ async function request(path,method='GET',body){
  return data;
 }
 async function catalog(){
- const [settings,items,groups,ads,shops]=await Promise.all(['settings/public','products/public?limit=100&page=1','categories/home','banners/active','stores/public'].map(p=>request(p)));
+ const [settings,items,groups,ads,shops,ranking]=await Promise.all(['settings/public','products/public?limit=100&page=1','categories/home','banners/active','stores/public','products/trending?limit=3'].map(p=>p.startsWith('products/trending')?request(p).catch(()=>null):request(p)));
+ trending=ranking?.source==='recent_paid_deliveries'?ranking.data.map(p=>p.id):[];
  const all=new Map(items.data.map(p=>[p.id,p]));
  let page=1,rows=items;
  while(rows.data.length>=Number(rows.limit||100)){
@@ -1812,11 +1813,12 @@ function relevant(){
 function home(){
  const ad=banners.map(banner).filter(Boolean);
  const categories=cats.filter(c=>!c.parentId&&products.some(p=>active(p,c.id)));
- const popular=[...products].filter(p=>p.stock?.sold>0).sort((a,b)=>b.stock.sold-a.stock.sold).slice(0,3);
+ const paid=trending.map(find).filter(Boolean);
+ const popular=(paid.length>=3?paid:products).slice(0,3);
  const widgets={
  categories:`<div id="homeCats">${categories.map(c=>`<button class="cat-card" ${attr('nav','category/'+enc(c.id))}><div class="cat-thumb">${pic(c.image||products.find(p=>active(p,c.id)).image,c.name)}</div><div><span class="cat-name">${e(c.name)}</span></div></button>`).join('')}</div>`,
  banners:ad.length?`<section><div id="car">${ad.join('')}</div><div id="dots">${ad.map((_,i)=>`<i ${attr('slide',i)} class="${i?'':'on'}"></i>`).join('')}</div></section>`:'',
- personalized_bestsellers:popular.length===3?`<section><h2>Çok satanlar</h2><div class="mos">${popular.map(p=>`<div><button ${attr('nav','product/'+enc(p.id))}>${pic(p.image,p.name)}<em>${tl(price(p))}</em></button></div>`).join('')}</div></section>`:'',
+ personalized_bestsellers:popular.length===3?`<section><h2>${paid.length>=3?'Çok satanlar':'Kataloğu keşfet'}</h2><div class="mos">${popular.map(p=>`<div><button ${attr('nav','product/'+enc(p.id))}>${pic(p.image,p.name)}<em>${tl(price(p))}</em></button></div>`).join('')}</div></section>`:'',
  personalized_discovery:seen.length?`<section><h2>Son baktıkların</h2>${grid(relevant().slice(0,2))}</section>`:'',
  flash_sales:deals().length?`<section><h2>Fırsatlar</h2>${grid(deals().slice(0,2))}${nav('Tüm fırsatlar →','deals')}</section>`:'',
  stores:`<section><h2>Mağazalar</h2><div class="stores">${stores.map(s=>nav(s.name,'store',s.id)).join('')}</div></section>`,
@@ -2052,12 +2054,12 @@ main.addEventListener('submit',ev=>{
    }
    case 'coupon':coupon=d.code.trim();return 'cart';
    case 'checkout':{
-    const reviewed=quote;quote=null;
+    const reviewed=quote;
     if(!reviewed?.ok||JSON.stringify(await calculate())!==JSON.stringify(reviewed)){
      notify('Sepet yeniden hesaplandı. Lütfen tutarı kontrol et.');return 'cart'
     }
     if(!confirm(tl(reviewed.sum.total/100)+' tutarındaki kapıda ödemeli siparişin oluşturulsun mu?')){quote=reviewed;return}
-    f.querySelector('button').disabled=true;
+    quote=null;f.querySelector('button').disabled=true;
     try{
      const result=await request('orders/create','POST',{items:reviewed.items,addressId:d.addressId,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:reviewed.coupon});
      if(!result.order?.id)throw Error('Sipariş kimliği dönmedi.');
