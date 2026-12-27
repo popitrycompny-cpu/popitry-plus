@@ -2156,6 +2156,29 @@
 <div class="toast" id="toast"></div>
 
 
+<!-- Bottom navigation -->
+<div class="bottom-dock-wrap">
+  <nav class="dock-pill" aria-label="Alt Menü">
+    <button class="dock-item active" data-dock="home" onclick="go('home')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z"/></svg>
+      Keşfet
+    </button>
+    <button class="dock-item" data-dock="categories" onclick="go('categories')">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      Kategoriler
+    </button>
+    <button class="dock-item dock-ai-orb" data-dock="ai" onclick="go('ai')" aria-label="AI asistan"><svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></button>
+    <button class="dock-item" data-dock="reels" onclick="go('reels')">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><polygon points="10 8.5 16 12 10 15.5 10 8.5"/></svg>
+Sana Özel
+    </button>
+    <button class="dock-item" data-dock="profile" onclick="go('profile')">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      Hesabım
+    </button>
+  </nav>
+</div>
+
 <div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
 <script src="storefront-runtime.js" defer></script>
 </body>
