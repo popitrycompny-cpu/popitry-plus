@@ -1,0 +1,27 @@
+/* The reference stylesheet is byte-for-byte preserved inline. These scoped
+   integration rules only support loading, real data wrapping, controls, and
+   explicitly configured optional widgets absent from the supplied reference. */
+[hidden]{display:none!important}
+body.static>*:not(#nojs){display:none!important}
+#homeCats .cat-card>div:last-child{min-width:0}
+#homeCats .cat-name{white-space:normal;overflow-wrap:anywhere}
+.category-placeholder{height:100%;width:100%;display:grid;place-items:center;color:var(--muted);font-weight:650;background:var(--card-img)}
+#catSidebar .chip{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.hero-photo-tag{min-width:0;max-width:calc(100% - 20px)}
+.hero-photo-tag span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mercuryAnnouncement{text-align:center;margin-bottom:12px}
+#aiBoard .card-mini-actions{display:flex;opacity:1;transform:none}
+#widgetSection .big{width:100%;min-height:110px;border-radius:var(--r-xl);border:0;background:var(--ink);color:var(--bg-elevated);display:grid;place-content:center;text-align:center;padding:16px;font-size:18px;font-weight:600;gap:4px;cursor:pointer}
+#widgetSection .big small{font-size:12px;font-weight:400}
+#hf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#hf .mos,#hf .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#hf .mos>div,#hf .tall{position:relative;border-radius:var(--r-lg);overflow:hidden;cursor:pointer;background:var(--card-img)}
+#hf .mos img,#hf .tall img{display:block;width:100%;height:145px;object-fit:cover}
+#hf .mos em,#hf .gl{position:absolute;bottom:6px;left:6px;right:6px;background:var(--glass-strong);padding:6px;border-radius:10px;font-style:normal}
+#hf .gl{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#hf .rail{display:flex;gap:8px;overflow:auto}
+#hf .rail>*{flex:0 0 150px}
+#barQuantity{display:flex;align-items:center;gap:10px;margin:8px 0}
+#barQuantity .btn-secondary{padding:6px 11px}
+#widgetSection .big small{opacity:.8}
+@media(max-width:640px){#hf{grid-template-columns:minmax(0,1fr)}#homeCats .cat-name{max-width:120px}}
