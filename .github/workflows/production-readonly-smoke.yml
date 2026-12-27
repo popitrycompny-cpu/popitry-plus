@@ -1,0 +1,27 @@
+name: Verify live Popitry storefront (read only)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: popitry-production-readonly-smoke
+  cancel-in-progress: true
+jobs:
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test bounded rollout verification locally
+        run: node --test post-deployment-smoke.test.mjs
+      - name: Wait for Cloudflare and verify production asset SHA-256
+        run: node post-deployment-smoke.mjs
+      - name: Verify production health, public reads, and private endpoint denial
+        if: ${{ !cancelled() }}
+        run: node --test public-smoke.mjs
