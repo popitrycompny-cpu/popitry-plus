@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
 const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
-const reference=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').split(' ')[0];
+const checks=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').trim().split('\n');const reference=checks[0].split(' ')[0];
 test('The supplied CSS is exactly preserved, not redesigned',()=>{
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
+ const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
  assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
