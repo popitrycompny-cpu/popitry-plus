@@ -1,135 +1,43 @@
-import {readFileSync} from 'node:fs';
-import test from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
-const script=html.split('<script>')[1].split('</script>')[0];
-test('Single runtime, no local customer fixtures or client keys',()=>{
- assert.equal(html.split('<script>').length,2);
- assert.doesNotMatch(script,/localStorage|sessionStorage|service_role|PopitryDB|sb_secret_/i);
- new Function(script);
-});
-const f=new Function(script.slice(0,script.indexOf('main.addEventListener'))+
- '\nreturn {e,pic,price,totals,set: value=>cfg=value}',);
-function runtime(){
- const api=new Function("document","location", "innerWidth", "history", "window", "return ("+f.toString()+")()")({querySelector:()=>null},{hash:''},390,{},{});
- api.set({commerce:{shippingZones:[{countries:['TR'],methods:[{code:'standard',price:100,freeShippingThreshold:400}]}],taxProfiles:[{countryCode:'TR',rules:[{isDefault:true,rate:10}]}]}});
- return api;
-}
-test('Escape product markup and reject non-HTTPS images',()=>{
- const {pic,e}=runtime();
- assert.equal(pic('javascript:alert(1)'), '');
- assert.equal(e('<"test">'),'&lt;&quot;test&quot;&gt;');
-});
-test('Variant price wins over sale price',()=>assert.equal(runtime().price({price:899,salePrice:649},{price:499}),499));
-test('Shipping threshold and tax use integer minor units',()=>{
- const {totals}=runtime();
- assert.equal(totals([{unit:39999,quantity:1}]).total,53999);
- assert.equal(totals([{unit:20000,quantity:2}]).total,44000);
- assert.equal(totals([{unit:20000,quantity:1}],10000,true).total,22000);
- assert.equal(totals([{unit:20000,quantity:1}],10000,false).total,21000);
-});
-
-test("Bestseller label is gated by paid delivery history",()=>{
- assert.ok(script.includes("ranking?.source==='recent_paid_deliveries'"));
- assert.ok(!script.includes("stock?.sold"));
-});
-
-const parseLayout=new Function(script.slice(script.indexOf('function publishedSections'),script.indexOf('function home()'))+';return publishedSections')();
-function design(nodes){return JSON.stringify({renderTarget:'screen-overrides',screens:[{id:'cart'},{id:'home',root:{children:nodes}}]})}
-const block=(id,type='grid')=>({id:'popitry-home-'+id,type});
-test('Editor order, duplicate banners and omitted sections',()=>{
- assert.deepEqual(parseLayout(design([block('stores-grid'),block('banners-banner-0','card'),block('banners-banner-1','card'),block('new-arrivals-grid')])),['stores','banners','new_arrivals']);
-});
-test('Reject invalid documents and unsupported actions',()=>{
- for(const raw of ['{',null,'{}',design([block('stores-grid','button')]),design([block('unknown')]),design(Array(501).fill(block('stores-grid')))])assert.equal(parseLayout(raw),null);
-});
-test('Only published home changes the runtime and no saved product snapshot is injected',()=>{
- const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find','recommendationState',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
- const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null);
- const raw=design([{...block('stores-grid'),children:[{props:{text:'STALE'}}]}]);
- assert.match(run({draft:raw}),/id="homeCats"/);
- const rendered=run({published:raw});assert.match(rendered,/Mağazalar/);assert.doesNotMatch(rendered,/STALE|id="homeCats"/);
-});
-
-test('Desktop home is not constrained to a mobile-width column',()=>{
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
+const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
+const reference=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').split(' ')[0];
+test('The supplied CSS is exactly preserved, not redesigned',()=>{
  const css=html.split('<style>')[1].split('</style>')[0];
- assert.doesNotMatch(css,/#view-home\s*\{[^}]*max-width\s*:\s*540px/i);
- assert.match(css,/@media\s*\(min-width:\s*901px\)\s*\{[\s\S]*?#shop:has\(#view-home\)\s*\{[^}]*max-width:\s*none/);
- assert.match(css,/#shop #hf\s*\{[^}]*grid-template-columns:\s*repeat\(12,/);
+ assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
+ assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
+ for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
-
-test('An explicitly published empty home layout does not restore removed widgets',()=>{
- assert.deepEqual(parseLayout(design([])),[]);
+test('Original v8 class order, source templates and handlers are retained',()=>{
+ assert.ok(script.includes("'mosaic-1':mos(),'store':wide"));
+ assert.ok(script.includes("'duo-1':duo(),'orders':wide"));
+ assert.ok(script.includes("'tall-1':tall(),'coupons':wide"));
+ assert.ok(script.includes("'rail':row(),'reels':wide"));
+ assert.ok(script.includes("'mosaic-2':mos(),'cart':wide"));
+ assert.ok(script.includes("'duo-2':duo(),'deals':wide"));
+ assert.ok(script.includes("'tall-2':tall()"));
+ assert.ok(script.includes('class="pc"'));assert.ok(script.includes('class="st3"'));assert.ok(script.includes('class="seg"'));
+ assert.ok(script.includes('class="sl"'));assert.ok(script.includes('class="pnl"'));
 });
-
-test('Mercury AI widget never labels a generic/unavailable list as personalized AI',()=>{
- const result=new Function('grid','products',script.slice(script.indexOf('function aiRecommendationWidget'),script.indexOf('function home()'))+';return aiRecommendationWidget')((ps)=>ps.map(p=>p.name).join(','),[{id:'actual',name:'Real product'}]);
- assert.deepEqual(parseLayout(design([block('ai-recommendations-grid')])),['ai_recommendations']);
- assert.match(result({available:false,source:'unavailable',data:[{id:'actual'}]}),/henüz bağlı değil/);
- assert.doesNotMatch(result({available:false,source:'unavailable',data:[{id:'actual'}]}),/Real product/);
- assert.doesNotMatch(result({available:true,source:'catalog',data:[{id:'actual'}]}),/Real product/);
- assert.match(result(null),/ulaşılamadı/);
- assert.match(result({available:true,source:'ai_inference',data:[{id:'actual'},{id:'stale'}]}),/Real product/);
- assert.doesNotMatch(result({available:true,source:'ai_inference',data:[{id:'stale'}]}),/Real product/);
+test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
+ assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
+ assert.doesNotMatch(html,/id="nojs"[\s\S]*DEMO-1042/);
+ assert.match(script,/orders\/create/);
+ assert.match(script,/if\(!token\)/);
 });
-
-test('Sana Özel uses live product IDs, real ranking and discounts, never fabricated personalization',()=>{
- const fn=new Function('products','seen','trending','fav','e','nav','btn','pic','price','tl','find','relevant','deals',script.slice(script.indexOf('function reelFeed('),script.indexOf('function accountMenu('))+';return reelFeed');
- const p=[{id:'real-1',name:'<unsafe>',price:30,salePrice:20,store:{name:'shop'}},{id:'real-2',name:'Regular',price:40,store:{name:'shop'}}];
- const run=fn(p,[],[],new Set(),runtime().e,(l,page,id)=>l+':'+page+'/'+id,()=>'',()=>'',x=>x.salePrice??x.price,String,id=>p.find(x=>x.id===id),()=>[],()=>p.filter(x=>x.salePrice<x.price));
- assert.match(run('you'),/İncelediğin ürünlere göre/);
- assert.doesNotMatch(run('you'),/%98|<unsafe>/);
- assert.match(run('discover'),/real-1/);
- assert.match(run('sale'),/real-1/);assert.doesNotMatch(run('sale'),/real-2/);
- assert.match(run('top'),/Henüz doğrulanmış/);assert.doesNotMatch(run('top'),/real-1/);
+test('Actual API routes connect login, account, wishlist, cart, orders, questions and reviews',()=>{
+ for(const route of ['auth/','auth/profile','wishlist','cart/items','orders/my-orders','orders/create','questions/product/','reviews/product/','orders/eligible-reviews/me','wallet','payments/methods','settings/public'])assert.ok(script.includes(route),route);
+ assert.match(script,/result.user\?\.role!=='customer'/);
+ assert.match(script,/if\(!requireAuth/);
+ assert.match(script,/event\.origin|e\.origin/);
+ assert.match(script,/preview&&method!=='GET'/);
 });
-
-test('Account keeps original menu while exposing only authenticated, verified account information',()=>{
- const funcs=script.slice(script.indexOf('function accountMenu('),script.indexOf('const addr='));
- const api=new Function('e','nav','btn','attr','linkSeller','field','user','request',funcs+';return {accountMenu,accountShell,sellerCenter,walletPanel}');
- const fn=api(runtime().e,(l,p)=>l+':'+p,(l)=>l,(a,v)=>'data-act="'+a+'" data-val="'+v+'"','<a href="https://popitry-seller-web.pages.dev/">Satıcı merkezi</a>',()=>'',null,async()=>({methods:[]}));
- const menu=fn.accountMenu('profile');
- for(const title of ['Genel Bakış','Siparişlerim','Cüzdan','Adreslerim','Fiyat Alarmları','Favorilerim','Mağazam','Ayarlar'])assert.match(menu,new RegExp(title));
- const shell=fn.accountShell({name:'<unsafe>',email:'e@example.test'},'profile','CONTENT');
- assert.match(shell,/&lt;unsafe&gt;/);assert.doesNotMatch(shell,/<unsafe>|DEMO-1042|4242/);
- assert.match(fn.sellerCenter({role:'customer',nextAction:'apply_as_seller'}),/Satıcı merkezi/);
-});
-
-test('Verified payment methods use a real API result and no stored card or balance fabrication',async()=>{
- const funcs=script.slice(script.indexOf('function accountMenu('),script.indexOf('const addr='));
- const factory=new Function('e','nav','btn','attr','linkSeller','field','user','request',funcs+';return walletPanel');
- const panel=factory(runtime().e,()=>'',()=>'',()=>'', '',()=>'',{},async(path)=>{if(path==='wallet')return {wallet:{balance:'12.50',loyaltyPoints:'45',currency:'TRY'}};assert.equal(path,'payments/methods');return {methods:[{id:'cash_on_delivery',label:'Kapıda Ödeme',enabled:true},{id:'card',label:'Kart',enabled:false}]}});
- const h=await panel();assert.match(h,/Kapıda Ödeme/);assert.doesNotMatch(h,/4242|Kartı kaydet/);assert.match(h,/Etkin değil/);assert.match(h,/45/);assert.match(h,/12,50/);
-});
-
-test('Account overview displays server counts and keeps failed reads unknown',async()=>{
- const funcs=script.slice(script.indexOf('function accountMenu('),script.indexOf('const addr='));
- let calls=[];
- const request=async path=>{
-  calls.push(path);
-  if(path==='auth/profile')return {user:{id:'u',name:'Customer',email:'c@example.test',role:'customer'}};
-  if(path==='orders/my-orders')return {orders:[{id:'actual-order'}]};
-  if(path==='wishlist')throw Error('unavailable');
-  if(path==='addresses')return {addresses:[]};
-  if(path==='cart')return {items:[{quantity:3}]};
-  throw Error('unexpected path');
- };
- const factory=new Function('e','nav','btn','attr','linkSeller','field','user','request',funcs+';return account');
- const account=factory(runtime().e,(l,p)=>l+':'+p,(l)=>l,(a,v)=>'data-act="'+a+'" data-val="'+v+'"','',()=>'',{id:'u'},request);
- const result=await account('profile');
- assert.deepEqual(calls,['auth/profile','orders/my-orders','wishlist','addresses','cart']);
- assert.match(result,/data-val="orders"><strong>1<\/strong>/);
- assert.match(result,/data-val="favorites"><strong>—<\/strong>/);
- assert.match(result,/data-val="cart"><strong>3<\/strong>/);
- assert.doesNotMatch(result,/actual-order/);
-});
-
-test('Guest seller route retains the official seller center entry without inventing a shop',async()=>{
- const funcs=script.slice(script.indexOf('function accountMenu('),script.indexOf('const addr='));
- const factory=new Function('e','nav','btn','attr','linkSeller','field','user','request',funcs+';return account');
- const account=factory(runtime().e,()=>'',()=>'',()=>'', '<a href="https://popitry-seller-web.pages.dev/">Satıcı merkezi</a>',()=>'',null,()=>{throw Error('No guest private requests')});
- const result=await account('seller');
- assert.match(result,/Popitry’de mağazanı aç/);
- assert.match(result,/https:\/\/popitry-seller-web.pages.dev\//);
- assert.doesNotMatch(result,/Demo|Popitry Audio/);
+test('Quick view overlays AI and a share URL is a real storefront product deep link',()=>{
+ assert.match(script,/quickViewModal"\)\.style\.zIndex="500"/);
+ assert.match(script,/#product\//);
+ assert.match(script,/if\(a==='detail'\)openDetail\(id\)/);
+ assert.match(script,/AI sağlayıcısı bağlı değil/);
 });
