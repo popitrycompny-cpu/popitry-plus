@@ -121,6 +121,54 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);await parent.close();
 
   }
+  if(width===1440){
+   // Default uses the real catalogue image, not the existing CMS banner's
+   // campaign image. Toggle only within mocked public settings response.
+   settings=structuredClone(data['settings/public']);await page.reload();await page.waitForSelector('#homeProducts .prod-card');
+   const baseline=await page.locator('#heroMainImg').getAttribute('src');
+   const banner=data['banners/active'].data.find(b=>b.type==='home_hero'&&b.visibility?.desktop!==false&&b.linkUrl==='/deals');
+   assert.ok(banner,'expected live public deals campaign');assert.notEqual(baseline,banner.imageUrl);
+   assert.equal(await page.locator('.hero-cta .btn-white').textContent(),'Fırsatları Keşfet');
+   settings.data.homeHeader={...settings.data.homeHeader,useCmsHeroImageLink:true};
+   await page.evaluate(async()=>{await catalog(true);renderPublic()});
+   assert.equal(await page.locator('#heroMainImg').getAttribute('src'),banner.imageUrl);
+   assert.equal(await page.locator('.hero-photo-tag span').last().textContent(),'');
+   assert.equal(await page.locator('.hero-cta .btn-white').textContent(),banner.buttonText);
+   await page.locator('.hero-cta .btn-white').click();assert.equal(await page.locator('#view-deals.active').count(),1);
+   await page.evaluate(()=>showView('home'));await page.waitForSelector('#view-home.active');
+   const categories=await page.evaluate(()=>state.categories);
+   const category=categories.find(c=>c.slug==='elektronik');assert.ok(category,'existing public category route');
+   await page.evaluate(()=>{state.banners=state.banners.filter(b=>b.linkUrl==='/c/elektronik');renderBanners()});
+   await page.locator('.hero-cta .btn-white').click();assert.equal(await page.locator('#view-categories.active').count(),1);assert.equal(await page.evaluate(()=>activeCat),category.id);
+   await page.evaluate(async()=>{await catalog(true);renderPublic();showView('home');state.banners=state.banners.filter(b=>b.linkUrl==='/satici-ol');renderBanners()});
+   await page.locator('.hero-cta .btn-white').click();assert.equal(await page.locator('#view-profile.active').count(),1);assert.match(await page.locator('#accContent').textContent(),/Gerçek satıcı panelini aç/);
+   settings.data.homeHeader.useCmsHeroImageLink=false;
+   await page.evaluate(async()=>{await catalog(true);renderPublic();showView('home')});
+   assert.equal(await page.locator('#heroMainImg').getAttribute('src'),baseline);
+   assert.equal(await page.locator('.hero-cta .btn-white').textContent(),'Fırsatları Keşfet');
+  }
+  if([390,1440].includes(width)){
+   // Isolated settings response: a known maintenance state closes an already
+   // rendered storefront on refresh and blocks outgoing mutations.
+   settings.data={...data['settings/public'].data,maintenanceMode:true,maintenanceTitle:'<b>Bakım başlığı</b>',maintenanceMessage:'Geçici bakım açıklaması.'};
+   await page.evaluate(async()=>{try{await catalog(true)}catch{}});
+   await page.locator('#nojs').waitFor({state:'visible'});
+   assert.equal(await page.locator('#nojs h2').textContent(),'<b>Bakım başlığı</b>');
+   assert.equal(await page.locator('#nojs b').count(),0);
+   assert.equal(await page.locator('#nojs p').textContent(),'Geçici bakım açıklaması.');
+   assert.equal(await page.locator('.app').isVisible(),false);assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),false);
+   assert.equal(await page.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'not-sent'});return 'unexpected'}catch(e){return e.message}}),'Geçici bakım açıklaması.');
+   await page.screenshot({path:'/tmp/orig-pop-maintenance-'+width+'.png'});
+   // A fresh boot with kill switch and no custom copy retains the default notice.
+   settings.data={...data['settings/public'].data,appKillSwitch:true,maintenanceMode:false,maintenanceTitle:'',maintenanceMessage:''};
+   await page.reload();await page.locator('#nojs p').waitFor();
+   assert.equal(await page.locator('#nojs p').textContent(),'Mağaza şu anda bakımda.');
+   assert.equal(await page.locator('#nojs h2').count(),0);assert.equal(await page.locator('.app').isVisible(),false);
+   // Retry reads existing settings again; no simulated write escapes the test.
+   settings=structuredClone(data['settings/public']);
+   await page.locator('#nojs button').click();await page.waitForSelector('#homeProducts .prod-card');
+   assert.equal(await page.locator('#nojs').count(),0);assert.equal(await page.locator('.app').isVisible(),true);
+  }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
  }
  await browser.close();

@@ -156,3 +156,35 @@ test('System selected in Mercury preview is accepted; custom style rules are opt
  const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
  for(const field of ['primary','secondary','accent','card-radius','button-radius'])assert.ok(css.includes('body[data-mercury-theme-'+field+']'));
 });
+
+test('Maintenance title/message are bounded non-HTML text and false flags leave normal storefront unchanged',()=>{
+ const read=vm.runInNewContext(script.slice(script.indexOf('function readMaintenanceNotice'),script.indexOf('function showMaintenanceNotice'))+'\nreadMaintenanceNotice');
+ assert.equal(read({maintenanceMode:false,appKillSwitch:false,maintenanceTitle:'unused'}),null);
+ assert.equal(read({maintenanceMode:'true'}),null);
+ assert.equal(read({appKillSwitch:true}).message,'Mağaza şu anda bakımda.');
+ assert.equal(read({maintenanceMode:true,maintenanceTitle:'  <b>Bakım</b>  ',maintenanceMessage:'  Açıklama  '}).title,'<b>Bakım</b>');
+ assert.equal(read({maintenanceMode:true,maintenanceTitle:'x'.repeat(201),maintenanceMessage:'y'.repeat(4001)}).title.length,200);
+ assert.equal(read({maintenanceMode:true,maintenanceMessage:'y'.repeat(4001)}).message.length,4000);
+ assert.equal(read({maintenanceMode:true,maintenanceMessage:{unsafe:true}}).message,'Mağaza şu anda bakımda.');
+ const gate=script.slice(script.indexOf('function showMaintenanceNotice'),script.indexOf('function mapSettings'));
+ assert.match(gate,/heading.textContent=notice.title/);assert.match(gate,/message.textContent=notice.message/);assert.doesNotMatch(gate,/innerHTML/);
+ assert.match(gate,/classList.add\('static'\)/);
+ assert.match(script,/if\(maintenanceNotice&&method!=='GET'\)/);
+});
+
+test('CMS hero assets and actions are strictly opt-in, public HTTPS allowlisted, and mapped to known internal screens',()=>{
+ const helper=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl'),script.indexOf('function contrastInk'))+script.slice(script.indexOf('function resolveCmsHeroBanner'),script.indexOf('function openCmsHeroTarget'))+'\nresolveCmsHeroBanner',{URL});
+ const categories=[{slug:'elektronik',key:77}],banner={imageUrl:'https://images.unsplash.com/photo-123?w=80&x=2',linkUrl:'/deals',title:'Kampanya',buttonText:'Keşfet'};
+ assert.equal(helper([banner],categories,false),null);assert.equal(helper([banner],categories,undefined),null);assert.equal(helper([banner],categories,'true'),null);
+ const valid=helper([banner],categories,true);assert.equal(valid.imageUrl,banner.imageUrl);assert.equal(valid.target.view,'deals');
+ assert.equal(helper([{...banner,linkUrl:'/c/elektronik'}],categories,true).target.key,77);
+ assert.equal(helper([{...banner,linkUrl:'/satici-ol'}],categories,true).target.view,'seller');
+ for(const linkUrl of ['https://example.com','//example.com','javascript:alert(1)','/c/unknown','/deals?redirect=x','/../deals'])assert.equal(helper([{...banner,linkUrl}],categories,true),null,linkUrl);
+ for(const imageUrl of ['javascript:alert(1)','data:image/png,abc','http://images.unsplash.com/x','https://ev.il/x','https://images.unsplash.com.evil/x','https://images.unsplash.com:1234/x','https://user@images.unsplash.com/x','https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/api'])assert.equal(helper([{...banner,imageUrl}],categories,true),null,imageUrl);
+ assert.ok(helper([{...banner,imageUrl:'https://xakkmdhjsfajsgqbeqdt.supabase.co/storage/v1/object/public/bucket/x.png'}],categories,true));
+ assert.equal(helper([{...banner,linkUrl:'/unknown'},banner],categories,true).target.view,'deals');
+ const read=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+script.slice(script.indexOf('function readPreview'),script.indexOf('if(preview){window.addEventListener'))+'\nreadPreview');
+ assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:true}}).homeHeader.useCmsHeroImageLink,true);
+ assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:false}}).homeHeader.useCmsHeroImageLink,false);
+ assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:'true'}}).homeHeader.useCmsHeroImageLink,undefined);
+});
