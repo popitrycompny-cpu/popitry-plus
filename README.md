@@ -1,16 +1,11 @@
-# Popitry+ — Yeni Nesil Akıllı Alışveriş
+# Popitry+
 
-Canlı web uygulaması (tek dosya, sıfır harici bağımlılık):
-- **Canlı site (GitHub Pages):** https://popitrycompny-cpu.github.io/popitry-plus/
-- **Cloudflare hazır yapılandırma:** `wrangler.jsonc` ve `.assetsignore`
+Müşteri mağazası https://popitrycompny-cpu.github.io/popitry-plus/
 
-## Çalışan Özellikler (İstemci Taraflı / `localStorage`)
-- **Ürün detay & varyant seçimi:** Gerçek renk seçimi, stok kontrolü, dinamik mağaza bağlantısı, kalıcı Soru & Cevap, yıldızlı kullanıcı yorumları, paylaşım deep-link (`?product=<id>`).
-- **Sepet & kuponlar:** Renk varyantı takibi, stok sınırı, sepeti temizleme, ₺1.500 üzeri ücretsiz aynı gün kargo, kuponlar (`POPITRY10`, `HOSGELDIN15`, `KARGO0`).
-- **Satın alma & sipariş takibi:** Form doğrulamalı ödeme modalı (Test Kartı / Kapıda Ödeme / Havale-EFT), sipariş fişi modalı, stok düşme, iptalde stok iadesi, tekrar sepete ekleme ve test durum ilerletme.
-- **Profil & bildirimler:** Düzenlenebilir profil/adres, gerçek sipariş/favori/alarm sayıları, dinamik bildirimler.
-- **Satıcı modu (`Mağazam`):** Mağaza bilgisi düzenleme, ürün ekleme/düzenleme/silme (hazır görsel veya dosya yükleme), gelen sipariş ve gerçek ciro özeti.
-- **Akıllı arama:** Bütçe algılama (ör. `3000 altı kulaklık`) ve anahtar kelime eşleşmesi.
+Tek giriş dosyası `index.html`. Yayınlanmış mağaza ayarları, ürünler, kategoriler, mağazalar ve bannerlar Supabase popitry-commerce-api üzerinden okunur. Mercury ile aynı kaynak kullanılır. İkinci yönetim paneli veya yerel müşteri veritabanı yoktur.
 
-## Önemli Not (Backend / Ödeme)
-Bu sürüm **test ödeme modunda** çalışır: siparişler, ürünler ve yorumlar kullanıcının tarayıcısında (`localStorage`) saklanır; **gerçek kart çekimi yapılmaz**. Gerçek çok kullanıcılı veritabanı ve ödeme için Supabase + iyzico/PayTR/Stripe entegrasyonu gerekir.
+Oturum bellekte tutulur. Sayfa yenilenirse yeniden giriş gerekir. Karşılaştırma ve son incelenenler bu oturuma aittir. Sepet, adresler, sipariş ve favoriler sunucudadır. Türkiye ve TRY için kapıda ödeme etkinliği API üzerinden kontrol edilir. Kart tahsilatı yapılmaz. İşlem yanıtı belirsizse sipariş geçmişini kontrol edin.
+
+Test için Node ile `node --test storefront.test.mjs` çalıştırın. Katalog, filtre, varyant, oturum sınırı ve sepeti doğrulayın. Gerçek müşteri adına deneme siparişi oluşturmayın.
+
+GitHub Pages ana daldaki HTML dosyasını yayınlar. Geri alma için önceki Git sürümünü kullanın. Flutter, Mercury ve Supabase ayrı dağıtımlardır.
