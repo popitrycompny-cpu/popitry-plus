@@ -43,3 +43,10 @@ test('Quick view overlays AI and a share URL is a real storefront product deep l
  assert.match(script,/if\(a==='detail'\)openDetail\(id\)/);
  assert.match(script,/AI sağlayıcısı bağlı değil/);
 });
+
+test('Tracking uses authenticated API, real observed dates, and never sends notifications',()=>{
+ for (const route of ['price-history/','price-alerts','store-follows']) assert.ok(script.includes(route));
+ assert.match(script,/recorded_price_observations/);
+ assert.match(script,/Harici bildirim gönderilmez/);
+ assert.doesNotMatch(script,/Math\.sin|seedDemo|triggeredAt:\s*Date\.now/);
+});

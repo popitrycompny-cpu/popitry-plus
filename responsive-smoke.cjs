@@ -12,7 +12,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  const browser=await chromium.launch({headless:true});
  for(const width of [390,768,1024,1440]){
   const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
-  let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
+  let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
   await ctx.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async value=>{window.__shared=value},configurable:true})});
   await ctx.route('https://popitry.local.test/**',r=>r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.fulfill({contentType:'text/html',body:html}));
@@ -22,7 +22,16 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(data[k])return r.fulfill({json:data[k]});
    if(method==='GET'&&(k.startsWith('reviews/product/')||k.startsWith('questions/product/'))){if(k.startsWith('reviews/'))reviewReads++;else questions++;return r.fulfill({json:await read(k)})}
    if(k==='auth/login'&&method==='POST'){authCalls++;return r.fulfill({json:{success:true,token:'isolated-test-token',user:{id:'isolated-user',name:'Isolated Test',email:'isolated@example.invalid',role}}})}
+   if(method==='GET'&&k.startsWith('price-history/')){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(actual.some(p=>p.id===id));return r.fulfill({json:{success:true,source:'recorded_price_observations',productId:id,currency:'TRY',points:[{price:120,observedAt:'2026-12-26T10:00:00Z'},{price:95,observedAt:'2026-12-27T10:00:00Z'}]}})}
+   if(method==='GET'&&k.startsWith('store-follows/count/')){const id=decodeURIComponent(k.split('/').at(-1));return r.fulfill({json:{success:true,storeId:id,count:2+(follows.has(id)?1:0)}})}
    assert.equal(headers.authorization,'Bearer isolated-test-token','private API must use the authenticated test session');
+   if(k==='price-alerts'&&method==='GET')return r.fulfill({json:{items:[...alerts.values()],delivery:'in_app_status_only'}});
+   if(k==='price-alerts'&&method==='POST'){const id=req.postDataJSON().productId;const p=actual.find(x=>x.id===id);assert.ok(p);alerts.set(id,{productId:id,targetPrice:Number(p.salePrice??p.price),createdAt:'2026-12-27T10:00:00Z',triggeredAt:null,triggeredPrice:null});calls.push('alert:add:'+id);return r.fulfill({json:{success:true}})}
+   if(k.startsWith('price-alerts/')&&method==='DELETE'){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(alerts.delete(id));calls.push('alert:remove:'+id);return r.fulfill({json:{success:true}})}
+   if(k==='store-follows'&&method==='GET')return r.fulfill({json:{items:[...follows].map(storeId=>({storeId}))}});
+   if(k==='store-follows'&&method==='POST'){const id=req.postDataJSON().storeId;assert.ok(data['stores/public'].data.some(x=>x.id===id));follows.add(id);calls.push('follow:add:'+id);return r.fulfill({json:{success:true}})}
+   if(k.startsWith('store-follows/')&&method==='DELETE'){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(follows.delete(id));calls.push('follow:remove:'+id);return r.fulfill({json:{success:true}})}
+
    if(k==='wishlist'&&method==='GET')return r.fulfill({json:{success:true,items:[...fav].map(productId=>({productId}))}});
    if(k==='wishlist/items'&&method==='POST'){const id=req.postDataJSON().productId;assert.ok(actual.some(p=>p.id===id));fav.add(id);calls.push('favorite:add:'+id);return r.fulfill({json:{success:true}})}
    if(k.startsWith('wishlist/items/')&&method==='DELETE'){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(fav.delete(id));calls.push('favorite:remove:'+id);return r.fulfill({json:{success:true}})}
@@ -62,7 +71,12 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    await page.evaluate(()=>go('reels'));const first=page.locator('#rx .sl').first();const id=await first.getAttribute('data-id');const real=await page.evaluate(id=>P5(id).realId,Number(id));await first.locator('[aria-label="Kaydet"]').click();await page.waitForFunction(id=>state.favorites.includes(Number(id)),id);assert.ok(fav.has(real));
    await first.locator('[aria-label="Kaydet"]').click();await page.waitForFunction(id=>!state.favorites.includes(Number(id)),id);assert.equal(fav.size,0);
    const simple=await page.evaluate(()=>state.products.find(p=>p.stock>0&&!p.variants.length)?.id);if(simple){await page.locator('#rx .sl[data-id="'+simple+'"] [data-a=buy]').click();await page.waitForFunction(()=>state.cart.length>0);assert.ok(calls.some(x=>x.startsWith('cart:add:')));await page.evaluate(()=>go('cart'));await page.waitForSelector('#cartItems .cart-item');await page.locator('#cartItems button:has-text("Sil")').first().click();await page.waitForFunction(()=>state.cart.length===0);assert.ok(calls.includes('cart:remove'))}
-   await page.evaluate(()=>openDetail(state.products[0].id));await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.match(await page.locator('#priceHistSvgWrap').textContent(),/Doğrulanmış fiyat geçmişi bulunamadı/);
+   await page.evaluate(()=>openDetail(state.products[0].id));await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);await page.waitForFunction(()=>document.querySelector('#priceHistSvgWrap').textContent.includes('2 gerçek gözlem'));assert.match(await page.locator('#phMin').textContent(),/95/);assert.match(await page.locator('#phMax').textContent(),/120/);
+   // New tracking API fixture is deliberately isolated; it never writes to production.
+   const alertProduct=await page.evaluate(()=>P5(activeDetailId).realId);await page.locator('#detAlertBtn').click();await page.waitForFunction(()=>document.querySelector('#detAlertBtn').classList.contains('alert-on'));assert.ok(alerts.has(alertProduct));
+   await page.evaluate(()=>{go('profile');setAccTab('alerts')});await page.waitForSelector('#accContent button:has-text("Kaldır")');assert.match(await page.locator('#accContent').textContent(),/Harici bildirim gönderilmez/);await page.locator('#accContent button:has-text("Kaldır")').click();await page.waitForFunction(()=>state.alerts.length===0);assert.equal(alerts.size,0);
+   await page.evaluate(()=>go('store'));await page.locator('#storeOriginalHeading').click();await page.waitForSelector('[data-follow-index]');const storeId=await page.evaluate(()=>state.stores[0].id);await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(id=>state.follows.some(x=>x.storeId===id),storeId);assert.ok(follows.has(storeId));await page.locator('[data-follow-count="0"]').waitFor();await page.waitForFunction(()=>document.querySelector('[data-follow-count="0"]')?.textContent.includes('3 takipçi'));await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(()=>state.follows.length===0);assert.equal(follows.size,0);
+
    await page.evaluate(()=>go('profile'));await page.evaluate(()=>setAccTab('overview'));if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-profile-'+width+'.png'});
   }
   if(width===1440){
