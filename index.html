@@ -1832,6 +1832,8 @@ body{font-family:var(--mercury-font,Poppins),sans-serif}
 #ai2 .card-mini-actions{display:flex!important;opacity:1;transform:none}
 #ai2 .mini-act-btn{width:34px;height:34px;padding:0;display:grid;place-items:center;background:#fff;color:#111}
 body[data-preview=true]::after{content:"MERCURY ÖNİZLEME · KAYIT YAPILMAZ";position:fixed;bottom:0;left:0;right:0;z-index:99999;text-align:center;background:#3b2170;color:white;font-size:11px;padding:3px;pointer-events:none}
+#shop .category-letter{display:grid;place-items:center;width:100%;height:100%;background:linear-gradient(140deg,#dfe0e4,#a9b6cf);color:#27334a;font-size:clamp(24px,3vw,38px);font-weight:600}
+@media(min-width:901px){#shop #view-home .cs{height:clamp(184px,18vw,260px)!important;padding-left:32px}#shop #view-home .cs img{width:38%!important;height:100%!important;max-width:45%;object-fit:cover}}
 </style></head><body><div id="scrollProg"></div>
 <div class="ambient"></div>
 <div class="app">
@@ -2006,6 +2008,10 @@ function card(p){
  <div class="prod-meta">${Number(p.reviewCount)>0?'★ '+e(Number(p.reviewAverage).toFixed(1))+' ('+e(p.reviewCount)+')':''}</div>
  <div class="prod-foot"><div class="prod-price-col"><strong>${tl(price(p))}</strong>${discounted?`<s>${tl(p.price)}</s>`:''}</div>${btn('+ Ekle','quickAdd',p.id,'mini-add')}</div></article>`
 }
+function categoryPicture(c){
+ const product=products.find(p=>active(p,c.id)||cats.some(x=>x.parentId===c.id&&active(p,x.id)));
+ return pic(c.image||product?.image,c.name)||'<div class="category-letter" aria-hidden="true">'+e((c.name||"?").trim().slice(0,1).toLocaleUpperCase("tr"))+'</div>';
+}
 function banner(b){
  const category=cats.find(c=>'/c/'+c.slug===b.linkUrl);
  const dest=b.productId&&find(b.productId)?'product/'+enc(b.productId):category?'category/'+enc(category.id):b.linkUrl==='/deals'?'deals':b.linkUrl==='/satici-ol'?'seller':'';
@@ -2082,7 +2088,7 @@ function originalMixedFeed(order){
 function home(){
  const ad=banners.map(banner).filter(Boolean);
  const groups=cats.filter(c=>!c.parentId||products.some(p=>active(p,c.id)));
- const catHTML='<div class="sec-head"><h2>Kategoriler</h2>'+nav('Tümü','categories')+'</div><div id="homeCats" class="cat-row">'+groups.map(c=>`<button class="cat-card" ${attr('nav','category/'+enc(c.id))}><div class="cat-thumb">${pic(c.image||products.find(p=>active(p,c.id))?.image,c.name)}</div><div><div class="cat-name">${e(c.name)}</div><div class="cat-count">${products.filter(p=>active(p,c.id)).length} ürün</div></div></button>`).join('')+'</div>';
+ const catHTML='<div class="sec-head"><h2>Kategoriler</h2>'+nav('Tümü','categories')+'</div><div id="homeCats" class="cat-row">'+groups.map(c=>`<button class="cat-card" ${attr('nav','category/'+enc(c.id))}><div class="cat-thumb">${categoryPicture(c)}</div><div><div class="cat-name">${e(c.name)}</div><div class="cat-count">${products.filter(p=>active(p,c.id)).length} ürün</div></div></button>`).join('')+'</div>';
  const carousel=ad.length?`<div id="car">${ad.join('')}</div><div id="dots">${ad.map((_,i)=>`<i ${attr('slide',i)} class="${i?'':'on'}"></i>`).join('')}</div>`:'';
  const canvas=publishedSections(cfg.flutterCanvas?.published);
  const paid=trending.map(find).filter(Boolean);
@@ -2138,7 +2144,7 @@ function categoryScreen(id=''){
  const visible=chosen?products.filter(p=>active(p,id)||cats.some(c=>c.parentId===id&&active(p,c.id))):products;
  const children=chosen?cats.filter(c=>c.parentId===id):[];
  const tiles=cats.filter(c=>!c.parentId||!cats.some(x=>x.id===c.parentId));
- const tile=c=>`<button class="ct ${c.id===id?'on':''}" ${attr('nav','category/'+enc(c.id))}>${pic(c.image||products.find(p=>active(p,c.id))?.image,c.name)}<span>${e(c.name)}</span></button>`;
+ const tile=c=>`<button class="ct ${c.id===id?'on':''}" ${attr('nav','category/'+enc(c.id))}>${categoryPicture(c)}<span>${e(c.name)}</span></button>`;
  return '<section id="view-categories" class="view active"><div class="sec-head"><h1>Kategoriler</h1>'+nav('Tümü','categories')+'</div><div class="cat-layout"><aside id="catSidebar">'+tiles.map(tile).join('')+'</aside><main id="catMain"><h2>'+e(chosen?.name||'Tüm ürünler')+'</h2>'+(children.length?'<div class="cat-subgrid">'+children.map(tile).join('')+'</div>':'')+grid(visible)+'</main></div></section>';
 }
 function reelFeed(tab='discover'){
