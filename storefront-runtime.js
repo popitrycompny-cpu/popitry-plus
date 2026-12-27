@@ -43,8 +43,9 @@ function categoryImage(c){const src=c.key?categoryImg(c):c.img;return src?'<img 
 function mapSettings(data){
  baseSettings=data;state.settings=preview&&previewPatch?{...data,homeHeader:{...data.homeHeader,...previewPatch.homeHeader},theme:{...data.theme,...previewPatch.theme}}:data;
  const settings=state.settings,h=settings.homeHeader||{},t=settings.theme||{};
+ document.querySelector('.hero-bento').hidden=h.showHero===false; $('featuredSection').hidden=h.showFeaturedProducts===false;
  document.querySelector('.brand').innerHTML=escHTML(String(h.brandName||settings.siteName||'Popitry').toLowerCase())+'<span class="brand-plus">+</span>';
- if(h.searchPlaceholder)$('homeSearch').placeholder=String(h.searchPlaceholder).slice(0,180);
+ $('homeSearch').placeholder=String(h.searchPlaceholder||'Ürün, kategori veya marka ara').slice(0,180);
  for(const [k,selector] of [['showCart','[data-icon=cart]'],['showFavorites','[data-icon=favorites]'],['showNotifications','#notifTrigger']]){const el=document.querySelector(selector);if(el)el.style.display=h[k]===false?'none':''}
  // Original colors are retained unless the admin explicitly changes the default stored values.
  const baseline={primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b'};
@@ -209,7 +210,7 @@ function renderCatProducts(){
 function setHomeMood(mood,button){homeMood=mood;document.querySelectorAll('#homeMoodPills .chip').forEach(b=>b.classList.toggle('active',b===button));renderHomeProducts()}
 function renderHomeProducts(){
  const items=state.products.filter(p=>homeMood==='all'||homeMood==='deal'&&p.old>p.price||p.tags.includes(homeMood));
- $('homeMoodNote').textContent=items.length+' ürün';$('homeProducts').innerHTML=items.map(p=>cardHTML(p)).join('');
+ $('homeMoodNote').textContent=items.length+' ürün';$('homeProducts').innerHTML=items.slice(0,8).map(p=>cardHTML(p)).join('')||empty('Bu koleksiyonda ürün bulunamadı.');
  homeFeed();
 }
 function homeFeed(){
@@ -231,22 +232,25 @@ function homeFeed(){
  'duo-2':duo(),'deals':wide("go('deals')","Fiyatı düşenler","İndirimdeki ürünler","background:#8d1420"),'tall-2':tall()};
  const order=state.settings.homeHeader?.webWidgetOrder;
  const keys=Array.isArray(order)?[...new Set(order.filter(x=>Object.hasOwn(blocks,x)))]:Object.keys(blocks);
+ document.querySelector('.widget-heading').hidden=!keys.length;
  $('hf').innerHTML=keys.map(x=>blocks[x]).join('');if(!d.products.length)$('hf').insertAdjacentHTML('afterbegin',empty('Henüz yayımlanmış ürün yok.'));
 }
 function renderBanners(){
- const car=$('car'),dots=$('dots'),colors=[['#dfe0e4','#111'],['#1d1d1f','#fff'],['#dbe7f8','#111']];
+ const car=$('car'),dots=$('dots'),colors=['#171725','#1d314b','#382b51'];
  const supplied=state.banners.filter(b=>b.type==='home_hero'&&b.visibility?.[innerWidth<=900?'mobile':'desktop']!==false);
  const realDeals=state.products.filter(p=>p.old>p.price).slice(0,3);
- // Preserve original product-style slides and use admin banner destinations when supplied.
- const slides=supplied.length?supplied.map((b,i)=>{
+ const slides=supplied.length?supplied.map(b=>{
   const p=productFromServer(b.productId)||null;
   const c=state.categories.find(c=>b.linkUrl==='/c/'+c.slug);
   const action=p?'openDetail('+p.id+')':c?'selectCat('+c.key+');go(\'categories\')':b.linkUrl==='/deals'?"go('deals')":b.linkUrl==='/satici-ol'?"openSeller()":"go('categories')";
-  return {action,tag:p?(b.buttonText||'İncele'):'Kampanya',title:p?fmt(p.price):(b.buttonText||'İncele'),sub:p?p.title:b.title||'',image:p?.img||safeImage(b.image||b.imageUrl)};
- }):realDeals.map(p=>({action:'openDetail('+p.id+')',tag:'Günün fırsatı',title:fmt(p.price),sub:p.title,image:p.img}));
- car.innerHTML=slides.map((s,i)=>`<button class="cs" style="background:${colors[i%3][0]};color:${colors[i%3][1]}" onclick="${s.action}"><span><small>${escHTML(s.tag)}</small><b>${escHTML(s.title)}</b><small>${escHTML(s.sub)}</small></span><img src="${s.image}" alt=""></button>`).join('');
- dots.innerHTML=slides.map((_,i)=>`<i class="${i?'':'on'}" onclick="scrollBanner(${i})"></i>`).join('');
- car.style.display=slides.length?'':'none';dots.style.display=slides.length?'':'none';
+  return {action,tag:'Popitry · Seçki',title:b.title||p?.title||'Kataloğu keşfet',sub:p?fmt(p.price):b.subtitle||'',button:b.buttonText||'İncele',image:safeImage(b.image||b.imageUrl)||p?.img||''};
+ }):(realDeals.length?realDeals:state.products.slice(0,3)).map(p=>({action:'openDetail('+p.id+')',tag:p.old>p.price?'Günün fırsatı':'Katalogdan',title:p.title,sub:fmt(p.price),button:'Ürünü incele',image:p.img}));
+ car.innerHTML=slides.map((s,i)=>`<button class="cs" style="--slide-color:${colors[i%colors.length]};color:#fff" onclick="${s.action}"><span class="slide-copy"><small class="hero-eyebrow">${escHTML(s.tag)}</small><b>${escHTML(s.title)}</b>${s.sub?`<small class="slide-sub">${escHTML(s.sub)}</small>`:''}<span class="hero-pill">${escHTML(s.button)} →</span></span>${s.image?`<img src="${s.image}" alt="">`:''}</button>`).join('');
+ dots.innerHTML=slides.map((_,i)=>`<button type="button" class="${i?'':'on'}" aria-label="${i+1}. vitrini göster" onclick="scrollBanner(${i})"></button>`).join('');
+ car.style.display=slides.length?'':'none';dots.style.display=slides.length>1?'':'none';
+ const featured=realDeals[0]||state.products[0],store=state.store;
+ $('heroProduct').innerHTML=featured?`<button type="button" class="market-feature" onclick="openDetail(${featured.id})"><span><small class="market-eyebrow">${featured.old>featured.price?'Günün fırsatı':'Katalogdan'}</small><strong>${escHTML(featured.title)}</strong><span class="market-price">${fmt(featured.price)} ${featured.old>featured.price?`<s>${fmt(featured.old)}</s>`:''}</span><span class="market-link">Ürünü incele →</span></span>${featured.img?`<img src="${featured.img}" alt="">`:''}</button>`:'<button class="market-feature" onclick="go(\'categories\')"><span><strong>Kataloğu keşfet</strong><small>Yayımlanmış ürünleri görüntüle.</small></span></button>';
+ $('heroStore').innerHTML=`<button type="button" class="market-store" onclick="go('store')"><span class="market-store-icon">P+</span><span><small>Mağazaları keşfet</small><strong>${escHTML(store?.name||'Popitry mağazaları')}</strong></span><span class="market-link">→</span></button>`;
 }
 function scrollBanner(i){const car=$('car');car.scrollTo({left:i*car.clientWidth,behavior:'smooth'})}
 function find(q){
@@ -546,9 +550,12 @@ function scrollBannerSetup(){
 }
 function setupOriginalViews(){
  // Precisely the same final DOM additions from the source HTML's own v8 script.
- const home=$('view-home'),cmd=home.querySelector('.cmd-wrap'),grid=$('homeProducts');
- const car=document.createElement('div'),dots=document.createElement('div');car.id='car';dots.id='dots';home.prepend(car,dots,cmd);
- [grid.previousElementSibling,grid.previousElementSibling?.previousElementSibling].filter(Boolean).forEach(el=>el.classList.add('hf-hide'));grid.insertAdjacentHTML('afterend','<div id="hf"></div>');
+ const home=$('view-home'),cmd=home.querySelector('.cmd-wrap'),grid=$('homeProducts'),hero=home.querySelector('.hero-bento');
+ hero.innerHTML='<div class="hero-showcase"><div id="car"></div><div id="dots"></div></div><div class="market-side"><div id="heroProduct"></div><div id="heroStore"></div></div>';
+ home.prepend(cmd,hero);
+ const featured=document.createElement('div');featured.id='featuredSection';const mood=grid.previousElementSibling,heading=mood.previousElementSibling;
+ heading.querySelector('h2').textContent='Öne Çıkan Ürünler';heading.querySelector('button').textContent='Tüm ürünler →';heading.insertAdjacentElement('beforebegin',featured);featured.append(heading,mood,grid);
+ featured.insertAdjacentHTML('afterend',"<div class='sec-head widget-heading'><h2>Keşfet ve alışveriş yap</h2><button class='sec-link' onclick=\"go('categories')\">Kataloğa git →</button></div><div id='hf'></div>");
  $('view-profile').insertAdjacentHTML('afterbegin','<div id="ph"></div>');
  $('view-store').insertAdjacentHTML('afterbegin',`<button class="big" id="storeOriginalHeading" onclick="openStorePicker()">Mağazalar</button><div class="fs"><button onclick="document.getElementById('view-store').classList.toggle('filt')">Filtrele</button><button id="sortBtn">Sırala</button></div>`);
  let sortMode=0;$('sortBtn').onclick=event=>{sortMode=(sortMode+1)%3;event.target.textContent=['Sırala','Ucuzdan pahalıya','Pahalıdan ucuza'][sortMode];const g=$('storeProducts'),price=el=>Number((el.querySelector('.prod-price-col strong')?.textContent||'₺0').replace(/[^\d,]/g,'').replace(',','.'));if(sortMode)[...g.children].sort((a,b)=>(price(a)-price(b))*(sortMode===1?1:-1)).forEach(el=>g.appendChild(el));else filterStoreProds(currentStoreFilter)};
@@ -558,12 +565,12 @@ function setupOriginalViews(){
  $('view-home').insertAdjacentHTML('afterend',`<section id="view-find" class="view"><input class="fin" id="fin" type="search" placeholder="Ürün, kategori veya mağaza ara" autocomplete="off"><div class="cmd-chips" style="justify-content:flex-start;margin:12px 0">${['Kulaklık','Saat','Ceket','₺2.000 altı'].map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}<button class="chip" onclick="go('ai')">AI'a sor</button></div><h2 id="finh" style="font-size:17px;margin:6px 0 10px"></h2><div class="prod-grid" id="finr"></div></section>`);
  $('fin').oninput=()=>find($('fin').value.trim());$('view-find').addEventListener('click',e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(t){$('fin').value=t;find(t)}});
  document.body.insertAdjacentHTML('beforeend',`<div id="ai2"><header><button id="aix">Kapat</button><b>Popitry AI</b><button id="ainew">Temizle</button></header><div id="ailog"></div><div id="aich">${['Siyah minimalist kombin','₺2.000 altı hediye','Kulaklık öner','Saat öner'].map(t=>`<button>${t}</button>`).join('')}</div><form id="aif"><input id="aiq" placeholder="Ne arıyorsun?" autocomplete="off"><button>Gönder</button></form></div>`);
- ai2=$('ai2');log=$('ailog');$('aix').onclick=aiClose;$('ainew').onclick=hello;$('aich').onclick=e=>{if(e.target.tagName==='BUTTON')ask(e.target.textContent)};hello();scrollBannerSetup();
+ ai2=$('ai2');log=$('ailog');$('aix').onclick=aiClose;$('ainew').onclick=hello;$('aich').onclick=e=>{if(e.target.tagName==='BUTTON')ask(e.target.textContent)};hello();scrollBannerSetup();const layoutBreakpoint=matchMedia('(max-width:900px)');layoutBreakpoint.addEventListener('change',()=>{if(catalogAt)renderBanners()});
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSpotlight()}if(e.key==='Escape'){closeQuickView();closeCompareModal();closeCheckoutModal();aiClose();rxClose();$('receiptModal').classList.remove('open');$('notifPop').classList.remove('open')}});
  document.addEventListener('click',e=>{if($('notifPop').classList.contains('open')&&!$('notifPop').contains(e.target)&&!e.target.closest('#notifTrigger'))$('notifPop').classList.remove('open')});
  window.addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;$('scrollProg').style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%'},{passive:true});
  // UI elements hidden by original v8 CSS need not carry their demonstration text.
- document.querySelector('.hero-bento')?.replaceChildren();$('aiChatLog').replaceChildren();$('aiBoard').replaceChildren();$('searchResults').replaceChildren();
+ $('aiChatLog').replaceChildren();$('aiBoard').replaceChildren();$('searchResults').replaceChildren();
  $('dealLiveTimer').textContent='Süre belirtilmemiş';$('dealCountKpi').textContent='0';$('couponQuickPill').textContent='Kupon kodu';
 }
 function openStorePicker(){
@@ -574,7 +581,7 @@ function readPreview(data){
  if(!data||data.type!=='popitry-preview-settings'||!data.homeHeader||typeof data.homeHeader!=='object')return null;
  const h=data.homeHeader,raw=data.theme||{},header={},theme={};
  for(const k of ['brandName','searchPlaceholder','webAnnouncementText','webLogoUrl','webFaviconUrl'])if(typeof h[k]==='string')header[k]=h[k].slice(0,500);
- for(const k of ['showFavorites','showNotifications','showCart'])if(typeof h[k]==='boolean')header[k]=h[k];
+ for(const k of ['showFavorites','showNotifications','showCart','showHero','showFeaturedProducts'])if(typeof h[k]==='boolean')header[k]=h[k];
  if(Array.isArray(h.webWidgetOrder))header.webWidgetOrder=h.webWidgetOrder.filter(x=>typeof x==='string').slice(0,13);
  for(const k of ['primaryColor','secondaryColor','accentColor'])if(/^#[0-9a-f]{6}$/i.test(raw[k]||''))theme[k]=raw[k];
  for(const k of ['buttonRadius','cardRadius'])if(typeof raw[k]==='number'&&raw[k]>=0&&raw[k]<=80)theme[k]=raw[k];

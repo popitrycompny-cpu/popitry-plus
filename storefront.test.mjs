@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
 const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
 const checks=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').trim().split('\n');const reference=checks[0].split(' ')[0];
-test('The supplied CSS is exactly preserved, not redesigned',()=>{
+test('Original CSS and SVG artwork remain preserved beneath the responsive layer',()=>{
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
  const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
@@ -49,4 +49,15 @@ test('Tracking uses authenticated API, real observed dates, and never sends noti
  assert.match(script,/recorded_price_observations/);
  assert.match(script,/Harici bildirim gönderilmez/);
  assert.doesNotMatch(script,/Math\.sin|seedDemo|triggeredAt:\s*Date\.now/);
+});
+
+test('New responsive reference is tracked; stylesheet restores a desktop layout and live header controls',()=>{
+ const css=fs.readFileSync(new URL('responsive.css',import.meta.url),'utf8');
+ assert.match(checks[3],/^7516d8e2197a5e18c34475679ca52a7c36d73e41ffd34482505c1d6b33e36481 /);
+ assert.ok(html.includes('href="./responsive.css"'));
+ assert.match(css,/#view-home\{width:100%;max-width:none/);
+ assert.match(css,/#view-categories \.split\{grid-template-columns:clamp/);
+ for(const key of ['showHero','showFeaturedProducts','webWidgetOrder'])assert.ok(script.includes(key));
+ assert.match(script,/state\.banners\.filter/);
+ assert.match(script,/request\('settings\/public'\)/);
 });
