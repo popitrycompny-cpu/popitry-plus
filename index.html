@@ -1648,7 +1648,7 @@
  #ai2 form{display:flex;gap:8px;padding-bottom:14px}
  #ai2 input{flex:1;min-width:0;border:0;border-radius:99px;padding:14px 18px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
 
- @media(min-width:901px){#view-home{max-width:540px;margin:0 auto}}
+
 [hidden],#notifDot{display:none!important}
 #shop{width:100%;max-width:780px;margin:20px auto 120px;overflow-wrap:anywhere}
 #shop h1{font-size:clamp(24px,5vw,32px);letter-spacing:-.04em;margin:14px 0}
@@ -1692,6 +1692,61 @@
 #shop .prod-card{background:var(--bg-elevated)}
 #shop #dots i{cursor:pointer}
 #shop details summary{cursor:pointer}
+
+/* Responsive desktop: preserve Mercury's published DOM order, without a mobile-width cap. */
+@media (min-width: 901px) {
+  #shop:has(#view-home) { max-width: none; }
+  #shop #view-home { width: 100%; margin-inline: auto; }
+  #shop #view-home .cmd-wrap { max-width: 790px; margin: 12px auto 24px; }
+  #shop #hf { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); align-items: start; gap: 20px; }
+  #shop #hf > * { grid-column: 1 / -1; min-width: 0; }
+  #shop #hf > .cta { justify-self: center; }
+  #shop #homeCats { display: grid; grid-template-columns: repeat(auto-fit,minmax(112px,1fr)); gap: 12px; overflow: visible; }
+  #shop #homeCats .cat-card { width: 100%; height: clamp(100px,11vw,148px) !important; min-width: 0; }
+  #shop #homeCats .cat-thumb { width: 100%; height: 100%; }
+  #shop #hf .duo { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 16px; }
+  #shop #hf .duo > * { min-width: 0; max-width: 360px; }
+  #shop #hf .mos { grid-template-rows: repeat(2,clamp(140px,17vw,224px)); grid-template-columns: 1.3fr 1fr; gap: 12px; }
+  #shop .cs { height: clamp(220px,24vw,330px) !important; padding-left: clamp(20px,4vw,52px); }
+  #shop .cs img { max-width: 46%; width: 46% !important; height: 100% !important; object-fit: cover; }
+  #shop .cs b { font-size: clamp(25px,3vw,40px) !important; }
+  #shop .stores { flex-wrap: wrap; overflow: visible; }
+}
+
+/* Original account and Sana Özel design system, connected to real routes. */
+#account-screen .acc-profile-row { border:0; padding:0; }
+#account-screen .acc-stat { color:var(--ink); font:inherit; min-width:0; }
+#account-screen .acc-stat strong { font-size:18px; }
+#account-screen .acc-menu { margin-top:0; }
+#account-screen .acc-menu .acc-nav-item { padding:12px 10px; }
+#account-screen .account-content { min-width:0; }
+#account-screen .account-widgets { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#account-screen .account-widgets .w { min-height:128px; }
+#account-screen .wallet-pass p { color:#ddd; }
+#account-screen .ios-row { display:flex; gap:12px; justify-content:space-between; align-items:center; }
+#shop:has(#view-reels-real) { max-width:1160px; }
+#view-reels-real .reel-tabs { position:sticky; top:80px; z-index:5; padding:8px; background:var(--glass-strong); backdrop-filter:blur(16px); border-radius:22px; margin-bottom:16px; }
+#view-reels-real .reel-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+#view-reels-real .sl { height:auto; min-height:540px; max-width:none; width:100%; padding:18px; border-radius:30px; color:#fff; background:#19191e; align-items:stretch; }
+#view-reels-real .sl .amb { background:none; }
+#view-reels-real .sl .art { flex:none; aspect-ratio:4/5; }
+#view-reels-real .sl .pnl { flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; }
+#view-reels-real .sl .acts { flex-wrap:wrap; margin-top:8px; }
+#view-reels-real .sl .acts .chip { color:#fff; background:#ffffff24; }
+#view-reels-real .sl .acts .cta { color:#111; background:#fff; }
+@media(min-width:901px){
+ #shop:has(#account-screen) { max-width:none; }
+ #account-screen .acc-layout { grid-template-columns:280px minmax(0,1fr); gap:20px; }
+ #account-screen .account-widgets { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ #view-reels-real .reel-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #view-reels-real .sl { min-height:0; }
+}
+@media(max-width:900px){
+ #account-screen .acc-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #account-screen .acc-menu .acc-nav-item { white-space:normal; font-size:12px; }
+ #account-screen .acc-stats-strip { width:100%; }
+ #view-reels-real .reel-grid { scroll-snap-type:y proximity; }
+}
 </style></head><body><div id="scrollProg"></div>
 <div class="ambient"></div>
 <div class="app">
@@ -1759,7 +1814,7 @@ const norm=x=>String(x??'').toLocaleLowerCase('tr').normalize('NFD').replace(/\p
 const price=(p,v)=>Number(v?.price??p.salePrice??p.price);
 const find=id=>products.find(p=>p.id===id);
 const active=(p,id)=>p.category?.id===id||p.subCategory?.id===id;
-let trending=[],products=[],cats=[],banners=[],stores=[],cfg={},token='',user=null,seen=[],compare=[],fav=new Set(),cart=[],coupon='',stamp=0,seq=0,busy=false,timer,returnTo='',quote=null;
+let recommendationState=null,trending=[],products=[],cats=[],banners=[],stores=[],cfg={},token='',user=null,seen=[],compare=[],fav=new Set(),cart=[],coupon='',stamp=0,seq=0,busy=false,timer,returnTo='',quote=null;
 function notify(message){
  const n=$('#notice'); n.textContent=message;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,5500)
 }
@@ -1779,8 +1834,9 @@ async function request(path,method='GET',body){
  return data;
 }
 async function catalog(){
- const [settings,items,groups,ads,shops,ranking]=await Promise.all(['settings/public','products/public?limit=100&page=1','categories/home','banners/active','stores/public','products/trending?limit=3'].map(p=>p.startsWith('products/trending')?request(p).catch(()=>null):request(p)));
+ const [settings,items,groups,ads,shops,ranking,recommendations]=await Promise.all(['settings/public','products/public?limit=100&page=1','categories/home','banners/active','stores/public','products/trending?limit=3','products/recommendations?limit=6'].map(p=>p.startsWith('products/trending')||p.startsWith('products/recommendations')?request(p).catch(()=>null):request(p)));
  trending=ranking?.source==='recent_paid_deliveries'?ranking.data.map(p=>p.id):[];
+ recommendationState=recommendations;
  const all=new Map(items.data.map(p=>[p.id,p]));
  let page=1,rows=items;
  while(rows.data.length>=Number(rows.limit||100)){
@@ -1821,11 +1877,12 @@ function publishedSections(raw){
  const homes=project.screens.filter(s=>s?.id==='home');
  const nodes=homes.length===1&&homes[0].root?.children;
  if(!Array.isArray(nodes)||nodes.length>500)return null;
+ if(nodes.length===0)return [];
  const ids=new Map([
   ['categories-category-grid','categories'],['stores-grid','stores'],
   ['bestsellers-grid','personalized_bestsellers'],['discovery-grid','personalized_discovery'],
   ['premium-grid','premium_showcase'],['featured-grid','featured'],
-  ['flash-sales-grid','flash_sales'],['new-arrivals-grid','new_arrivals'],
+  ['flash-sales-grid','flash_sales'],['ai-recommendations-grid','ai_recommendations'],['new-arrivals-grid','new_arrivals'],
   ['live-products-product-grid','catalog']
  ]);
  const sections=new Set();
@@ -1836,6 +1893,17 @@ function publishedSections(raw){
   if(node.type==='grid'&&ids.has(key))sections.add(ids.get(key));
  }
  return sections.size?[...sections]:null;
+}
+
+function aiRecommendationWidget(response){
+ // Do not represent an unavailable service or generic catalog as AI inference.
+ const title='<h2>Popitry AI · Sana Özel</h2>';
+ if(!response)return '<section class="surface ai-card">'+title+'<p>Öneri hizmetine ulaşılamadı.</p></section>';
+ if(response.available!==true||response.source!=='ai_inference'||!Array.isArray(response.data))
+  return '<section class="surface ai-card">'+title+'<p>Yapay zekâ öneri sağlayıcısı henüz bağlı değil.</p></section>';
+ const ids=new Set(response.data.map(p=>p?.id).filter(Boolean));
+ const matching=products.filter(p=>ids.has(p.id));
+ return '<section class="surface ai-card">'+title+(matching.length?grid(matching):'<p>Şu anda öneri bulunmuyor.</p>')+'</section>';
 }
 
 function home(){
@@ -1859,6 +1927,7 @@ function home(){
  widgets.featured=featured.length?'<section><h2>Öne çıkanlar</h2>'+grid(featured.slice(0,6))+'</section>':'';
  widgets.premium_showcase=premium.length?'<section><h2>Özel seçkiler</h2>'+grid(premium.slice(0,4))+'</section>':'';
  widgets.catalog=grid(products.slice(0,12));
+ widgets.ai_recommendations=aiRecommendationWidget(recommendationState);
  return `<div id="view-home"><form class="cmd-wrap" id="query"><div class="cmd-bar ai-ring"><input name="q" aria-label="Ara" placeholder="Ürün, marka veya mağaza ara"><button class="cta">Ara</button></div></form>
  <div id="hf" data-layout="${canvas?'canvas':'commerce'}">${[...new Set(layout)].map(k=>Object.hasOwn(widgets,k)?widgets[k]:'').join('')}${nav('Tüm ürünler','search','','cta')}</div></div>`
 }
@@ -1897,11 +1966,74 @@ function detail(p){
 function field(name,label,type='text',extra=''){
  return `<label>${label}<input required type="${type}" name="${name}" ${extra}></label>`
 }
-function account(page){
+function reelFeed(tab='discover'){
+ const mode=['discover','you','sale','top'].includes(tab)?tab:'discover';
+ const list=mode==='you'?(seen.length?relevant():[]):mode==='sale'?deals():mode==='top'?trending.map(find).filter(Boolean):products;
+ const empty=mode==='you'?'İncelediğin ürünlere göre bu bölüm kişiselleşecek.':mode==='top'?'Henüz doğrulanmış çok satan ürün bulunmuyor.':'Gösterilecek ürün yok.';
+ const tabs=[['discover','Keşfet'],['you','Senin için'],['sale','İndirimde'],['top','Çok satanlar']].map(([k,l])=>nav(l,'reels',k,k===mode?'cta':'chip')).join('');
+ return '<section id="view-reels-real"><h1>Sana Özel</h1><div class="lineup reel-tabs">'+tabs+'</div>'+
+ (list.length?'<div class="reel-grid">'+list.map(p=>'<article class="sl">'+
+ pic(p.image,'','amb')+'<div class="art">'+pic(p.image,p.name)+'</div>'+
+ '<div class="pnl"><h3>'+e(p.name)+'</h3><div class="sub">'+e(p.store?.name||'')+(Number(p.reviewCount)>0?' · ★ '+e(Number(p.reviewAverage).toFixed(1)):'')+'</div><div class="lineup"><strong class="amount">'+tl(price(p))+'</strong>'+(price(p)<Number(p.price)?'<s>'+tl(p.price)+'</s>':'')+'</div>'+
+ '<div class="acts">'+btn(fav.has(p.id)?'♥ Favoriden çıkar':'♡ Favoriye ekle','fav',p.id)+nav('Ürünü incele','product',p.id,'cta')+'</div></div></article>').join('')+'</div>':'<div class="surface"><p>'+empty+'</p>'+nav('Kataloğu keşfet','reels','discover')+'</div>')+'</section>';
+}
+function accountMenu(page){
+ const items=[
+  ['profile','Genel Bakış','#0071e3','▦'],['orders','Siparişlerim','#0071e3','▣'],['wallet','Cüzdan','#1c1c1e','▤'],
+  ['addresses','Adreslerim','#34c759','⌖'],['alerts','Fiyat Alarmları','#ff9500','◷'],['favorites','Favorilerim','#ff2d55','♡'],
+  ['notifications','Bildirimler','#5856d6','♢'],['returns','İadelerim','#ff9500','↶'],['cart','Sepetim','#248a3d','▢'],
+  ['seller','Mağazam','#7b3fe4','▥'],['settings','Ayarlar','#636366','⚙']
+ ];
+ return '<aside class="acc-hero-card"><nav class="acc-menu" aria-label="Hesabım">'+items.map(([k,l,c,icon])=>
+ '<button type="button" class="acc-nav-item '+(k===page?'active':'')+'" '+attr('nav',k)+' '+(k===page?'aria-current="page"':'')+'><span class="acc-nav-left"><span class="acc-ic" aria-hidden="true" style="background:'+c+'">'+icon+'</span>'+l+'</span><span aria-hidden="true">›</span></button>').join('')+'</nav></aside>';
+}
+function accountShell(profile,page,content,counts={}){
+ const name=profile?.name||'Misafir Kullanıcı',initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+ const metric=(title,key,route)=>'<button type="button" class="acc-stat" '+attr('nav',route)+'><strong>'+e(counts[key]??'—')+'</strong><span>'+title+'</span></button>';
+ return '<div id="account-screen"><div class="acc-hero-banner"><div class="acc-profile-row"><div class="acc-avatar">'+e(initials)+'</div><div><div class="acc-name">'+e(name)+'</div><div class="acc-email">'+e(profile?.email||'Giriş yap')+'</div></div></div>'+
+ '<div class="acc-stats-strip">'+metric('Sipariş','orders','orders')+metric('Favori','favorites','favorites')+metric('Adres','addresses','addresses')+metric('Sepet','cart','cart')+'</div></div>'+
+ '<div class="acc-layout">'+accountMenu(page)+'<div class="account-content">'+content+'</div></div></div>';
+}
+function sellerCenter(profile){
+ const status=profile?.sellerStatus;
+ if(profile?.canManageStore===true)return '<h1>Mağazam</h1><div class="surface"><h2>Mağaza yönetimi</h2><p>Onaylı satıcı hesabı ile mevcut Popitry satıcı panelinden ürün, stok ve siparişlerini yönet.</p>'+linkSeller+'</div>';
+ if(profile?.role==='seller')return '<h1>Mağazam</h1><div class="surface"><h2>Satıcı başvuru durumu</h2><p>'+e(({pending:'Onay bekliyor',rejected:'Başvuru reddedildi',approved:'Mağaza bilgileri doğrulanmalı'})[status]||'Durum doğrulanamadı')+'</p>'+linkSeller+'</div>';
+ return '<h1>Mağazam</h1><div class="surface ai-card"><h2>Popitry’de mağazanı aç</h2><p>Mevcut satıcı merkezinde başvuru yap, kimlik/şirket bilgilerini güvenli şekilde tamamla ve onaydan sonra mağazanı yönet. Müşteri oturumu satıcı yetkisi vermez.</p>'+linkSeller+'</div>';
+}
+async function walletPanel(){
+ const {methods}=await request('payments/methods');
+ const valid=Array.isArray(methods)?methods:[];
+ return '<h1>Cüzdan</h1><div class="wallet-pass"><h2>Popitry Wallet</h2><p>Kart veya bakiye saklama hizmeti doğrulanmadı. Burada gerçek ödeme seçenekleri gösterilir.</p></div><h2>Ödeme yöntemleri</h2><div class="ios-group">'+
+ (valid.length?valid.map(m=>'<div class="ios-row"><div><div class="ios-row-title">'+e(m.label||m.id)+'</div><div class="ios-row-sub">'+e(m.description||'')+'</div></div><span class="status-pill '+(m.enabled===true?'ok':'')+'">'+(m.enabled===true?'Etkin':'Etkin değil')+'</span></div>').join(''):'<p>Etkin ödeme yöntemi bulunamadı.</p>')+'</div>';
+}
+function profileSettings(profile){
+ return '<h1>Ayarlar</h1><form class="boxy" id="profile-save"><h2>Profil bilgileri</h2><label>Ad soyad<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="'+e(profile.name||'')+'"></label><label>Telefon<input name="phone" type="tel" maxlength="40" autocomplete="tel" value="'+e(profile.phone||'')+'"></label><p>E-posta: '+e(profile.email||'')+'</p><button class="cta">Bilgileri kaydet</button></form>'+
+ '<form class="boxy" id="password-change"><h2>Şifreni değiştir</h2>'+field('currentPassword','Mevcut şifre','password','autocomplete="current-password"')+field('newPassword','Yeni şifre','password','minlength="8" maxlength="256" autocomplete="new-password"')+'<button class="cta">Şifreyi değiştir</button></form>';
+}
+function authForms(page){
  const signup=page==='register';
- if(!user)return `<h1>${signup?'Hesap oluştur':'Müşteri girişi'}</h1>
- <form class="boxy" id="${signup?'register':'login'}">${signup?field('name','Ad soyad','text','minlength="2" autocomplete="name"'):''}${field('email','E-posta','email','autocomplete="username"')}${field('password','Şifre','password',signup?'minlength="8" autocomplete="new-password"':'autocomplete="current-password"')}<button class="cta">${signup?'Kayıt ol':'Giriş yap'}</button>${signup?nav('Giriş yap','login'):nav('Üye ol','register')}</form>${linkSeller}`;
- return `<h1>${e(user.name)}</h1><p>${e(user.email)}</p><section class="boxy">${[['Siparişlerim ve destek','orders'],['İadelerim','returns'],['Adreslerim','addresses'],['Favorilerim','favorites'],['Bildirimlerim','notifications'],['Sepetim','cart'],['Karşılaştır','compare']].map(([label,k])=>nav(label,k)).join('')}${linkSeller}${btn('Çıkış yap','logout')}</section>`
+ if(page==='forgot')return '<h1>Şifremi unuttum</h1><form class="boxy" id="forgot">'+field('email','E-posta','email','autocomplete="username"')+'<button class="cta">Sıfırlama talebi gönder</button>'+nav('Sıfırlama kodum var','reset')+'</form>';
+ if(page==='reset')return '<h1>Yeni şifre</h1><form class="boxy" id="reset">'+field('token','E-posta ile gelen kod','text','minlength="20" maxlength="256" autocomplete="one-time-code"')+field('newPassword','Yeni şifre','password','minlength="8" maxlength="256" autocomplete="new-password"')+'<button class="cta">Şifreyi yenile</button>'+nav('Giriş yap','login')+'</form>';
+ return '<h1>'+(signup?'Hesap oluştur':'Müşteri girişi')+'</h1><form class="boxy" id="'+(signup?'register':'login')+'">'+(signup?field('name','Ad soyad','text','minlength="2" autocomplete="name"'):'')+field('email','E-posta','email','autocomplete="username"')+field('password','Şifre','password',signup?'minlength="8" autocomplete="new-password"':'autocomplete="current-password"')+'<button class="cta">'+(signup?'Kayıt ol':'Giriş yap')+'</button>'+(signup?nav('Giriş yap','login'):nav('Üye ol','register')+nav('Şifremi unuttum','forgot'))+'</form>'+linkSeller;
+}
+async function account(page){
+ if(!user)return accountShell(null,page,page==='seller'?sellerCenter(null):authForms(page));
+ const profileResult=await request('auth/profile');
+ const profile=profileResult.user||profileResult.data;
+ if(!profile||profile.id!==user.id)throw Error('Hesap bilgileri doğrulanamadı.');
+ user=profile;
+ if(page==='wallet')return accountShell(profile,page,await walletPanel());
+ if(page==='seller')return accountShell(profile,page,sellerCenter(profile));
+ if(page==='settings')return accountShell(profile,page,profileSettings(profile));
+ if(page==='alerts')return accountShell(profile,page,'<h1>Fiyat Alarmları</h1><div class="surface"><p>Fiyat alarmı kayıt ve bildirim hizmeti henüz bağlı değil. Kaydedilmiş alarm uydurulmaz.</p>'+nav('Fırsatları gör','deals')+'</div>');
+ const results=await Promise.allSettled([request('orders/my-orders'),request('wishlist'),request('addresses'),request('cart')]);
+ const rows=(i,key)=>results[i].status==='fulfilled'&&Array.isArray(results[i].value[key])?results[i].value[key]:null;
+ const orders=rows(0,'orders'),favorites=rows(1,'items'),address=rows(2,'addresses'),items=rows(3,'items');
+ const counts={orders:orders?.length,favorites:favorites?.length,addresses:address?.length,cart:items?.reduce((n,i)=>n+Number(i.quantity||0),0)};
+ const content='<h1>Hesabım</h1><div class="wg account-widgets">'+
+ [['Siparişlerim','orders',counts.orders],['Favorilerim','favorites',counts.favorites],['Adreslerim','addresses',counts.addresses],['Sepetim','cart',counts.cart]].map(([title,route,n])=>'<button type="button" class="w" '+attr('nav',route)+'><strong>'+title+'</strong><b>'+e(n??'—')+'</b><small>'+(n===undefined?'Bilgi alınamadı':'Görüntüle')+'</small></button>').join('')+
+ '</div><div class="surface"><h2>Mağazam ve hesap yönetimi</h2><div class="lineup">'+nav('Mağazam','seller')+nav('Cüzdan','wallet')+nav('Ayarlar','settings')+btn('Çıkış yap','logout')+'</div></div>';
+ return accountShell(profile,page,content,counts);
 }
 const addr=a=>[a.title,a.fullName,a.addressLine,a.district,a.city].filter(Boolean).join(' · ');
 async function addresses(){
@@ -1986,11 +2118,11 @@ async function pageContent(page,id){
  case 'category':return '<h1>'+e(cats.find(c=>c.id===id)?.name)+'</h1>'+grid(products.filter(p=>active(p,id)));
  case 'store':{const s=stores.find(s=>s.id===id);return `<h1>${e(s?.name)}</h1><p>${e(s?.description)}</p>`+grid(products.filter(p=>p.store_id===id))}
  case 'deals':return '<h1>Fırsatlar</h1>'+grid(deals());
- case 'seller':return '<h1>Satıcı merkezi</h1>'+linkSeller;
+ case 'seller':return account('seller');
  case 'product':return detail(find(id));
- case 'reels':return '<h1>Sana özel</h1>'+(seen.length?'<p>Bu oturumda incelediğin ürünler ve aynı kategoriden seçenekler.</p>'+grid(relevant()):'<p>İncelediğin ürünlere göre bu bölüm güncellenecek.</p>'+grid(products));
+ case 'reels':return reelFeed(id||'discover');
  case 'compare':return '<h1>Karşılaştır</h1>'+(compare.length?compare.map(find).filter(Boolean).map(p=>`<div class="boxy">${nav(p.name,'product',p.id)}<strong>${tl(price(p))} · ${e(p.stock.available)} adet</strong>${e(p.description)}<p>${Object.entries(p.attributes||{}).map(([k,v])=>e(k)+' · '+e(v)).join('<br>')}</p>${btn('Listeden çıkar','compare',p.id)}</div>`).join(''):'<p>Ürün detayından karşılaştırmak istediğin ürünleri seç.</p>')+nav('Ürün seç','search');
- case 'login':case 'register':case 'profile':return account(page);
+ case 'login':case 'register':case 'forgot':case 'reset':case 'profile':case 'wallet':case 'settings':case 'alerts':return account(page);
  case 'addresses':return addresses();
  case 'cart':return basket();
  case 'orders':return orders();
@@ -2011,7 +2143,8 @@ async function render(){
   if(closed()){main.innerHTML=`<h1>${e(cfg.maintenanceTitle||'Bakım sürüyor')}</h1><p>${e(cfg.maintenanceMessage)}</p>`+btn('Yenile','refresh');return}
   if(['cart','favorites','orders','returns','addresses','notifications'].includes(page)&&!login())return;
   const id=decodeURIComponent(arg||'');
-  const content=await pageContent(page,id);
+  let content=await pageContent(page,id);
+  if(user&&['addresses','orders','favorites','notifications','returns'].includes(page))content=accountShell(user,page,content);
   if(current!==seq)return;
   main.innerHTML=back+content;
   document.querySelectorAll('[data-view],[data-dock]').forEach(el=>el.classList.toggle('active',(el.dataset.view||el.dataset.dock)===page));
@@ -2035,7 +2168,7 @@ async function run(action){
 main.addEventListener('click',ev=>{
  const el=ev.target.closest('[data-act]');if(!el||busy)return;
  const {act:a,val:v}=el.dataset;
- if(a==='nav'){if(v==='seller')location.assign(seller);else go(v);return}
+ if(a==='nav'){go(v);return}
  if(a==='slide'){$('#car').scrollTo({left:$('#car').clientWidth*Number(v),behavior:'smooth'});return}
  if(a==='back'){if(history.state?.internal)history.back();else go('home');return}
  if(a==='refresh'){stamp=0;render();return}
@@ -2070,7 +2203,7 @@ main.addEventListener('submit',ev=>{
  const f=ev.target,d=Object.fromEntries(new FormData(f)),{kind,id,item,product}=f.dataset;
  if(f.id==='query'){go('search/'+enc(d.q));return}
  if(f.id==='filter'){filter();return}
- if(f.id==='buy'&&!login())return;
+ if(['buy','profile-save','password-change'].includes(f.id)&&!login())return;
  run(async()=>{
   switch(f.id){
    case 'login':case 'register':{
@@ -2079,6 +2212,23 @@ main.addEventListener('submit',ev=>{
     token=auth.token;user=auth.user;
     const to=returnTo||'profile';returnTo='';
     await Promise.allSettled([syncCart(),syncFav()]);return to
+   }
+   case 'profile-save':{
+    const result=await request('auth/profile','PUT',{name:d.name,phone:d.phone});
+    if(!result.user||result.user.id!==user.id)throw Error('Profil güncellemesi doğrulanamadı.');
+    user=result.user;notify('Profil bilgileri kaydedildi.');return 'settings'
+   }
+   case 'password-change':{
+    const result=await request('auth/profile/password','PUT',{currentPassword:d.currentPassword,newPassword:d.newPassword});
+    clearAccount();returnTo='';notify(result.message||'Şifre güncellendi; yeniden giriş yap.');return 'login'
+   }
+   case 'forgot':{
+    const result=await request('auth/forgot-password','POST',{email:d.email});
+    notify(result.message||'Şifre sıfırlama talebi alındı.');return 'reset'
+   }
+   case 'reset':{
+    const result=await request('auth/reset-password','POST',{token:d.token,newPassword:d.newPassword});
+    clearAccount();returnTo='';notify(result.message||'Şifre yenilendi.');return 'login'
    }
    case 'address':await request('addresses','POST',{...d,countryCode:'TR'});return 'addresses';
    case 'buy':{
