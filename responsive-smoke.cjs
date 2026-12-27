@@ -58,6 +58,17 @@ const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerc
    await page.evaluate(()=>{stamp=0;render()});await page.waitForSelector('#hf[data-layout=canvas]');
    assert.match(await page.locator('.brand').textContent(),/mercury test/i);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kontrol araması');assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);assert.equal(await page.locator('#hf .mos').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--blue')),'#123456');
    settings.data.homeHeader.webWidgetOrder=['deals','mosaic-1'];await page.evaluate(()=>{stamp=0;render()});await page.waitForSelector('#hf[data-layout=original]');assert.deepEqual(await page.locator('#hf > *').evaluateAll(els=>els.map(e=>e.className)),['big','mos']);
+   // Exact same-origin contract as the deployed Mercury iframe, but all hosts are intercepted locally.
+   settings=structuredClone(data['settings/public']);
+   await ctx.route('https://popitry-mercur-admin.pages.dev/preview-contract-test',route=>route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="https://popitry.local.test/?preview=mercury" style="width:390px;height:900px"></iframe>'}));
+   const previewParent=await ctx.newPage();await previewParent.goto('https://popitry-mercur-admin.pages.dev/preview-contract-test');
+   await previewParent.frameLocator('#preview').locator('#hf .mos').waitFor();const frame=previewParent.frames().find(x=>x.url().startsWith('https://popitry.local.test/'));assert.ok(frame);await frame.waitForSelector('#hf .mos');
+   await previewParent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Draft Mercury',webWidgetOrder:['deals','mosaic-1']},theme:{primaryColor:'#123456'}},'https://popitry.local.test'));
+   await frame.waitForFunction(()=>document.querySelector('.brand').textContent.includes('draft mercury'));await frame.waitForSelector('#hf > .big');
+   assert.deepEqual(await frame.locator('#hf > *').evaluateAll(els=>els.map(e=>e.className)),['big','mos']);
+   assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);
+   assert.deepEqual(favoriteCalls,['add:'+favoriteCalls[0].split(':').slice(1).join(':'),'remove:'+favoriteCalls[0].split(':').slice(1).join(':')]);await previewParent.close();
+
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,m,c,r,requests,found,favoriteCalls,errors}));await ctx.close();
  }
