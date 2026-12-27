@@ -98,8 +98,8 @@ test('Account keeps original menu while exposing only authenticated, verified ac
 test('Verified payment methods use a real API result and no stored card or balance fabrication',async()=>{
  const funcs=script.slice(script.indexOf('function accountMenu('),script.indexOf('const addr='));
  const factory=new Function('e','nav','btn','attr','linkSeller','field','user','request',funcs+';return walletPanel');
- const panel=factory(runtime().e,()=>'',()=>'',()=>'', '',()=>'',{},async(path)=>{assert.equal(path,'payments/methods');return {methods:[{id:'cash_on_delivery',label:'Kapıda Ödeme',enabled:true},{id:'card',label:'Kart',enabled:false}]}});
- const h=await panel();assert.match(h,/Kapıda Ödeme/);assert.doesNotMatch(h,/4242|Kartı kaydet/);assert.match(h,/Etkin değil/);
+ const panel=factory(runtime().e,()=>'',()=>'',()=>'', '',()=>'',{},async(path)=>{if(path==='wallet')return {wallet:{balance:'12.50',loyaltyPoints:'45',currency:'TRY'}};assert.equal(path,'payments/methods');return {methods:[{id:'cash_on_delivery',label:'Kapıda Ödeme',enabled:true},{id:'card',label:'Kart',enabled:false}]}});
+ const h=await panel();assert.match(h,/Kapıda Ödeme/);assert.doesNotMatch(h,/4242|Kartı kaydet/);assert.match(h,/Etkin değil/);assert.match(h,/45/);assert.match(h,/12,50/);
 });
 
 test('Account overview displays server counts and keeps failed reads unknown',async()=>{
