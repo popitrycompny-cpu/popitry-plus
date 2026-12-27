@@ -1,0 +1,29 @@
+name: Read-only storefront responsive verification
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test storefront.test.mjs public-smoke.mjs
+      - name: Prepare browser in ephemeral CI runner
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Mobile and desktop with read-only live catalogue and isolated settings changes
+        run: node responsive-smoke.cjs
+      - name: Save viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: popitry-responsive-preview
+          path: /tmp/pop-*.png
+          if-no-files-found: warn
