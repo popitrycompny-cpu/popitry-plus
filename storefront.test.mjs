@@ -88,3 +88,35 @@ test('Mercury preview accepts only safe, bounded catalogue hero IDs and supports
  assert.equal(input({heroSideProductId:'javascript:alert(1)'}).heroSideProductId,undefined);
  assert.equal(input({heroProductId:'x'.repeat(129)}).heroProductId,undefined);
 });
+
+test('Configured featured products, root categories and fallback use only real records in order',()=>{
+ const sandbox=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function renderBanners'))+'\n({rankHomeFeatured,rankHomeCategories})');
+ const products=Array.from({length:10},(_,i)=>({realId:'db-p'+i,stock:1,price:10+i}));
+ products.push({realId:'out-of-stock',stock:0,price:1});
+ const featured=ids=>Array.from(sandbox.rankHomeFeatured(products,ids),x=>x.realId);
+ assert.deepEqual(featured(),products.slice(0,8).map(p=>p.realId));
+ assert.deepEqual(featured([]),featured());
+ assert.deepEqual(featured(['db-p9','unknown','out-of-stock','db-p3','db-p9']),['db-p9','db-p3','db-p0','db-p1','db-p2','db-p4','db-p5','db-p6']);
+ assert.deepEqual(featured(['<malformed>','',null]),featured());
+ assert.equal(featured(products.map(p=>p.realId)).length,8);
+ const roots=Array.from({length:8},(_,i)=>({id:'root-'+i,parentId:null,count:i}));
+ const categories=[{id:'child',parentId:'root-0',count:100},...roots];
+ const cats=ids=>Array.from(sandbox.rankHomeCategories(categories,ids),c=>c.id);
+ assert.deepEqual(cats(),['root-7','root-6','root-5','root-4','root-3','root-2']);
+ assert.deepEqual(cats([]),cats());
+ assert.deepEqual(cats(['root-0','child','unknown','root-1','root-0']),['root-0','root-1','root-7','root-6','root-5','root-4']);
+ assert.equal(cats(roots.map(c=>c.id)).length,6);
+ assert.match(script,/homeMood==='all'\?rankHomeFeatured/);
+ assert.match(script,/const homeItems=rankHomeCategories/);
+});
+test('Mercury preview safely clears, bounds and deduplicates ordered public ID arrays',()=>{
+ const read=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+script.slice(script.indexOf('function readPreview'),script.indexOf('if(preview){window.addEventListener'))+'\nreadPreview');
+ const header=read({type:'popitry-preview-settings',homeHeader:{featuredProductIds:['db-X','db-X','',null,'bad id',...Array.from({length:12},(_,i)=>'p'+i)],homeCategoryIds:['root-1','root-1','bad id',...Array.from({length:12},(_,i)=>'r'+i)]},theme:{}}).homeHeader;
+ assert.deepEqual(Array.from(header.featuredProductIds),['db-X','p0','p1','p2','p3','p4','p5','p6']);
+ assert.deepEqual(Array.from(header.homeCategoryIds),['root-1','r0','r1','r2','r3','r4']);
+ const clear=read({type:'popitry-preview-settings',homeHeader:{featuredProductIds:[],homeCategoryIds:[]},theme:{}}).homeHeader;
+ assert.deepEqual(Array.from(clear.featuredProductIds),[]);
+ assert.deepEqual(Array.from(clear.homeCategoryIds),[]);
+ const invalid=read({type:'popitry-preview-settings',homeHeader:{featuredProductIds:'bad',homeCategoryIds:{}},theme:{}}).homeHeader;
+ assert.equal(invalid.featuredProductIds,undefined);assert.equal(invalid.homeCategoryIds,undefined);
+});
