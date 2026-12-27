@@ -40,25 +40,64 @@ function categoryMatches(p,c){return c&&(p.catId===c.id||p.subId===c.id||state.c
 function relevantCategory(p,c){return categoryMatches(p,c)}
 function categoryImg(c){return c.img||state.products.find(p=>categoryMatches(p,c)&&p.img)?.img||''}
 function categoryImage(c){const src=c.key?categoryImg(c):c.img;const initials=String(c.name||"").split(/\s+/).filter(x=>x!=="&").slice(0,2).map(x=>x.slice(0,1).toLocaleUpperCase("tr")).join("");return src?'<img src="'+src+'" alt="">':'<div class="category-placeholder" aria-hidden="true">'+escHTML(initials||"P")+'</div>'}
+const THEME_BASELINE={primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b',fontFamily:'Poppins',cardRadius:24,buttonRadius:12};
+function safeHttpsUrl(value){
+ if(typeof value!=='string'||value.length>2000)return '';
+ try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
+}
+function contrastInk(hex){
+ const parts=hex.slice(1).match(/.{2}/g).map(n=>parseInt(n,16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+ const luminance=.2126*parts[0]+.7152*parts[1]+.0722*parts[2];
+ return luminance>.179?'#000000':'#ffffff';
+}
+function themeOverrides(theme={},design={},draft={}){
+ const colors={};for(const key of ['primaryColor','secondaryColor','accentColor']){
+  const value=theme[key];if(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)&&value.toLowerCase()!==THEME_BASELINE[key])colors[key]=value.toLowerCase();
+ }
+ const radius=(key,configured)=>{const value=draft[key]!==undefined?draft[key]:configured??theme[key];return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=80&&value!==THEME_BASELINE[key]?value+'px':null};
+ const fonts={Inter:'Inter, Arial, sans-serif',Roboto:'Roboto, Arial, sans-serif',Arial:'Arial, sans-serif',System:'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif','system-ui':'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'};
+ return {colors,cardRadius:radius('cardRadius',design?.general?.borderRadius),buttonRadius:radius('buttonRadius',design?.buttons?.radius),fontFamily:Object.hasOwn(fonts,theme.fontFamily)?fonts[theme.fontFamily]:''};
+}
+function applyMerchantTheme(theme,design,draft){
+ const values=themeOverrides(theme,design,draft),body=document.body;
+ const set=(key,value)=>{const property='--mercury-'+key,attribute='data-mercury-theme-'+key;if(value){body.style.setProperty(property,value);body.setAttribute(attribute,'')}else{body.style.removeProperty(property);body.removeAttribute(attribute)}};
+ for(const [key,short] of [['primaryColor','primary'],['secondaryColor','secondary'],['accentColor','accent']]){
+  const value=values.colors[key];set(short,value);
+  if(value)body.style.setProperty('--mercury-'+short+'-ink',contrastInk(value));else body.style.removeProperty('--mercury-'+short+'-ink');
+ }
+ set('card-radius',values.cardRadius);set('button-radius',values.buttonRadius);
+ if(values.fontFamily)body.style.fontFamily=values.fontFamily;else body.style.removeProperty('font-family');
+ // Poppins is the stored platform baseline, not the source document's font.
+ // It is deliberately not forced onto the original reference layout.
+ if(theme.darkModeEnabled===true&&!body.dataset.userTheme)body.classList.add('dark');
+ if(theme.darkModeEnabled===false&&!body.dataset.userTheme)body.classList.remove('dark');
+}
+let sourceBranding=null;
+function applyBrandSettings(settings,header){
+ const icon=document.querySelector('link[rel=icon]'),meta=document.querySelector('meta[name=description]');
+ if(!sourceBranding)sourceBranding={icon:icon?.getAttribute('href')||'',description:meta?.getAttribute('content')||'',title:document.title};
+ const site=String(settings.siteName||'Popitry').trim().slice(0,200)||'Popitry';
+ const brand=String(header.brandName||site).trim().slice(0,200)||site;
+ const visibleBrand=brand.toLowerCase()==='popitry'?'popitry':brand;
+ const logo=safeHttpsUrl(header.webLogoUrl??settings.logoUrl);
+ const branding=document.querySelector('.brand');
+ if(logo)branding.innerHTML=`<img src="${escHTML(logo)}" alt="${escHTML(site)}" style="max-height:34px;max-width:150px;object-fit:contain">`;
+ else branding.innerHTML=escHTML(visibleBrand)+'<span class="brand-plus">+</span>';
+ const favicon=safeHttpsUrl(header.webFaviconUrl??settings.faviconUrl);
+ if(icon)icon.setAttribute('href',favicon||sourceBranding.icon);
+ if(meta)meta.setAttribute('content',String(settings.siteDescription||'').trim().slice(0,4000)||sourceBranding.description);
+ document.title=site.toLowerCase()==='popitry'?sourceBranding.title:site+' — Akıllı Alışveriş';
+ let announcement=$('mercuryAnnouncement');if(!announcement){announcement=document.createElement('div');announcement.id='mercuryAnnouncement';announcement.className='surface';document.querySelector('.topbar').after(announcement)}
+ announcement.textContent=String(header.webAnnouncementText??settings.announcementText??'');announcement.hidden=!announcement.textContent;announcement.style.display=announcement.hidden?'none':'';
+}
 function mapSettings(data){
  baseSettings=data;state.settings=preview&&previewPatch?{...data,homeHeader:{...data.homeHeader,...previewPatch.homeHeader},theme:{...data.theme,...previewPatch.theme}}:data;
  const settings=state.settings,h=settings.homeHeader||{},t=settings.theme||{};
  document.querySelector('.hero-bento').hidden=h.showHero===false; for(const id of ['featuredHeading','featuredMood','homeProducts'])$(id).hidden=h.showFeaturedProducts===false; for(const id of ['homeCatHeading','homeCats'])$(id).hidden=h.showCategories===false; $('recentWrap').hidden=h.showRecentProducts===false;
- document.querySelector('.brand').innerHTML=escHTML(String(h.brandName||settings.siteName||'Popitry').toLowerCase())+'<span class="brand-plus">+</span>';
  $('homeSearch').placeholder=String(h.searchPlaceholder||'Ürün, kategori veya marka ara').slice(0,180);
  for(const [k,selector] of [['showCart','[data-icon=cart]'],['showFavorites','[data-icon=favorites]'],['showNotifications','#notifTrigger']]){const el=document.querySelector(selector);if(el)el.style.display=h[k]===false?'none':''}
- // Original colors are retained unless the admin explicitly changes the default stored values.
- const baseline={primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b'};
- for(const [k,v] of [['primaryColor','--blue'],['secondaryColor','--violet'],['accentColor','--teal']]){if(/^#[0-9a-f]{6}$/i.test(t[k]||'')&&t[k].toLowerCase()!==baseline[k])document.documentElement.style.setProperty(v,t[k]);else document.documentElement.style.removeProperty(v)}
- if(['Inter','Poppins','Roboto','Arial','system-ui'].includes(t.fontFamily)&&t.fontFamily!=='Poppins')document.body.style.fontFamily=t.fontFamily;else document.body.style.removeProperty('font-family');
- if(t.darkModeEnabled===true&&!document.body.dataset.userTheme)document.body.classList.add('dark');
- if(t.darkModeEnabled===false&&!document.body.dataset.userTheme)document.body.classList.remove('dark');
- const styles=[['cardRadius','--r-xl',24],['buttonRadius','--r-md',12]];
- for(const [key,v,def] of styles){const n=preview&&previewPatch?.theme?.[key]!==undefined?previewPatch.theme[key]:(key==='cardRadius'?state.settings.design?.general?.borderRadius:state.settings.design?.buttons?.radius)??t[key];if(typeof n==='number'&&n>=0&&n<=80&&n!==def)document.documentElement.style.setProperty(v,n+'px');else document.documentElement.style.removeProperty(v)}
- const logo=safeImage(h.webLogoUrl||settings.logoUrl);if(logo)document.querySelector('.brand').innerHTML=`<img src="${logo}" alt="${escHTML(settings.siteName||'Popitry')}" style="max-height:34px;max-width:150px;object-fit:contain">`;
- const favicon=safeImage(h.webFaviconUrl);if(favicon){let el=document.querySelector('link[rel=icon]');if(el)el.href=favicon}
- let announcement=$('mercuryAnnouncement');if(!announcement){announcement=document.createElement('div');announcement.id='mercuryAnnouncement';announcement.className='surface';document.querySelector('.topbar').after(announcement)}
- announcement.textContent=String(h.webAnnouncementText||settings.announcementText||'');announcement.hidden=!announcement.textContent;announcement.style.display=announcement.hidden?'none':'';
+ applyBrandSettings(settings,h);
+ applyMerchantTheme(t,settings.design,preview&&previewPatch?.theme?previewPatch.theme:{});
  const shut=settings.maintenanceMode===true||settings.appKillSwitch===true;if(shut)throw Error(settings.maintenanceMessage||'Mağaza şu anda bakımda.');
 }
 async function catalog(force=false){
@@ -617,7 +656,7 @@ function readPreview(data){
  for(const k of ['primaryColor','secondaryColor','accentColor'])if(/^#[0-9a-f]{6}$/i.test(raw[k]||''))theme[k]=raw[k];
  for(const k of ['buttonRadius','cardRadius'])if(typeof raw[k]==='number'&&raw[k]>=0&&raw[k]<=80)theme[k]=raw[k];
  if(typeof raw.darkModeEnabled==='boolean')theme.darkModeEnabled=raw.darkModeEnabled;
- if(['Inter','Poppins','Roboto','Arial','system-ui'].includes(raw.fontFamily))theme.fontFamily=raw.fontFamily;
+ if(['Inter','Poppins','Roboto','Arial','System','system-ui'].includes(raw.fontFamily))theme.fontFamily=raw.fontFamily;
  return {homeHeader:header,theme};
 }
 if(preview){window.addEventListener('message',e=>{if(e.origin!==MERCURY||e.source!==window.parent)return;const patch=readPreview(e.data);if(!patch)return;previewPatch=patch;if(catalogAt){try{mapSettings(baseSettings);renderPublic();showView('home')}catch(err){toast(err.message)}}});window.parent.postMessage({type:'popitry-preview-ready'},MERCURY)}
