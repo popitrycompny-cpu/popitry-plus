@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 const fs=require('fs'),assert=require('assert/strict');
 const index=fs.readFileSync(require('path').join(__dirname,'index.html'),'utf8');
+async function visibleImages(page){await page.evaluate(async()=>{const images=[...document.images].filter(img=>{const r=img.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0});await Promise.race([Promise.allSettled(images.map(img=>{img.loading="eager";return img.decode()})),new Promise(r=>setTimeout(r,6000))])})}
 const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 (async()=>{
  const paths=['settings/public','products/public?limit=100&page=1','categories/home','banners/active','stores/public','products/trending?limit=3','products/recommendations?limit=6'];
@@ -25,18 +26,18 @@ const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerc
   await page.goto('https://popitry.local.test/');await page.waitForSelector('#hf .mos');
   let m=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),feed:[...document.querySelector('#hf').children].map(e=>e.className),cols:getComputedStyle(document.querySelector('#hf')).gridTemplateColumns}));
   assert.equal(m.feed.length,13);assert.ok(m.scroll<=width+1);if(width>=1024){assert.ok(m.home>=width*.78);assert.ok(m.cols.split(' ').length===12)}
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-home-'+width+'.png',fullPage:false});
+  if([390,1440].includes(width))await visibleImages(page);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-home-'+width+'.png',fullPage:false});
   await page.evaluate(()=>go('categories'));await page.waitForSelector('#catMain .prod-card');
   const c=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,sidebar:getComputedStyle(document.querySelector('#catSidebar')).display,main:Math.round(document.querySelector('#catMain').getBoundingClientRect().width),n:document.querySelectorAll('#catSidebar .ct').length}));
   assert.ok(c.scroll<=width+1);assert.equal(c.sidebar,width>=901?'grid':'flex');if(width>=1024)assert.ok(c.main>550);
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-cat-'+width+'.png'});
+  if([390,1440].includes(width))await visibleImages(page);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-cat-'+width+'.png'});
   await page.evaluate(()=>go('reels'));await page.waitForSelector('.reel-grid .sl');
   const r=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,cols:getComputedStyle(document.querySelector('.reel-grid')).gridTemplateColumns,width:Math.round(document.querySelector('.reel-grid').getBoundingClientRect().width),snap:getComputedStyle(document.querySelector('#view-reels-real')).scrollSnapType}));
   assert.ok(r.scroll<=width+1);if(width>=901){assert.ok(r.width>width*.78);assert.equal(r.cols.split(' ').length,3)}else assert.equal(r.snap,'y mandatory');
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-reel-'+width+'.png'});
+  if([390,1440].includes(width))await visibleImages(page);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-reel-'+width+'.png'});
   await page.evaluate(()=>go('profile'));await page.waitForSelector('#ph .seg');assert.equal(await page.locator('#ph .seg button').count(),2);
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-profile-'+width+'.png'});
-  await page.evaluate(()=>go('ai/'+encodeURIComponent('Kulaklık öner')));await page.waitForSelector('#ai2.open');await page.waitForSelector('#ailog [title="Hızlı Bakış"]');await page.locator('#ailog [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewDialog[open]');assert.equal(await page.evaluate(()=>document.querySelector('#quickViewDialog').matches(':modal')),true);assert.equal(await page.locator('#ai2.open').count(),1);assert.equal(await page.locator('#quickViewDialog').isVisible(),true);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-quickview-'+width+'.png'});await page.locator('#quickViewDialog').getByRole('button',{name:'Kapat'}).click();await page.waitForSelector('#quickViewDialog',{state:'detached'});assert.equal(await page.locator('#ai2.open').count(),1);await page.evaluate(()=>go('home'));await page.waitForSelector('#hf .mos');
+  if([390,1440].includes(width))await visibleImages(page);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-profile-'+width+'.png'});
+  await page.evaluate(()=>go('ai/'+encodeURIComponent('Kulaklık öner')));await page.waitForSelector('#ai2.open');await page.waitForSelector('#ailog [title="Hızlı Bakış"]');await page.locator('#ailog [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewDialog[open]');assert.equal(await page.evaluate(()=>document.querySelector('#quickViewDialog').matches(':modal')),true);assert.equal(await page.locator('#ai2.open').count(),1);assert.equal(await page.locator('#quickViewDialog').isVisible(),true);if([390,1440].includes(width))await visibleImages(page);if([390,1440].includes(width))await page.screenshot({path:'/tmp/pop-quickview-'+width+'.png'});await page.locator('#quickViewDialog').getByRole('button',{name:'Kapat'}).click();await page.waitForSelector('#quickViewDialog',{state:'detached'});assert.equal(await page.locator('#ai2.open').count(),1);await page.evaluate(()=>go('home'));await page.waitForSelector('#hf .mos');
   // Real catalogue search, zero results, and isolated favorites API contract.
   await page.evaluate(()=>go('search/'+encodeURIComponent('kulaklık')));await page.waitForSelector('#matches .prod-card');
   const found=await page.locator('#matches .prod-card').count();assert.ok(found>0);
@@ -62,7 +63,7 @@ const api='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerc
    settings=structuredClone(data['settings/public']);
    await ctx.route('https://popitry-mercur-admin.pages.dev/preview-contract-test',route=>route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="https://popitry.local.test/?preview=mercury" style="width:390px;height:900px"></iframe>'}));
    const previewParent=await ctx.newPage();await previewParent.goto('https://popitry-mercur-admin.pages.dev/preview-contract-test');
-   await previewParent.frameLocator('#preview').locator('#hf .mos').waitFor();const frame=previewParent.frames().find(x=>x.url().startsWith('https://popitry.local.test/'));assert.ok(frame);await frame.waitForSelector('#hf .mos');
+   await previewParent.frameLocator('#preview').locator('#hf .mos').first().waitFor();const frame=previewParent.frames().find(x=>x.url().startsWith('https://popitry.local.test/'));assert.ok(frame);await frame.waitForSelector('#hf .mos');
    await previewParent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Draft Mercury',webWidgetOrder:['deals','mosaic-1']},theme:{primaryColor:'#123456'}},'https://popitry.local.test'));
    await frame.waitForFunction(()=>document.querySelector('.brand').textContent.includes('draft mercury'));await frame.waitForSelector('#hf > .big');
    assert.deepEqual(await frame.locator('#hf > *').evaluateAll(els=>els.map(e=>e.className)),['big','mos']);
