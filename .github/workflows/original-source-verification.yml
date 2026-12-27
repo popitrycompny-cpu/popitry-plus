@@ -1,0 +1,29 @@
+name: Verify original HTML and isolated production API contracts
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test storefront.test.mjs public-smoke.mjs
+      - name: Prepare temporary Chromium browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Original visual design and isolated workflow verification
+        run: node responsive-smoke.cjs
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-popitry-preview
+          path: /tmp/orig-pop-*.png
+          if-no-files-found: warn
