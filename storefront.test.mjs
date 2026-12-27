@@ -186,3 +186,12 @@ test('AI catalogue results are not represented as inference and quick view opens
  assert.match(script,/attr\('quickView',p.id\)/);
  assert.match(script,/if\(a==='closeQuickView'\)/);
 });
+
+test('Mercury draft preview only accepts authorized parent, allowlisted appearance values and never writes data',()=>{
+ const make=new Function(script.slice(script.indexOf('function validatedPreview('),script.indexOf('function withPreview('))+';return validatedPreview')();
+ const patch=make({type:'popitry-preview-settings',homeHeader:{brandName:'Test',showCart:false,webWidgetOrder:['deals',42],adminToken:'secret'},theme:{primaryColor:'#123456',cardRadius:31,buttonRadius:999,darkModeEnabled:true}});
+ assert.deepEqual(patch,{homeHeader:{brandName:'Test',showCart:false,webWidgetOrder:['deals']},theme:{primaryColor:'#123456',cardRadius:31,darkModeEnabled:true}});
+ assert.match(script,/event\.origin!==mercuryOrigin\|\|event\.source!==window\.parent/);
+ assert.match(script,/previewMode&&method!=='GET'/);
+ assert.equal(make({type:'unknown'}),null);
+});
