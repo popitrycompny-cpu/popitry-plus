@@ -2,3 +2,7 @@ README.md
 wrangler.jsonc
 .nojekyll
 .assetsignore
+
+# Development and verification files are not storefront assets.
+*.test.mjs
+public-smoke.mjs
