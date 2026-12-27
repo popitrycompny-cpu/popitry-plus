@@ -44,8 +44,8 @@ test('Reject invalid documents and unsupported actions',()=>{
  for(const raw of ['{',null,'{}',design([block('stores-grid','button')]),design([block('unknown')]),design(Array(501).fill(block('stores-grid')))])assert.equal(parseLayout(raw),null);
 });
 test('Only published home changes the runtime and no saved product snapshot is injected',()=>{
- const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find','recommendationState','e','pic','card','attr','user','cart','ordersSummary',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
- const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null,null,runtime().e,()=>'',()=>'',()=>'',null,[],null);
+ const home=new Function('cfg','products','cats','stores','banners','trending','seen','grid','nav','deals','banner','price','find','recommendationState','e','pic','card','attr','user','cart','ordersSummary','categoryPicture',script.slice(script.indexOf('function publishedSections'),script.indexOf('const option='))+';return home()');
+ const run=flutterCanvas=>home({flutterCanvas,commerce:{homeLayout:['categories']}},[],[],[],[],[],[],()=>'',()=>'',()=>[],()=>'',()=>0,()=>null,null,runtime().e,()=>'',()=>'',()=>'',null,[],null,()=>'' );
  const raw=design([{...block('stores-grid'),children:[{props:{text:'STALE'}}]}]);
  assert.match(run({draft:raw}),/id="homeCats"/);
  const rendered=run({published:raw});assert.match(rendered,/Mağazalar/);assert.doesNotMatch(rendered,/STALE|id="homeCats"/);
