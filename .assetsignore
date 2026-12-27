@@ -6,3 +6,6 @@ wrangler.jsonc
 # Development and verification files are not storefront assets.
 *.test.mjs
 public-smoke.mjs
+
+responsive-smoke.cjs
+design-source.sha256
