@@ -174,3 +174,15 @@ test('Original category and reels responsive DOM use actual categories and full-
  assert.match(html,/#view-reels-real\{position:fixed;inset:0;[^}]*scroll-snap-type:y mandatory/);
  assert.match(html,/#view-reels-real \.reel-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
 });
+
+test('AI catalogue results are not represented as inference and quick view opens in native modal top layer',()=>{
+ const ai=script.slice(script.indexOf('function originalAI('),script.indexOf('function quickView('));
+ const safe=runtime().e;
+ const make=new Function('norm','products','e','card','btn','nav','aiRecommendationWidget','recommendationState',ai+';return originalAI');
+ const call=make(s=>String(s??'').toLocaleLowerCase('tr').replace('ö','o'),[{id:'good',name:'Kulaklık'},{id:'other',name:'Mouse'}],safe,p=>'<article>'+p.id+'</article>',()=>'',()=>'',()=>'',null);
+ const result=call('Kulaklık öner');
+ assert.match(result,/AI önerisi değil/);assert.match(result,/good/);assert.doesNotMatch(result,/other/);
+ assert.match(script,/dialog\.showModal\(\)/);
+ assert.match(script,/attr\('quickView',p.id\)/);
+ assert.match(script,/if\(a==='closeQuickView'\)/);
+});
