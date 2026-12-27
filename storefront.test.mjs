@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
 const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
 const checks=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').trim().split('\n');const reference=checks[0].split(' ')[0];
@@ -59,4 +60,31 @@ test('Exact source home and original views are not replaced by alternate layouts
  for(const key of ['showHero','showFeaturedProducts','showCategories','showRecentProducts','webWidgetOrder'])assert.ok(script.includes(key));
  assert.match(script,/state\.banners\.filter/);
  assert.match(script,/request\('settings\/public'\)/);
+});
+
+test('Hero uses real active, available product IDs only, with stable fallback and no duplicate',()=>{
+ const select=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function renderBanners'))+'\nselectHeroProducts');
+ const available=[{realId:'db-z',price:80,old:100,stock:2},{realId:'db-a',price:50,old:50,stock:10},{realId:'db-m',price:30,old:60,stock:1}];
+ const unavailable={realId:'db-oos',price:1,old:100,stock:0};
+ const invalid={realId:'db-unknown',price:NaN,old:100,stock:10};
+ const result=(products,banners=[],settings={})=>{const {main,side}=select(products,banners,settings);return [main?.realId||null,side?.realId||null]};
+ assert.deepEqual(result([...available,unavailable,invalid]),['db-a','db-m']);
+ assert.deepEqual(result([...available].reverse()),['db-a','db-m']);
+ assert.deepEqual(result([...available,unavailable],[{productId:'db-oos'},{productId:'db-z'}]),['db-z','db-m']);
+ assert.deepEqual(result(available,[{productId:'db-z'}],{heroProductId:'db-m',heroSideProductId:'db-a'}),['db-m','db-a']);
+ assert.deepEqual(result(available,[{productId:'db-z'},{productId:'db-a'}],{heroProductId:'db-m',heroSideProductId:'db-m'}),['db-m','db-z']);
+ assert.deepEqual(result([...available,unavailable],[{productId:'db-z'}],{heroProductId:'db-oos',heroSideProductId:'not-in-public-catalogue'}),['db-z','db-m']);
+ assert.deepEqual(result(available,[],{heroProductId:'',heroSideProductId:'<bad-id>'}),['db-a','db-m']);
+ assert.deepEqual(result([available[0]],[],{heroProductId:'db-z',heroSideProductId:'db-z'}),['db-z',null]);
+ assert.deepEqual(result([unavailable,invalid]),[null,null]);
+ assert.doesNotMatch(script.slice(script.indexOf('function renderBanners'),script.indexOf('function matchingProducts')),/kulaklik|openDetail\(1\)|openDetail\(6\)/i);
+});
+test('Mercury preview accepts only safe, bounded catalogue hero IDs and supports explicit clear',()=>{
+ const read=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+script.slice(script.indexOf('function readPreview'),script.indexOf('if(preview){window.addEventListener'))+'\nreadPreview');
+ const input=homeHeader=>read({type:'popitry-preview-settings',homeHeader,theme:{}}).homeHeader;
+ assert.equal(input({heroProductId:'db-123',heroSideProductId:''}).heroProductId,'db-123');
+ assert.equal(input({heroProductId:'db-123',heroSideProductId:''}).heroSideProductId,'');
+ assert.equal(input({heroProductId:{x:1}}).heroProductId,undefined);
+ assert.equal(input({heroSideProductId:'javascript:alert(1)'}).heroSideProductId,undefined);
+ assert.equal(input({heroProductId:'x'.repeat(129)}).heroProductId,undefined);
 });

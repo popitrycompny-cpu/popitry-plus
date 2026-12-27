@@ -236,11 +236,23 @@ function homeFeed(){
  $('widgetSection').hidden=!keys.length;
  $('hf').innerHTML=keys.map(x=>blocks[x]).join('');
 }
+function validHeroProductId(id){return typeof id==='string'&&(id===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id))}
+function selectHeroProducts(products,banners,header={}){
+ // Only currently public, purchasable catalogue records may be featured.
+ const available=products.filter(p=>p&&validHeroProductId(p.realId)&&p.realId!==''&&Number.isFinite(p.stock)&&p.stock>0&&Number.isFinite(p.price)&&p.price>=0)
+  .sort((a,b)=>a.realId<b.realId?-1:a.realId>b.realId?1:0);
+ const get=id=>validHeroProductId(id)&&id!==''?available.find(p=>p.realId===id):undefined;
+ const linked=banners.map(b=>get(b.productId)).filter(Boolean);
+ const main=get(header.heroProductId)||linked[0]||available[0]||null;
+ const others=available.filter(p=>p.realId!==main?.realId);
+ const selectedSide=get(header.heroSideProductId);
+ const discounts=others.filter(p=>Number.isFinite(p.old)&&p.old>p.price&&p.old>0).sort((a,b)=>(b.old-b.price)/b.old-(a.old-a.price)/a.old||(a.realId<b.realId?-1:a.realId>b.realId?1:0));
+ const side=(selectedSide?.realId!==main?.realId?selectedSide:null)||linked.find(p=>p.realId!==main?.realId)||discounts[0]||others[0]||null;
+ return {main,side};
+}
 function renderBanners(){
  const supplied=state.banners.filter(b=>b.type==='home_hero'&&b.visibility?.[innerWidth<=900?'mobile':'desktop']!==false);
- const chosen=supplied.find(b=>productFromServer(b.productId))||supplied[0];
- const main=productFromServer(chosen?.productId)||state.products.find(p=>norm(p.title).includes('kulaklik'))||state.products[0];
- const side=state.products.find(p=>p.id!==main?.id&&p.old>p.price)||state.products.find(p=>p.id!==main?.id)||main;
+ const {main,side}=selectHeroProducts(state.products,supplied,state.settings.homeHeader||{});
  const frame=$('heroMainImg').parentElement,tag=frame.querySelector('.hero-photo-tag'),mainImg=$('heroMainImg'),sideImg=$('heroSideImg'),deal=sideImg.closest('.hero-deal-card'),content=deal.children[1],badge=content.querySelector('.prod-badge');
  const bannerText=supplied.find(b=>b.subtitle||b.title);
  document.querySelector('.hero-flagship .hero-sub').textContent=bannerText?.subtitle||bannerText?.title||'Ürünleri, fiyat geçmişini ve mağazaları keşfet.';
@@ -576,6 +588,7 @@ function readPreview(data){
  const h=data.homeHeader,raw=data.theme||{},header={},theme={};
  for(const k of ['brandName','searchPlaceholder','webAnnouncementText','webLogoUrl','webFaviconUrl'])if(typeof h[k]==='string')header[k]=h[k].slice(0,500);
  for(const k of ['showFavorites','showNotifications','showCart','showHero','showFeaturedProducts','showCategories','showRecentProducts'])if(typeof h[k]==='boolean')header[k]=h[k];
+ for(const k of ['heroProductId','heroSideProductId'])if(validHeroProductId(h[k]))header[k]=h[k];
  if(Array.isArray(h.webWidgetOrder))header.webWidgetOrder=h.webWidgetOrder.filter(x=>typeof x==='string').slice(0,13);
  for(const k of ['primaryColor','secondaryColor','accentColor'])if(/^#[0-9a-f]{6}$/i.test(raw[k]||''))theme[k]=raw[k];
  for(const k of ['buttonRadius','cardRadius'])if(typeof raw[k]==='number'&&raw[k]>=0&&raw[k]<=80)theme[k]=raw[k];
