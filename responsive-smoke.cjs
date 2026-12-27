@@ -43,14 +43,14 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
   const sequence=await page.locator('#hf > *').evaluateAll(els=>els.map(e=>e.className));
   assert.deepEqual(sequence,['mos','big','duo','big','tall','big','rail','big','mos','big','duo','big','tall']);
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),css:getComputedStyle(document.querySelector('#view-home')).maxWidth}));
-  assert.ok(shape.scroll<=width+2,'horizontal page overflow');if([390,1440].includes(width)){await page.waitForTimeout(900);await page.screenshot({path:'/tmp/orig-pop-home-'+width+'.png'})}
+  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),width<=900);assert.equal(await page.locator('#homeCats img[src=""]').count(),0);if([390,1440].includes(width)){await page.waitForTimeout(900);await page.screenshot({path:'/tmp/orig-pop-home-'+width+'.png'})}
   await page.evaluate(()=>go('categories'));await page.waitForSelector('#catProducts .prod-card');assert.ok(await page.locator('#catSidebar .ct').count()>0);
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-categories-'+width+'.png'});
   await page.evaluate(()=>runSmartSearch('kulaklık'));await page.waitForSelector('#finr .prod-card');const found=await page.locator('#finr .prod-card').count();assert.ok(found>=1);await page.locator('#fin').fill('xyzolmayanurun-987654');assert.equal(await page.locator('#finr .prod-card').count(),0);assert.match(await page.locator('#finh').textContent(),/Sonuç yok/);
   await page.evaluate(()=>go('ai'));await page.locator('#aich button:has-text("Kulaklık öner")').click();await page.waitForSelector('#ailog [title="Hızlı Bakış"]');await page.locator('#ailog [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');
   const layer=await page.evaluate(()=>Number(getComputedStyle(document.querySelector('#quickViewModal')).zIndex)>Number(getComputedStyle(document.querySelector('#ai2')).zIndex));assert.equal(layer,true);
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-quickview-'+width+'.png'});await page.locator('#quickViewModal .pro-close').click();assert.equal(await page.locator('#ai2.open').count(),1);
-  await page.evaluate(()=>go('reels'));await page.waitForSelector('#rx .sl');assert.equal(await page.locator('#tabs button').count(),3);if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-reels-'+width+'.png'});
+  await page.evaluate(()=>go('reels'));await page.waitForSelector('#rx .sl');assert.equal(await page.locator('#tabs [data-tab]').count(),3);if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-reels-'+width+'.png'});
   await page.locator('#rx .sl [aria-label="Yorumlar"]').first().click();await page.waitForSelector('#sheet');assert.ok(reviewReads>0);assert.doesNotMatch(await page.locator('#sheet').textContent(),/Demo yorum|Örnek kullanıcı/);await page.locator('#sheet button').first().click();
   const detailId=Number(await page.locator('#rx .sl').first().getAttribute('data-id'));const realDetail=await page.evaluate(id=>P5(id).realId,detailId);await page.locator('#rx .sl [aria-label="İncele"]').first().click();await page.waitForSelector('#view-detail.active');assert.equal(await page.evaluate(()=>P5(activeDetailId).realId),realDetail);await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.doesNotMatch(await page.locator('#reviewList').textContent(),/Örnek kullanıcı|Demo yorum/);assert.doesNotMatch(await page.locator('#qaList').textContent(),/Demo yanıt/);assert.ok(page.url().endsWith('#product/'+encodeURIComponent(realDetail)));
   await page.evaluate(()=>go('profile'));await page.waitForSelector('#accountLogin');assert.doesNotMatch(await page.locator('#ph').textContent(),/Deniz|Ahmet/);
@@ -71,6 +71,15 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    await page.reload();await page.waitForSelector('#hf > .big');await page.waitForFunction(()=>document.querySelector('.brand').textContent.includes('saved mercury'));
    assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.className)),['big','mos']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
    assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);
+   // Draft preview is separately checked, with a trusted test parent origin and no writes.
+   await ctx.route('https://popitry-mercur-admin.pages.dev/original-preview-contract-test',route=>route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="https://popitry.local.test/?preview=mercury" style="width:390px;height:900px"></iframe>'}));
+   const parent=await ctx.newPage();await parent.goto('https://popitry-mercur-admin.pages.dev/original-preview-contract-test');
+   await parent.frameLocator('#preview').locator('#hf .mos').first().waitFor();
+   const frame=parent.frames().find(x=>x.url().startsWith('https://popitry.local.test/'));assert.ok(frame);
+   await parent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Mercury Draft',webWidgetOrder:['cart','mosaic-1']},theme:{}},'https://popitry.local.test'));
+   await frame.waitForFunction(()=>document.querySelector('.brand').textContent.includes('mercury draft'));assert.match(await frame.locator('#hf > .big').textContent(),/Sepetin/);
+   assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);await parent.close();
+
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
  }
