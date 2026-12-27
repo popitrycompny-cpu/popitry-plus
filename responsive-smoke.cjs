@@ -53,7 +53,12 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),app:Math.round(document.querySelector('.app').getBoundingClientRect().width),hero:document.querySelector('.hero-bento').getBoundingClientRect().top,search:document.querySelector('.cmd-wrap').getBoundingClientRect().top}));
   assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1240&&shape.app>=Math.min(width,1240)-2,'reference desktop cap');assert.ok(shape.hero<shape.search,'source puts hero before search');
   assert.ok(await page.locator('.hero-flagship .hero-photo-frame').isVisible());assert.ok(await page.locator('.hero-deal-card').isVisible());
-  assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real catalogue visible');assert.equal(await page.locator('.main-nav').isVisible(),width>820);
+  assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real catalogue visible');
+  if(width===1440){
+   const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
+   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'18px',custom:false},'production default must remain the reference appearance');
+  }
+assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),true,'reference always-visible liquid glass dock');
   assert.equal(await page.locator('#homeCats img[src=""]').count(),0);assert.ok(await page.locator('#homeCats .cat-card').count()<=6);
   assert.equal(await page.locator('#homeProducts .prod-card').count(),Math.min(8,actual.length),'reference featured 8-card catalogue');
@@ -88,7 +93,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
   if(width===1440){
    // Model a durable settings write in an isolated test endpoint, then reload from that persisted response.
    settings.data.homeHeader={brandName:'Saved Mercury',searchPlaceholder:'Kaydedilen arama',webWidgetOrder:['deals','mosaic-1'],showCart:false,showHero:false,showFeaturedProducts:false,showCategories:false,showRecentProducts:false};
-   await page.reload();await page.waitForSelector('#hf > .big');await page.waitForFunction(()=>document.querySelector('.brand').textContent.includes('saved mercury'));
+   await page.reload();await page.waitForSelector('#hf > .big');await page.waitForFunction(()=>document.querySelector('.brand').textContent.includes('Saved Mercury'));
    assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.className)),['big','mos']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
    assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);assert.equal(await page.locator('.hero-bento').isVisible(),false);assert.equal(await page.locator('#homeProducts').isVisible(),false);assert.equal(await page.locator('#homeCats').isVisible(),false);assert.equal(await page.locator('#recentWrap').evaluate(e=>e.hidden),true);
    // Draft preview is separately checked, with a trusted test parent origin and no writes.
@@ -97,7 +102,19 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    await parent.frameLocator('#preview').locator('#hf .mos').first().waitFor();
    const frame=parent.frames().find(x=>x.url().startsWith('https://popitry.local.test/'));assert.ok(frame);
    await parent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Mercury Draft',webWidgetOrder:['cart','mosaic-1'],showHero:true,showFeaturedProducts:true,showCategories:true,showRecentProducts:true},theme:{}},'https://popitry.local.test'));
-   await frame.waitForFunction(()=>document.querySelector('.brand').textContent.includes('mercury draft'));assert.match(await frame.locator('#hf > .big').textContent(),/Sepetin/);assert.ok(await frame.locator('.hero-bento').isVisible());assert.ok(await frame.locator('#homeProducts').isVisible());assert.ok(await frame.locator('#homeCats').isVisible());assert.equal(await frame.locator('#recentWrap').evaluate(e=>e.hidden),false);
+   await frame.waitForFunction(()=>document.querySelector('.brand').textContent.includes('Mercury Draft'));assert.match(await frame.locator('#hf > .big').textContent(),/Sepetin/);assert.ok(await frame.locator('.hero-bento').isVisible());assert.ok(await frame.locator('#homeProducts').isVisible());assert.ok(await frame.locator('#homeCats').isVisible());assert.equal(await frame.locator('#recentWrap').evaluate(e=>e.hidden),false);
+   // The preview writes only a draft postMessage. Baseline and custom computed
+   // appearance are measured with the same actual source DOM, then reset.
+   const styleSnapshot=()=>frame.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card'),secondary=document.querySelector('.hero-flagship .btn-dark-glass');return {color:getComputedStyle(button).backgroundColor,radius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,accent:getComputedStyle(document.body).getPropertyValue('--violet').trim(),font:getComputedStyle(document.body).fontFamily,secondary:getComputedStyle(secondary).borderRadius,secondaryColor:getComputedStyle(document.querySelector('#detFavBtn')).backgroundColor}});
+   const originalStyle=await styleSnapshot();
+   const originalFavicon=await frame.locator('link[rel=icon]').getAttribute('href');
+   await parent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Custom Brand',webLogoUrl:'https://popitry.local.test/logo.png?x=1&y=2',webFaviconUrl:'https://popitry.local.test/icon.png?x=1&y=2',showHero:true,showFeaturedProducts:true,showCategories:true,showRecentProducts:true},theme:{primaryColor:'#123456',secondaryColor:'#eeeeee',accentColor:'#d000ff',fontFamily:'System',buttonRadius:7,cardRadius:30}},'https://popitry.local.test'));
+   await frame.waitForFunction(()=>document.body.hasAttribute('data-mercury-theme-primary'));
+   const customStyle=await styleSnapshot();assert.equal(customStyle.color,'rgb(18, 52, 86)');assert.equal(customStyle.radius,'7px');assert.equal(customStyle.cardRadius,'30px');assert.equal(customStyle.secondary,'7px');assert.equal(customStyle.secondaryColor,'rgb(238, 238, 238)');assert.equal(customStyle.accent,'#d000ff');assert.match(customStyle.font,/system-ui/);assert.equal(await frame.locator('link[rel=icon]').getAttribute('href'),'https://popitry.local.test/icon.png?x=1&y=2');
+   await parent.evaluate(()=>document.querySelector('#preview').contentWindow.postMessage({type:'popitry-preview-settings',homeHeader:{brandName:'Mercury Draft',webLogoUrl:'',webFaviconUrl:'',showHero:true,showFeaturedProducts:true,showCategories:true,showRecentProducts:true},theme:{primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b',fontFamily:'Poppins',buttonRadius:12,cardRadius:24}},'https://popitry.local.test'));
+   await frame.waitForFunction(()=>!document.body.hasAttribute('data-mercury-theme-primary')&&document.querySelector('.brand').textContent.includes('Mercury Draft'));
+   assert.deepEqual(await styleSnapshot(),originalStyle);assert.equal(await frame.locator('link[rel=icon]').getAttribute('href'),originalFavicon);assert.equal(await frame.locator('.brand img').count(),0);
+
    assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);await parent.close();
 
   }

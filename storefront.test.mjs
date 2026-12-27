@@ -120,3 +120,39 @@ test('Mercury preview safely clears, bounds and deduplicates ordered public ID a
  const invalid=read({type:'popitry-preview-settings',homeHeader:{featuredProductIds:'bad',homeCategoryIds:{}},theme:{}}).homeHeader;
  assert.equal(invalid.featuredProductIds,undefined);assert.equal(invalid.homeCategoryIds,undefined);
 });
+
+test('Stored production theme baseline leaves original colors, fonts and responsive radii untouched',()=>{
+ const helpers=vm.runInNewContext(script.slice(script.indexOf('const THEME_BASELINE'),script.indexOf('function applyMerchantTheme'))+'\n({themeOverrides,contrastInk,safeHttpsUrl})',{URL});
+ const base={primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b',fontFamily:'Poppins',cardRadius:24,buttonRadius:12};
+ const defaults=helpers.themeOverrides(base);
+ assert.equal(Object.keys(defaults.colors).length,0);
+ assert.equal(defaults.fontFamily,'');assert.equal(defaults.cardRadius,null);assert.equal(defaults.buttonRadius,null);
+ const custom=helpers.themeOverrides({...base,primaryColor:'#123456',secondaryColor:'#eeeeee',accentColor:'#D000FF',fontFamily:'System'}, {general:{borderRadius:36},buttons:{radius:0}});
+ assert.equal(custom.colors.primaryColor,'#123456');assert.equal(custom.colors.secondaryColor,'#eeeeee');assert.equal(custom.colors.accentColor,'#d000ff');
+ assert.match(custom.fontFamily,/^system-ui/);assert.equal(custom.buttonRadius,'0px');assert.equal(custom.cardRadius,'36px');
+ assert.equal(helpers.contrastInk('#eeeeee'),'#000000');assert.equal(helpers.contrastInk('#123456'),'#ffffff');
+ const draft=helpers.themeOverrides({...base,buttonRadius:8},{buttons:{radius:36}},{buttonRadius:12});
+ assert.equal(draft.buttonRadius,null,'explicit baseline in preview restores original appearance');
+ assert.equal(helpers.themeOverrides({...base,fontFamily:'constructor',cardRadius:900}).fontFamily,'');
+ assert.equal(helpers.themeOverrides({...base,cardRadius:900}).cardRadius,null);
+ assert.equal(helpers.safeHttpsUrl('https://example.com/icon.png?x=1&y=2'),'https://example.com/icon.png?x=1&y=2');
+ assert.equal(helpers.safeHttpsUrl('https://user:password@example.com/icon.png'),'');
+ assert.equal(helpers.safeHttpsUrl('javascript:alert(1)'),'');
+});
+test('Branding clears saved logo/favicon instead of reusing stale state; metadata returns to reference',()=>{
+ const node=attrs=>({attrs:{...attrs},textContent:'',innerHTML:'',style:{},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v}});
+ const icon=node({href:'data:image/svg+xml,source'}),meta=node({content:'Source description'}),brand=node({}),announcement=node({});
+ const document={title:'Source title',querySelector(q){return {'link[rel=icon]':icon,'meta[name=description]':meta,'.brand':brand}[q]}};
+ const apply=vm.runInNewContext(script.slice(script.indexOf('const THEME_BASELINE'),script.indexOf('function mapSettings'))+'\napplyBrandSettings',{URL,document,$:()=>announcement,escHTML:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')});
+ apply({siteName:'Popitry',logoUrl:'https://example.com/saved-logo.png',siteDescription:'Store description'}, {brandName:'Mercury Draft',webLogoUrl:'https://example.com/new-logo.png?x=1&y=2',webFaviconUrl:'https://example.com/favicon.ico?x=1&y=2',webAnnouncementText:'Bildirilen metin'});
+ assert.match(brand.innerHTML,/new-logo.*x=1&amp;y=2/);assert.equal(icon.getAttribute('href'),'https://example.com/favicon.ico?x=1&y=2');assert.equal(meta.getAttribute('content'),'Store description');assert.equal(announcement.textContent,'Bildirilen metin');
+ apply({siteName:'Popitry',logoUrl:'https://example.com/saved-logo.png',faviconUrl:'https://example.com/saved.ico',announcementText:'Saved text',siteDescription:''},{brandName:'Mercury Draft',webLogoUrl:'',webFaviconUrl:'',webAnnouncementText:''});
+ assert.match(brand.innerHTML,/Mercury Draft/);assert.doesNotMatch(brand.innerHTML,/<img/);assert.equal(icon.getAttribute('href'),'data:image/svg+xml,source');assert.equal(meta.getAttribute('content'),'Source description');assert.equal(announcement.hidden,true);
+ apply({siteName:'Popitry'},{});assert.equal(document.title,'Source title');assert.match(brand.innerHTML,/^popitry/);
+});
+test('System selected in Mercury preview is accepted; custom style rules are opt-in',()=>{
+ const read=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+script.slice(script.indexOf('function readPreview'),script.indexOf('if(preview){window.addEventListener'))+'\nreadPreview');
+ assert.equal(read({type:'popitry-preview-settings',homeHeader:{},theme:{fontFamily:'System'}}).theme.fontFamily,'System');
+ const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
+ for(const field of ['primary','secondary','accent','card-radius','button-radius'])assert.ok(css.includes('body[data-mercury-theme-'+field+']'));
+});

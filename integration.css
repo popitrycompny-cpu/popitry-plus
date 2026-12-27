@@ -25,3 +25,21 @@ body.static>*:not(#nojs){display:none!important}
 #barQuantity .btn-secondary{padding:6px 11px}
 #widgetSection .big small{opacity:.8}
 @media(max-width:640px){#hf{grid-template-columns:minmax(0,1fr)}#homeCats .cat-name{max-width:120px}}
+/* Explicitly customized Mercury themes only. An untouched platform baseline
+   leaves every source rule (including dark mode and responsive radii) intact. */
+body[data-mercury-theme-primary] :is(.btn-primary:not(.added),.btn-blue,.chip.active){
+ background:var(--mercury-primary);color:var(--mercury-primary-ink)
+}
+body[data-mercury-theme-primary] .chip.active{border-color:var(--mercury-primary)}
+body[data-mercury-theme-secondary] .btn-secondary:not(.alert-on){
+ background:var(--mercury-secondary);color:var(--mercury-secondary-ink);border-color:var(--mercury-secondary)
+}
+body[data-mercury-theme-secondary] .btn-secondary:not(.alert-on):hover{opacity:.9}
+body[data-mercury-theme-accent]{--violet:var(--mercury-accent)}
+body[data-mercury-theme-accent] .sec-link{color:var(--mercury-accent)}
+body[data-mercury-theme-card-radius] :is(.prod-card,.surface,.hero-deal-card,.hero-flagship,.cat-card,.acc-hero-card,.acc-hero-banner,.wallet-pass,.ai-card){
+ border-radius:var(--mercury-card-radius)
+}
+body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue,.btn-danger,.btn-white,.btn-dark-glass,.reel-buy-btn,.chip){
+ border-radius:var(--mercury-button-radius)
+}
