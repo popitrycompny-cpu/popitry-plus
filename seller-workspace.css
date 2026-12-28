@@ -20,3 +20,6 @@
 
 .pw-seller-signup{display:inline-block;padding:12px 16px;border-radius:12px;background:var(--ink,#171717);color:var(--accent-ink,#fff)!important;font-weight:700;text-decoration:none!important;min-height:44px}
 .pw-seller-main{width:100%;min-width:0}
+
+#view-profile #accMenu [data-tab=seller]{display:none!important}
+#pw-account-user-pane{min-width:0}
