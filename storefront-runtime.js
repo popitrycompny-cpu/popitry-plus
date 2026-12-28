@@ -671,11 +671,49 @@ function renderAiBoard(items){
  $('aiMatchBadge').textContent='Katalog';$('aiSaveLabel').textContent=fmt(items.reduce((n,p)=>n+Math.max(0,p.old-p.price),0));$('aiTotal').textContent=fmt(items.reduce((n,p)=>n+p.price,0));
  const graph=$('aiSaveLabel').parentElement.nextElementSibling;if(graph)graph.hidden=true;
 }
+function parseCatalogBudget(q){
+ // Accept Turkish grouping and decimal comma only; a bare model number is not a budget.
+ const amount='([+-]?[0-9][0-9.,]*)',currency='(?:tl|try|₺)',limit='(?:alti(?:nda)?|altinda|kadar)';
+ const patterns=[
+  new RegExp('(?:en fazla|maksimum|butce(?:m)?)[\\s:]*₺?\\s*'+amount+'\\s*(?:'+currency+')?','i'),
+  new RegExp("₺?\\s*"+amount+"\\s*(?:"+currency+")?\\s*(?:['’]?(?:ye|ya)\\s+)?"+limit+"\\b","i"),
+  new RegExp('(?:₺\\s*'+amount+'|'+amount+'\\s*'+currency+'\\b)','i')
+ ];
+ const hit=patterns.map(pattern=>q.match(pattern)).find(Boolean);
+ if(!hit)return {max:Infinity,query:q,invalidBudget:false};
+ const raw=hit[1]||hit[2];
+ if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw))return {max:0,query:q,invalidBudget:true};
+ const max=Number(raw.replace(/\./g,'').replace(',','.'));
+ if(!Number.isFinite(max)||max<0)return {max:0,query:q,invalidBudget:true};
+ return {max,query:q.replace(hit[0],' '),invalidBudget:false};
+}
+function catalogTokens(values){
+ return values.flatMap(value=>Array.isArray(value)?catalogTokens(value):typeof value==='string'||typeof value==='number'?norm(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean):[]);
+}
+function searchCatalogPrompt(products,input){
+ const {max,query,invalidBudget}=parseCatalogBudget(norm(input));
+ if(invalidBudget)return {items:[],invalidBudget:true};
+ const cheaper=/\b(?:daha uygun|en ucuz|ucuz|uygun fiyatli)\b/.test(query);
+ const stop=new Set(['oner','oneri','bana','icin','bir','goster','bul','urun','urunler','urunleri','daha','uygun','ucuz','en','fiyatli','hazirla','tonlarinda','renk','rengi','renkli','isterim','istiyorum','alti','altinda','kadar']);
+ const words=catalogTokens([query]).filter(w=>!stop.has(w));
+ const colors=new Set(['bej','siyah','beyaz','gri','kirmizi','mavi','yesil','sari','pembe','mor','turuncu','kahverengi','lacivert','krem']);
+ const audio=new Set(['ses','kulaklik','hoparlor','soundbar','mikrofon']);
+ const matches=(haystack,word)=>haystack.some(token=>token===word||(word.length>=4&&!/^\d+$/.test(word)&&token.startsWith(word)));
+ const result=products.filter(p=>{
+  if(!Number.isFinite(p.price)||p.price<0||!(p.stock>0)||p.price>max)return false;
+  const productWords=catalogTokens([p.title,p.cat,p.sub,p.tags]);
+  const colorWords=catalogTokens([p.title,p.attributes?.color,p.attributes?.colors,p.variants?.map(v=>v?.color)]);
+  const allWords=[...productWords,...colorWords,...catalogTokens([p.store,p.attributes?.brand,p.sku])];
+  return words.every(word=>colors.has(word)?matches(colorWords,word):word==='ses'?productWords.some(token=>audio.has(token)):matches(allWords,word));
+ });
+ if(cheaper)result.sort((a,b)=>a.price-b.price);
+ return {items:result.slice(0,4),invalidBudget:false,max};
+}
 function ask(q){
- if(!q)return;const low=norm(q),m=low.match(/([\d.]+)\s*(tl)?\s*alt/),max=m?+m[1].replace(/\./g,''):Infinity;
- const words=low.replace(/₺?[\d.]+\s*(tl)?\s*alt\S*/,'').split(/\s+/).filter(w=>w.length>1&&!['oner','oneri','bana','icin','bir','goster','bul','urun','urunleri','daha','uygun','fiyatli','hazirla','tonlarinda'].includes(w));
- const list=ranked().filter(p=>p.price<=max&&(!words.length||words.every(w=>norm([p.title,p.cat,p.sub,p.store,p.attributes.brand].join(' ')).includes(w)))).slice(0,4);
- log.insertAdjacentHTML('beforeend',`<div class="bubble user">${escHTML(q)}</div><div class="bubble ai">${state.recommendations?.available===true?'Katalog araması (AI çıkarımı değil).':'AI sağlayıcısı bağlı değil. Gerçek katalogda arama yapıldı.'} ${list.length?list.length+' ürün bulundu.':'Eşleşen ürün bulunamadı.'}</div>`);
+ if(!q||!String(q).trim())return;
+ const {items:list,invalidBudget,max}=searchCatalogPrompt(ranked(),q);
+ const message=invalidBudget?'Bütçeyi TL olarak yaz (ör. 1.000,50 TL altı).':(list.length?list.length+' ürün bulundu.':'Eşleşen ürün bulunamadı.')+(Number.isFinite(max)?' Ürün başına katalog fiyatı en fazla '+fmt(max)+'.':'');
+ log.insertAdjacentHTML('beforeend',`<div class="bubble user">${escHTML(q)}</div><div class="bubble ai">${state.recommendations?.available===true?'Katalog araması (AI çıkarımı değil).':'AI sağlayıcısı bağlı değil. Gerçek katalogda arama yapıldı.'} ${escHTML(message)}</div>`);
  renderAiBoard(list);$('aiInput').value='';log.scrollTop=log.scrollHeight;
 }
 function sendAiPrompt(q){go('ai');ask(q)}

@@ -216,3 +216,47 @@ test('Notification rendering differentiates guest, unavailable, fresh empty and 
  state.notifications=[{title:'Saved notice',message:'old',isRead:false}];run.renderNotifs();assert.equal(get('notifDot').style.display,'block');
  await assert.rejects(run.syncNotifs(),/offline/);assert.match(get('notifList').innerHTML,/son alınan kayıtlar/);assert.match(get('notifList').innerHTML,/Saved notice/);assert.equal(get('notifDot').style.display,'none');
 });
+
+function isolatedCatalogSearch(){
+ const source=script.slice(script.indexOf('function parseCatalogBudget'),script.indexOf('function ask(q)'));
+ const normalize=script.split('\n').find(line=>line.startsWith('const norm='));
+ return vm.runInNewContext(normalize+'\n'+source+'\nsearchCatalogPrompt')
+}
+test('catalog assistant uses actual titles, categories, tags and explicit color information, not generated recommendations',()=>{
+ const search=isolatedCatalogSearch();
+ const products=[
+  {id:1,title:'Bluetooth Hoparlör',sub:'TV, Ses & Görüntü',price:1200,tags:['ses'],attributes:{colors:['Bej']},stock:5},
+  {id:2,title:'Kablosuz Kulaklık',cat:'Telefon & Aksesuar',price:799,attributes:{},stock:4},
+  {id:3,title:'USB şarj adaptörü',cat:'Telefon & Aksesuar',price:599,attributes:{brand:'Ses Market'},stock:3},
+  {id:4,title:'Termos',price:299,attributes:{brand:'Bej Dükkan'},variants:[{color:'Bej',stock:1}],stock:3},
+  {id:5,title:'Ajanda',price:99,attributes:{brand:'Bej Dükkan'},stock:3},
+  {id:6,title:'Bej Çanta',price:450,attributes:{},stock:0}
+ ];
+ const ids=q=>Array.from(search(products,q).items,p=>p.id);
+ assert.deepEqual(ids('Ses ürünleri öner'),[1,2]);
+ assert.deepEqual(ids('Bej tonlarında hazırla'),[1,4]);
+ assert.deepEqual(ids('Daha uygun fiyatlı öner'),[5,4,3,2]);
+ assert.deepEqual(ids('olmayanürün'),[]);
+ assert.deepEqual(ids('Kulaklık öner'),[2]);
+ assert.deepEqual(ids('Hoparlör öner'),[1]);
+});
+test('catalog assistant Turkish budgets are parsed without converting decimals to thousands or model numbers to prices',()=>{
+ const search=isolatedCatalogSearch();
+ const products=[
+  {id:1,title:'Kulaklık 500',price:500.01,stock:1},
+  {id:2,title:'Kulaklık',price:500,stock:1},
+  {id:3,title:'Kulaklık',price:1000.49,stock:1},
+  {id:4,title:'Kulaklık',price:1000.51,stock:1},
+  {id:5,title:'Matara',price:299,stock:1},
+ ];
+ const ids=q=>Array.from(search(products,q).items,p=>p.id);
+ assert.deepEqual(ids('500,00 TL altı kulaklık'),[2]);
+ assert.deepEqual(ids('Kulaklık 1.000,50 TL altı'),[1,2,3]);
+ assert.deepEqual(ids('en fazla 500 TL kulaklık'),[2]);
+ assert.deepEqual(ids('Kulaklık 500'),[1]);
+ assert.deepEqual(ids('₺500 altı'),[2,5]);
+ assert.deepEqual(ids('500 TL altı olmayan ürün'),[]);
+ assert.equal(search(products,'500..00 TL altı').invalidBudget,true);
+ assert.equal(search(products,'1.000,50 TL altı').max,1000.5);
+ assert.match(script,/Ürün başına katalog fiyatı en fazla/);
+});
