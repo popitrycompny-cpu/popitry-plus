@@ -107,3 +107,8 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
 @media(prefers-reduced-motion:reduce){.reel-media{animation:none!important}}
 #revStars{flex-wrap:wrap}
 .prod-card:focus-visible,.search-entity:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+/* Quick view/compare must be usable by touch without hover. */
+#searchResults .card-mini-actions,#personalGrid .card-mini-actions,.chat-products .card-mini-actions{display:flex;opacity:1;transform:none}
+#detShipping{margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:12px;line-height:1.5}
+#detShipping strong{display:block;margin-bottom:3px}
+#detShipping span{display:block;color:var(--muted)}

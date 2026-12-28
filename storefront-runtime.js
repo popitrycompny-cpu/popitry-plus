@@ -582,7 +582,17 @@ document.addEventListener('submit',event=>{
 function variantFor(p){return p?.variants?.[Number(selectedVariant)]||null}
 function drawBar(){const p=P5(activeDetailId);if(!p)return;const v=variantFor(p),stock=Math.min(p.stock,v?Number(v.stock):p.stock);$('detAddBtn').disabled=stock<=0;$('detailBuyNow').disabled=stock<=0;$('detInstallmentText').nextElementSibling.textContent=stock>0?stock+' adet':'Stokta yok';const total=Number(v?.price??p.price)*qty;bar.innerHTML=`<button class="btn-secondary btn-sm" data-q="-1" aria-label="Azalt" onclick="changeDetailQty(-1)">−</button><b>${qty}</b><button class="btn-secondary btn-sm" data-q="1" aria-label="Artır" onclick="changeDetailQty(1)">+</button><span>${fmt(total)}</span>`;}
 function changeDetailQty(delta){const p=P5(activeDetailId);if(!p)return;qty=Math.max(1,Math.min(99,p.stock,variantFor(p)?.stock??Infinity,qty+delta));drawBar()}
-function selectVariant(index){selectedVariant=Number(index);qty=1;const p=P5(activeDetailId),v=variantFor(p);if(v){$('detPrice').textContent=fmt(v.price??p.price);$('detColorName').textContent=[v.color,v.size].filter(Boolean).join(' · ')||'Varsayılan'}drawBar()}
+function updateDetailPrice(p){
+ const v=variantFor(p),price=Number(v?.price??p.price),discount=price===p.price&&p.old>p.price;
+ $('detPrice').textContent=fmt(price);$('detOld').textContent=discount?fmt(p.old):'';$('detDiscount').textContent=discount?p.badgeText:'';$('detDiscount').style.display=discount?'inline-block':'none';
+ const ship=state.settings?.commerce?.shippingZones?.find(z=>Array.isArray(z.countries)&&z.countries.includes('TR'))?.methods?.find(m=>m.enabled!==false&&m.code==='standard'&&m.currency==='TRY');
+ const threshold=Number(ship?.freeShippingThreshold),fee=Number(ship?.price),min=Number(ship?.minDeliveryDays),max=Number(ship?.maxDeliveryDays);
+ const heading=document.createElement('strong');heading.textContent=ship?.label||'Teslimat';const summary=document.createElement('span');summary.textContent=ship&&Number.isFinite(fee)?'Standart kargo: '+fmt(fee)+(Number.isFinite(threshold)&&threshold>0?' · '+fmt(threshold)+' üzeri ücretsiz kargo':''):'Kargo bedeli ödeme öncesi hesaplanır.';
+ const days=document.createElement('span');days.textContent=ship&&min>0&&max>=min?'Tahmini teslimat: '+min+'–'+max+' gün. Adrese göre değişebilir.':'Teslimat süresi için satıcıya sor.';
+ const help=document.createElement('button');help.type='button';help.className='sec-link';help.textContent='Satıcıya teslimat veya iade sor';help.onclick=()=>{$('qaInput').focus();$('qaInput').scrollIntoView({block:'center',behavior:'smooth'})};
+ $('detShipping').replaceChildren(heading,summary,days,help)
+}
+function selectVariant(index){const p=P5(activeDetailId);if(!p?.variants?.[Number(index)])return;selectedVariant=Number(index);qty=1;const v=variantFor(p);$('detColorName').textContent=[v.color,v.size].filter(Boolean).join(' · ')||'Varsayılan';updateDetailPrice(p);drawBar()}
 function addDetailToCart(){const p=P5(activeDetailId);if(p)addToCart(p.id,$('detAddBtn'),qty,variantFor(p))}
 async function buyNowDetail(){const p=P5(activeDetailId),amount=qty,v=variantFor(p);if(!p)return;if(!requireAuth(()=>{openDetail(p.id);if(v)selectVariant(p.variants.indexOf(v));qty=amount;drawBar();buyNowDetail()}))return;if(await addToCart(p.id,$('detAddBtn'),amount,v))go('cart')}
 function pickSwatch(){toast('Mevcut seçeneklerden renk ve beden seç.')}
@@ -631,7 +641,7 @@ function openDetail(id){
  if(activeDetailId!==p.id)$('detAiInput').value='';activeDetailId=p.id;selectedVariant=Math.max(0,p.variants.findIndex(v=>Number(v.stock)>0));qty=1;specsExpanded=false;state.views[id]=(state.views[id]||0)+1;state.recent=[p.id,...state.recent.filter(x=>x!==p.id)].slice(0,4);renderRecent();
  aiClose();rxClose();state.store=state.stores.find(s=>s.id===p.storeId)||state.store;
  renderGallery(p);$('detStore').textContent=p.store.toUpperCase();$('detRating').innerHTML=p.reviewCount?STAR_SVG+' '+Number(p.rating).toFixed(1):'Henüz puan yok';$('detTitle').textContent=p.title;
- $('detPrice').textContent=fmt(variantFor(p)?.price??p.price);$('detOld').textContent=p.old>p.price?fmt(p.old):'';$('detDiscount').textContent=p.badgeText;$('detDiscount').style.display=p.badgeText?'inline-block':'none';
+ updateDetailPrice(p);
  $('detInstallmentText').textContent='Güncel stok';$('detInstallmentText').nextElementSibling.textContent=p.stock>0?p.stock+' adet':'Stokta yok';
  renderPriceHistory(id);
  $('detColorName').textContent=variantFor(p)?[variantFor(p).color,variantFor(p).size].filter(Boolean).join(' · ')||'Varsayılan':'Varsayılan';

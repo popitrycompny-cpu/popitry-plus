@@ -10,7 +10,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  assert.ok(actual.length>0);
  const target=actual.find(p=>/kulaklık/i.test(p.name))||actual[0];
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
- for(const width of [390,768,1024,1440]){
+ for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
   const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
   let aiCalls=[],aiFailure=false;let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
@@ -54,7 +54,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(k==='orders/create')throw Error('The isolated test must not submit an order');
    throw Error('Unexpected API route '+method+' '+k);
   });
-  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await ctx.newPage(),errors=[];const noOverflow=async label=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+' horizontal page overflow at '+width);page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://popitry.local.test/');await page.waitForSelector('#homeProducts .prod-card',{timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
   assert.equal(await page.locator('#widgetSection').isVisible(),false,'the reference has no collage by default');
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),app:Math.round(document.querySelector('.app').getBoundingClientRect().width),hero:document.querySelector('.hero-bento').getBoundingClientRect().top,search:document.querySelector('.cmd-wrap').getBoundingClientRect().top}));
@@ -80,13 +80,13 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   await page.locator('#searchInput').fill('');await page.locator('[data-search-mode=stores]').click();assert.equal(await page.locator('.search-entity').count(),data['stores/public'].data.length);
   await page.locator('[data-search-mode=categories]').click();assert.ok(await page.locator('.search-entity').count()>0);
   await page.locator('[data-search-mode=products]').click();await page.locator('#searchInput').fill('500,00 TL altı');assert.ok(await page.evaluate(()=>matchingProducts('500,00 TL altı').every(p=>p.price<=500)));
-  await page.locator('#searchInput').fill('kulaklık');await page.locator('#searchResults [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/popitry-new-quickview-'+width+'.png'});await page.locator('#quickViewModal .pro-close').click();
-  await page.evaluate(()=>go('ai'));await page.locator('#aiInput').fill('Kulaklık öner');await page.locator('#aiInput').press('Enter');assert.match(await page.locator('#aiChatLog').textContent(),/giriş yap/);assert.equal(aiCalls.length,0);
-  await page.screenshot({path:'/tmp/popitry-new-ai-'+width+'.png'});
+  await page.locator('#searchInput').fill('kulaklık');await noOverflow('search');if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-new-search-'+width+'.png'});await page.locator('#searchResults [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');
+  if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-new-quickview-'+width+'.png'});await page.locator('#quickViewModal .pro-close').click();
+  await page.evaluate(()=>go('ai'));await page.locator('#aiInput').fill('Kulaklık öner');await page.locator('#aiInput').press('Enter');assert.match(await page.locator('#aiChatLog').textContent(),/giriş yap/);assert.equal(aiCalls.length,0);await noOverflow('AI');
+  await page.screenshot({path:'/tmp/orig-pop-new-ai-'+width+'.png'});
   await page.evaluate(()=>go('reels'));await page.waitForSelector('#reelsTrack .reel-slide');assert.equal(await page.locator('#view-reels.active').count(),1);await page.locator('[data-personal-mode=grid]').click();assert.ok(await page.locator('#personalGrid .prod-card').count()>0);await page.locator('[data-personal-mode=reels]').click();
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-reels-'+width+'.png'});
-  const detailId=Number(await page.locator('#reelsTrack .reel-slide').first().getAttribute('data-id'));const realDetail=await page.evaluate(id=>P5(id).realId,detailId);await page.locator('#reelsTrack .reel-slide [aria-label="İncele"]').first().click();await page.waitForSelector('#view-detail.active');assert.equal(await page.evaluate(()=>P5(activeDetailId).realId),realDetail);await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.ok(reviewReads>0);assert.doesNotMatch(await page.locator('#reviewList').textContent(),/Örnek kullanıcı|Demo yorum/);assert.doesNotMatch(await page.locator('#qaList').textContent(),/Demo yanıt/);assert.ok(page.url().endsWith('#product/'+encodeURIComponent(realDetail)));
+  const detailId=Number(await page.locator('#reelsTrack .reel-slide').first().getAttribute('data-id'));const realDetail=await page.evaluate(id=>P5(id).realId,detailId);await page.locator('#reelsTrack .reel-slide [aria-label="İncele"]').first().click();await page.waitForSelector('#view-detail.active');await noOverflow('detail');assert.equal(await page.evaluate(()=>P5(activeDetailId).realId),realDetail);await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.ok(reviewReads>0);assert.doesNotMatch(await page.locator('#reviewList').textContent(),/Örnek kullanıcı|Demo yorum/);assert.doesNotMatch(await page.locator('#qaList').textContent(),/Demo yanıt/);assert.ok(page.url().endsWith('#product/'+encodeURIComponent(realDetail)));
   await page.evaluate(()=>go('profile'));await page.waitForSelector('#accountLogin');assert.doesNotMatch(await page.locator('.acc-hero-banner').textContent(),/Deniz|Ahmet/);
   if([390,1440].includes(width)){
    role='seller';await page.locator('#accountLogin input[name=email]').fill('isolated@example.invalid');await page.locator('#accountLogin input[name=password]').fill('test-password');await page.locator('#accountLogin button').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('yalnızca müşteri'));assert.equal(await page.evaluate(()=>state.user),null);
@@ -97,8 +97,8 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    await page.locator('#aiInput').fill('Peki alternatif?');await page.locator('#aiInput').press('Enter');await page.waitForFunction(()=>document.querySelector('#aiChatLog').textContent.includes('Peki alternatif?')&&!document.querySelector('#aiChatLog .thinking'));assert.ok(aiCalls.at(-1).history.length===2);
    await page.locator('#aiBoard [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');await page.locator('#quickViewModal .pro-close').click();assert.equal(await page.locator('#view-ai.active').count(),1);
    await page.evaluate(()=>openDetail(state.products[0].id));await page.locator('#detAiInput').fill('Ürün hakkında bilgi');await page.locator('#detAiInput').press('Enter');await page.waitForFunction(()=>document.querySelector('#detAiLog').textContent.includes('Test modeli'));assert.equal(aiCalls.at(-1).productId,await page.evaluate(()=>P5(activeDetailId).realId));assert.equal(aiCalls.at(-1).history.length,0);
-   await page.locator('#detZoom').click();await page.waitForSelector('#galleryZoom[open]');await page.locator('#galleryZoom button').click();
-   await page.screenshot({path:'/tmp/popitry-new-detail-'+width+'.png'});
+   assert.ok((await page.locator('#detShipping').textContent()).length>0);await page.locator('#detZoom').click();await page.waitForSelector('#galleryZoom[open]');await page.locator('#galleryZoom button').click();
+   await page.screenshot({path:'/tmp/orig-pop-new-detail-'+width+'.png'});
    aiFailure=true;await page.locator('#detAiInput').fill('Hata testi');await page.locator('#detAiInput').press('Enter');await page.waitForSelector('#detAiLog .chat-error');assert.equal(await page.locator('#detAiInput').inputValue(),'Hata testi');aiFailure=false;
    await page.evaluate(()=>openDetail(state.products[1].id));assert.doesNotMatch(await page.locator('#detAiLog').textContent(),/Test modeli|Hata testi/);
 
