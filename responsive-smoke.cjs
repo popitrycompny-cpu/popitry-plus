@@ -72,6 +72,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible());
   }
   if(width===1440){
+   const heroBox=await page.locator('.hero-flagship').boundingBox(),productsBox=await page.locator('#homeProducts').boundingBox();assert.ok(heroBox.height<=290,'compact desktop hero');assert.ok(productsBox.y<=780,'desktop featured cards start above the fold');
    const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
    assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'20px',custom:false},'production restored live appearance');
   }
