@@ -41,3 +41,37 @@ const scenarios=[
 ];
 
 for(const [name,run] of scenarios)test(name,()=>run(api,assert));
+
+test('first approved login performs one fresh role check; every later refresh rechecks it',async()=>{
+ const f=fixture(api,{base:api.production});const s=await f.client.loginAndSnapshot('a','b');assert.equal(s.pending,false);
+ assert.equal(f.calls.filter(x=>x.path==='auth/profile').length,1);
+ assert.equal(f.calls.some(x=>x.path==='categories'),false,'production read-only screen does not fetch draft categories');
+ await f.client.snapshot();assert.equal(f.calls.filter(x=>x.path==='auth/profile').length,2);
+});
+test('bounded read timeout aborts transport without fake dashboard metrics',async()=>{
+ let signals=[],profileReads=0;
+ const client=api.createClient({base:api.production,readTimeoutMs:20,authTimeoutMs:50,transport:async(url,opts)=>{
+ const path=url.split('/api/').pop();if(path==='auth/login')return {ok:true,status:200,json:async()=>({success:true,user:baseUser,token:'fixture'})};
+ if(path==='auth/profile'){profileReads++;return {ok:true,status:200,json:async()=>({success:true,user:baseUser})}}
+ signals.push(opts.signal);return new Promise(()=>{});
+ }});
+ await assert.rejects(()=>client.loginAndSnapshot('a','b'),/zaman aşımı/);assert.equal(profileReads,1);assert.ok(signals.some(signal=>signal.aborted));
+});
+const signupPayload={name:'Isolated Seller',email:'isolated@example.invalid',password:'test-password',storeName:'Isolated Store'};
+function registrationFixture(opts={}){
+ const pending=opts.pending===true,u={...baseUser,hasStore:true,storeSlug:'isolated-store',storeStatus:pending?'pending':'active',sellerStatus:pending?'pending':'approved'},calls=[];
+ const transport=async(url,req)=>{const path=url.split('/api/').pop();calls.push({path,method:req.method,body:req.body?JSON.parse(req.body):null});const reply=(p,status=200)=>({status,ok:status>=200&&status<300,json:async()=>p});
+ if(path==='auth/seller/register')return reply({success:true,user:u,token:'fixture',sellerStatus:u.sellerStatus,storeStatus:u.storeStatus},201);
+ if(path==='auth/profile')return reply({success:true,user:opts.badProfile?{...u,storeSlug:'wrong'}:u});
+ if(path==='seller/dashboard')return reply({success:true,data:{totalProducts:0,totalOrders:0}});
+ if(path==='stores')return reply({success:true,stores:[{...baseStore,slug:opts.badStore?'wrong':u.storeSlug,name:signupPayload.storeName}]});
+ if(path==='seller/products')return reply({success:true,products:[]});
+ if(path==='seller/orders')return reply({success:true,orders:[]});
+ throw Error(path);
+ };
+ return {client:api.createClient({base:opts.base||api.staging,allowRegistration:true,transport}),calls};
+}
+test('isolated registration requires 201 plus fresh profile and independent owned store readback',async()=>{const f=registrationFixture();const r=await f.client.registerSeller(signupPayload);assert.equal(r.pending,false);assert.equal(r.snapshot.stores[0].name,signupPayload.storeName);assert.equal(f.calls.filter(x=>x.path==='auth/profile').length,1);assert.deepEqual(f.calls[0].body,signupPayload);assert.equal(f.calls.filter(x=>x.path==='stores').length,1);});
+test('pending registration does not expose protected seller workspace',async()=>{const f=registrationFixture({pending:true});const r=await f.client.registerSeller(signupPayload);assert.equal(r.pending,true);assert.equal(f.calls.some(x=>x.path.startsWith('seller/')||x.path==='stores'),false);});
+test('receipt mismatched store or profile never announces success or repeats write',async()=>{for(const opts of [{badStore:true},{badProfile:true}]){const f=registrationFixture(opts);await assert.rejects(()=>f.client.registerSeller(signupPayload),/yeniden doğrulanamadı/);assert.equal(f.client.hasSession(),false);await assert.rejects(()=>f.client.registerSeller(signupPayload));assert.equal(f.calls.filter(x=>x.path==='auth/seller/register').length,1)}});
+test('production signup transport never runs even if requested',async()=>{const f=registrationFixture({base:api.production});await assert.rejects(()=>f.client.registerSeller(signupPayload));assert.equal(f.calls.length,0)});
