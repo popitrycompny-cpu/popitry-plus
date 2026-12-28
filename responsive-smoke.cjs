@@ -2,6 +2,7 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
 const path=require('path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),runtime=fs.readFileSync(path.join(__dirname,'storefront-runtime.js'),'utf8'),responsive=fs.readFileSync(path.join(__dirname,'integration.css'),'utf8');
 const base='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
+const stagingBase='https://nzgghluxbfxcvzbfwjfk.supabase.co/functions/v1/popitry-commerce-api/api/';
 const publicPaths=['settings/public','products/public?limit=100&page=1','categories/home','stores/public','banners/active','products/trending?limit=30','products/recommendations?limit=6','payments/methods'];
 const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(18000)});assert.equal(r.status,200,k);return r.json()};
 (async()=>{
@@ -10,14 +11,22 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  assert.ok(actual.length>0);
  const target=actual.find(p=>/kulaklık/i.test(p.name))||actual[0];
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
- for(const width of [390,768,1024,1440]){
-  const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
-  let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
+ for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
+  const ctx=await browser.newContext({viewport:{width,height:({320:568,375:667,390:844,430:932,768:1024})[width]||900},reducedMotion:'reduce'});
+  let aiCalls=[],aiFailure=false;let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
+  let failPrivate=new Set(),expireWallet=false,slowAddresses=false,rejectCartAdd=false;
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
-  await ctx.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async value=>{window.__shared=value},configurable:true})});
-  await ctx.route('https://popitry.local.test/**',r=>r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html}));
-  await ctx.route(base+'**',async r=>{
-   const req=r.request(),method=req.method(),k=req.url().slice(base.length),headers=req.headers();
+  await ctx.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async value=>{window.__shared=value},configurable:true});window.open=(url)=>{window.__sellerOpened=url;return null}});
+  await ctx.route('https://popitry.local.test/**',r=>{
+   if(r.request().url().endsWith('/api/ai/chat')){
+    assert.equal(r.request().headers().authorization,'Bearer isolated-test-token');const body=r.request().postDataJSON();aiCalls.push(body);
+    if(aiFailure)return r.fulfill({status:503,json:{success:false,message:'AI test ortamında erişilemiyor.'}});
+    return r.fulfill({json:{success:true,source:'workers-ai',answer:'Test modeli: yalnızca doğrulanmış ürün bilgisi.',productIds:[target.id,'invalid-id']}});
+   }
+   return r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
+  });
+  await ctx.route(stagingBase+'**',async r=>{
+   const req=r.request(),method=req.method(),k=req.url().slice(stagingBase.length),headers=req.headers();
    if(k==='settings/public')return r.fulfill({json:settings});
    if(data[k])return r.fulfill({json:data[k]});
    if(method==='GET'&&(k.startsWith('reviews/product/')||k.startsWith('questions/product/'))){if(k.startsWith('reviews/'))reviewReads++;else questions++;return r.fulfill({json:await read(k)})}
@@ -25,6 +34,11 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(method==='GET'&&k.startsWith('price-history/')){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(actual.some(p=>p.id===id));return r.fulfill({json:{success:true,source:'recorded_price_observations',productId:id,currency:'TRY',points:[{price:120,observedAt:'2026-12-26T10:00:00Z'},{price:95,observedAt:'2026-12-27T10:00:00Z'}]}})}
    if(method==='GET'&&k.startsWith('store-follows/count/')){const id=decodeURIComponent(k.split('/').at(-1));return r.fulfill({json:{success:true,storeId:id,count:2+(follows.has(id)?1:0)}})}
    assert.equal(headers.authorization,'Bearer isolated-test-token','private API must use the authenticated test session');
+   if(method==='GET'&&k==='wallet'&&expireWallet)return r.fulfill({status:401,contentType:'text/plain',body:'Expired'});
+   if(method==='GET'&&failPrivate.has(k))return r.fulfill({status:503,json:{success:false,message:'Isolated unavailable'}});
+   if(method==='GET'&&k==='addresses'&&slowAddresses)await new Promise(resolve=>setTimeout(resolve,200));
+   if(method==='POST'&&k==='cart/items'&&rejectCartAdd)return r.fulfill({status:409,json:{success:false,message:'Isolated stock conflict'}});
+
    if(k==='price-alerts'&&method==='GET')return r.fulfill({json:{items:[...alerts.values()],delivery:'in_app_status_only'}});
    if(k==='price-alerts'&&method==='POST'){const id=req.postDataJSON().productId;const p=actual.find(x=>x.id===id);assert.ok(p);alerts.set(id,{productId:id,targetPrice:Number(p.salePrice??p.price),createdAt:'2026-12-27T10:00:00Z',triggeredAt:null,triggeredPrice:null});calls.push('alert:add:'+id);return r.fulfill({json:{success:true}})}
    if(k.startsWith('price-alerts/')&&method==='DELETE'){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(alerts.delete(id));calls.push('alert:remove:'+id);return r.fulfill({json:{success:true}})}
@@ -47,19 +61,22 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(k==='orders/create')throw Error('The isolated test must not submit an order');
    throw Error('Unexpected API route '+method+' '+k);
   });
-  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('https://popitry.local.test/');await page.waitForSelector('#homeProducts .prod-card',{timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
-  assert.equal(await page.locator('#widgetSection').isVisible(),false,'the reference has no collage by default');
+  const page=await ctx.newPage(),errors=[];const noOverflow=async label=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+' horizontal page overflow at '+width);page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('https://popitry.local.test/');await page.waitForSelector(width<=900?'#hf .feed-photo':'#homeProducts .prod-card',{timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
+  assert.equal(await page.locator('#widgetSection').isVisible(),width<=900,'source feed is mobile default');
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),app:Math.round(document.querySelector('.app').getBoundingClientRect().width),hero:document.querySelector('.hero-bento').getBoundingClientRect().top,search:document.querySelector('.cmd-wrap').getBoundingClientRect().top}));
-  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1240&&shape.app>=Math.min(width,1240)-2,'reference desktop cap');assert.ok(shape.hero<shape.search,'source puts hero before search');
-  assert.ok(await page.locator('.hero-flagship .hero-photo-frame').isVisible());assert.ok(await page.locator('.hero-deal-card').isVisible());
-  assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real catalogue visible');
+  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1320&&shape.app>=Math.min(width,1320)-2,'responsive app cap');if(width>900)assert.ok(shape.hero<shape.search,'desktop hero before search');
+  assert.equal(await page.locator('.hero-flagship .hero-photo-frame').isVisible(),width>900);assert.equal(await page.locator('.hero-deal-card').isVisible(),width>900);
+  if(width<=900){assert.ok(await page.locator('#hf .feed-photo').first().isVisible(),'real mobile catalogue visible');assert.equal(await page.locator('#homeProducts').isVisible(),false,'no duplicate grid');const products=await page.locator('#hf .feed-photo').evaluateAll(els=>els.map(x=>x.getAttribute('onclick')));assert.equal(products.length,new Set(products).size,'no repeated photo targets')}else assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real desktop catalogue visible');
   if(width===1440){
    const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
-   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'18px',custom:false},'production default must remain the reference appearance');
+   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'20px',custom:false},'production default must remain the reference appearance');
   }
 assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),true,'reference always-visible liquid glass dock');
+  if(width<=640){
+   const sizes=await page.evaluate(()=>({dock:document.querySelector('.dock-pill').getBoundingClientRect().height,hero:document.querySelector('.hero-flagship').getBoundingClientRect().height,nav:[...document.querySelectorAll('.dock-item')].map(el=>el.getBoundingClientRect().height)}));assert.ok(sizes.dock<=55&&sizes.nav.every(h=>h>=43),'compact dock with usable targets');assert.ok(sizes.hero<=200,'compact home feature');
+  }
   assert.equal(await page.locator('#homeCats img[src=""]').count(),0);assert.ok(await page.locator('#homeCats .cat-card').count()<=6);
   assert.equal(await page.locator('#homeProducts .prod-card').count(),Math.min(8,actual.length),'reference featured 8-card catalogue');
   assert.equal(await page.locator('#homeCats .cat-name').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),true,'category labels fit');
@@ -68,26 +85,34 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   if(width>=1024){const bounds=await page.locator('#catSidebar').boundingBox(),products=await page.locator('#catProducts').boundingBox();assert.ok(products.x>bounds.x+bounds.width,'reference desktop category sidebar');}
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-categories-'+width+'.png'});
   await page.evaluate(()=>runSmartSearch('kulaklık'));await page.waitForSelector('#searchResults .prod-card');const found=await page.locator('#searchResults .prod-card').count();assert.ok(found>=1);await page.locator('#searchInput').fill('xyzolmayanurun-987654');assert.equal(await page.locator('#searchResults .prod-card').count(),0);assert.match(await page.locator('#searchAiBubble').textContent(),/Sonuç yok/);
-  await page.evaluate(()=>go('ai'));await page.locator('#aiInput').fill('Kulaklık öner');await page.locator('#aiInput').press('Enter');await page.waitForSelector('#aiBoard [title="Hızlı Bakış"]');await page.locator('#aiBoard [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');
-  if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-quickview-'+width+'.png'});await page.locator('#quickViewModal .pro-close').click();assert.equal(await page.locator('#view-ai.active').count(),1);
-  // Catalog assistant remains deterministic and uses actual DB product metadata.
-  const askCatalog=async q=>{await page.locator('#aiInput').fill(q);await page.locator('#aiInput').press('Enter');return page.evaluate(()=>aiSelection.map(id=>P5(id)).map(p=>({id:p.realId,price:p.price,title:p.title})))};
-  const cheap=await askCatalog('Daha uygun fiyatlı öner');
-  assert.deepEqual(cheap.map(p=>p.price),actual.filter(p=>Number(p.stock?.available)>0).map(p=>Number(p.salePrice??p.price)).sort((a,b)=>a-b).slice(0,4));
-  const budget=await askCatalog('500,00 TL altı');assert.ok(budget.every(p=>p.price<=500&&actual.some(a=>a.id===p.id)));assert.equal(budget.length,Math.min(4,actual.filter(p=>Number(p.stock?.available)>0&&Number(p.salePrice??p.price)<=500).length));
-  const audio=await askCatalog('Ses ürünleri öner');assert.ok(audio.some(p=>/kulaklık/i.test(p.title)));assert.ok(audio.every(p=>actual.some(a=>a.id===p.id)));
-  const color=await askCatalog('Bej tonlarında hazırla');for(const p of color){const source=actual.find(a=>a.id===p.id);assert.ok(source);assert.match(JSON.stringify([source.name,source.attributes?.color,source.attributes?.colors,source.variants?.map(v=>v.color)]),/bej/i);}
-  assert.deepEqual(await askCatalog('xyzolmayanurun-987654'),[]);assert.match(await page.locator('#aiBoard').textContent(),/Eşleşen ürün bulunamadı/);
-  assert.match(await page.locator('#aiChatLog').textContent(),/AI sağlayıcısı bağlı değil|AI çıkarımı değil/);
-  await page.evaluate(()=>go('reels'));await page.waitForSelector('#reelsTrack .reel-slide');assert.equal(await page.locator('#view-reels.active').count(),1);
+  // Header search, home search and shortcut share exactly one screen.
+  await page.locator('.top-actions button[aria-label="Ara"]').click();assert.equal(await page.locator('#view-search.active').count(),1);assert.equal(await page.locator('#spotModal.open').count(),0);
+  await page.locator('#searchInput').fill('');await page.locator('[data-search-mode=stores]').click();assert.equal(await page.locator('.search-entity').count(),data['stores/public'].data.length);
+  await page.locator('[data-search-mode=categories]').click();assert.ok(await page.locator('.search-entity').count()>0);
+  await page.locator('[data-search-mode=products]').click();await page.locator('#searchInput').fill('500,00 TL altı');assert.ok(await page.evaluate(()=>matchingProducts('500,00 TL altı').every(p=>p.price<=500)));
+  await page.locator('#searchInput').fill('kulaklık');await noOverflow('search');if(width<=640&&found===1){const result=await page.locator('#searchResults').boundingBox(),card=await page.locator('#searchResults .prod-card').boundingBox();assert.ok(card.width>=result.width-2,'single result uses full width');assert.ok(card.height<=185,'compact single-result card');}if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-new-search-'+width+'.png'});await page.locator('#searchResults [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');
+  if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-new-quickview-'+width+'.png'});await page.locator('#quickViewModal .pro-close').click();
+  await page.evaluate(()=>go('ai'));await page.locator('#aiInput').fill('Kulaklık öner');await page.locator('#aiInput').press('Enter');assert.match(await page.locator('#aiChatLog').textContent(),/giriş yap/);assert.equal(aiCalls.length,0);assert.equal(await page.locator('#aiPriceSummary').isVisible(),false);assert.equal(await page.locator('#aiSelectionTotal').isVisible(),false);await noOverflow('AI');if(width<=640){assert.equal(await page.locator('#aiChatLog').evaluate(el=>getComputedStyle(el).minHeight),'0px');assert.ok((await page.locator('#aiInput').boundingBox()).height>=44,'phone AI composer touch target');}
+  await page.screenshot({path:'/tmp/orig-pop-new-ai-'+width+'.png'});
+  await page.evaluate(()=>go('reels'));await page.waitForSelector('#reelsTrack .reel-slide');assert.equal(await page.locator('#view-reels.active').count(),1);await page.locator('[data-personal-mode=grid]').click();assert.ok(await page.locator('#personalGrid .prod-card').count()>0);await page.locator('[data-personal-mode=reels]').click();
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-reels-'+width+'.png'});
-  const detailId=Number(await page.locator('#reelsTrack .reel-slide').first().getAttribute('data-id'));const realDetail=await page.evaluate(id=>P5(id).realId,detailId);await page.locator('#reelsTrack .reel-slide [aria-label="İncele"]').first().click();await page.waitForSelector('#view-detail.active');assert.equal(await page.evaluate(()=>P5(activeDetailId).realId),realDetail);await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.ok(reviewReads>0);assert.doesNotMatch(await page.locator('#reviewList').textContent(),/Örnek kullanıcı|Demo yorum/);assert.doesNotMatch(await page.locator('#qaList').textContent(),/Demo yanıt/);assert.ok(page.url().endsWith('#product/'+encodeURIComponent(realDetail)));
+  const detailId=Number(await page.locator('#reelsTrack .reel-slide').first().getAttribute('data-id'));const realDetail=await page.evaluate(id=>P5(id).realId,detailId);await page.locator('#reelsTrack .reel-slide [aria-label="İncele"]').first().click();await page.waitForSelector('#view-detail.active');await noOverflow('detail');if(width<=640){const g=await page.locator('#view-detail .gallery-big').boundingBox(),a=await page.locator('.detail-purchase').boundingBox(),ship=await page.locator('#detShipping').boundingBox(),price=await page.locator('.price-hist-card').boundingBox();assert.ok(g.height<=250,'phone gallery compact');assert.ok(a.y+a.height<=ship.y+2&&ship.y+ship.height<=price.y+2,'purchase controls before shipping and chart');assert.ok((await page.locator('#detAddBtn').boundingBox()).height>=42,'tap target');}assert.equal(await page.evaluate(()=>P5(activeDetailId).realId),realDetail);await page.waitForFunction(()=>Object.keys(state.qa).length>0);assert.ok(questions>0);assert.ok(reviewReads>0);assert.doesNotMatch(await page.locator('#reviewList').textContent(),/Örnek kullanıcı|Demo yorum/);assert.doesNotMatch(await page.locator('#qaList').textContent(),/Demo yanıt/);assert.ok(page.url().endsWith('#product/'+encodeURIComponent(realDetail)));
   await page.evaluate(()=>go('profile'));await page.waitForSelector('#accountLogin');assert.doesNotMatch(await page.locator('.acc-hero-banner').textContent(),/Deniz|Ahmet/);
   if([390,1440].includes(width)){
    role='seller';await page.locator('#accountLogin input[name=email]').fill('isolated@example.invalid');await page.locator('#accountLogin input[name=password]').fill('test-password');await page.locator('#accountLogin button').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('yalnızca müşteri'));assert.equal(await page.evaluate(()=>state.user),null);
    role='customer';await page.locator('#accountLogin button').click();await page.waitForFunction(()=>state.user?.role==='customer'&&privateRead.orders&&privateRead.favorites);assert.equal(await page.evaluate(()=>state.orders.length),0);
    await page.evaluate(()=>setAccTab('orders'));assert.match(await page.locator('#accContent').textContent(),/Henüz gerçek sipariş/);
-   await page.evaluate(()=>setAccTab('seller'));assert.match(await page.locator('#accContent').textContent(),/Müşteri hesabı satıcı yetkisi vermez/);assert.doesNotMatch(await page.locator('#accContent').textContent(),/Demo mağazan|Demo satış/);
+   await page.locator('[data-tab=seller]').click();assert.equal(await page.evaluate(()=>window.__sellerOpened),'https://popitry-seller-web.pages.dev/');
+   await page.evaluate(()=>go('ai'));await page.locator('#aiInput').fill('Kulaklık öner');await page.locator('#aiInput').press('Enter');await page.waitForSelector('#aiBoard .prod-card');assert.equal(await page.locator('#aiBoard .prod-card').count(),1);assert.equal(await page.locator('#aiPriceSummary').isVisible(),true);assert.equal(await page.locator('#aiPriceSummary svg').isVisible(),false);assert.equal(await page.locator('#aiSelectionTotal').isVisible(),true);
+   if(width===390){const board=await page.locator('#aiBoard').boundingBox(),card=await page.locator('#aiBoard .prod-card').boundingBox();assert.ok(card.width>=board.width-2&&card.height<=185,'AI single recommendation uses compact row');}
+   await page.locator('#aiInput').fill('Peki alternatif?');await page.locator('#aiInput').press('Enter');await page.waitForFunction(()=>document.querySelector('#aiChatLog').textContent.includes('Peki alternatif?')&&!document.querySelector('#aiChatLog .thinking'));assert.ok(aiCalls.at(-1).history.length===2);
+   await page.locator('#aiBoard [title="Hızlı Bakış"]').first().click();await page.waitForSelector('#quickViewModal.open');await page.locator('#quickViewModal .pro-close').click();assert.equal(await page.locator('#view-ai.active').count(),1);
+   await page.evaluate(()=>openDetail(state.products[0].id));await page.locator('#detAiInput').fill('Ürün hakkında bilgi');await page.locator('#detAiInput').press('Enter');await page.waitForFunction(()=>document.querySelector('#detAiLog').textContent.includes('Test modeli'));assert.equal(aiCalls.at(-1).productId,await page.evaluate(()=>P5(activeDetailId).realId));assert.equal(aiCalls.at(-1).history.length,0);if(width===390){const recommendations=page.locator('#detAiLog .chat-products').first(),rows=await recommendations.boundingBox(),card=await recommendations.locator('.prod-card').boundingBox();assert.ok(card.width>=rows.width-2&&card.height<=185,'detail AI single recommendation uses compact row');}
+   assert.ok((await page.locator('#detShipping').textContent()).length>0);await page.locator('#detZoom').click();await page.waitForSelector('#galleryZoom[open]');await page.locator('#galleryZoom button').click();
+   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'/tmp/orig-pop-new-detail-'+width+'.png'});if(width===390){await page.locator('#detAiCard').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/orig-pop-new-product-ai-'+width+'.png'});}
+   aiFailure=true;await page.locator('#detAiInput').fill('Hata testi');await page.locator('#detAiInput').press('Enter');await page.waitForSelector('#detAiLog .chat-error');assert.equal(await page.locator('#detAiInput').inputValue(),'Hata testi');aiFailure=false;
+   await page.evaluate(()=>openDetail(state.products[1].id));assert.doesNotMatch(await page.locator('#detAiLog').textContent(),/Test modeli|Hata testi/);
+
    await page.evaluate(()=>go('reels'));const first=page.locator('#reelsTrack .reel-slide').first();const id=await first.getAttribute('data-id');const real=await page.evaluate(id=>P5(id).realId,Number(id));await first.locator('[aria-label="Kaydet"]').click();await page.waitForFunction(id=>state.favorites.includes(Number(id)),id);assert.ok(fav.has(real));
    await first.locator('[aria-label="Kaydet"]').click();await page.waitForFunction(id=>!state.favorites.includes(Number(id)),id);assert.equal(fav.size,0);
    const simple=await page.evaluate(()=>state.products.find(p=>p.stock>0&&!p.variants.length)?.id);if(simple){await page.locator('#reelsTrack .reel-slide[data-id="'+simple+'"] [data-a=buy]').click();await page.waitForFunction(()=>state.cart.length>0);assert.ok(calls.some(x=>x.startsWith('cart:add:')));await page.evaluate(()=>go('cart'));await page.waitForSelector('#cartItems .cart-item');await page.locator('#cartItems button:has-text("Sil")').first().click();await page.waitForFunction(()=>state.cart.length===0);assert.ok(calls.includes('cart:remove'))}
@@ -98,12 +123,40 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    await page.evaluate(()=>go('store'));await page.locator('#storeHeroTitle').click();await page.waitForSelector('[data-follow-index]');const storeId=await page.evaluate(()=>state.stores[0].id);await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(id=>state.follows.some(x=>x.storeId===id),storeId);assert.ok(follows.has(storeId));await page.locator('[data-follow-count="0"]').waitFor();await page.waitForFunction(()=>document.querySelector('[data-follow-count="0"]')?.textContent.includes('3 takipçi'));await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(()=>state.follows.length===0);assert.equal(follows.size,0);
 
    await page.evaluate(()=>go('profile'));await page.evaluate(()=>setAccTab('overview'));if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-profile-'+width+'.png'});
+   if(width===390){
+    await page.waitForFunction(()=>!busy);
+    const simple=await page.evaluate(()=>state.products.find(p=>p.stock>0&&!p.variants.length)?.id);
+    if(simple){
+     await page.evaluate(id=>openDetail(id),simple);rejectCartAdd=true;
+     await page.evaluate(()=>buyNowDetail());
+     assert.equal(await page.evaluate(()=>currentView),'detail','failed add must not open cart');
+     assert.equal(cart.length,0);rejectCartAdd=false;
+     await page.evaluate(()=>buyNowDetail());
+     await page.waitForFunction(()=>currentView==='cart'&&!busy);
+     assert.equal(cart.length,1);
+    }
+    failPrivate=new Set(['orders/my-orders','addresses','wallet','wishlist']);
+    await page.evaluate(async()=>{await refreshPrivate();setAccTab('overview')});
+    const overview=await page.locator('#accContent').textContent();
+    assert.match(overview,/Cüzdan bilgisi alınamadı/);assert.match(overview,/Sipariş bilgisi alınamadı/);
+    assert.doesNotMatch(overview,/Cüzdan kaydı bulunamadı|Aktif siparişin bulunmuyor/);
+    await page.evaluate(()=>setAccTab('addresses'));assert.match(await page.locator('#accContent').textContent(),/Adres bilgisi alınamadı/);
+    await page.evaluate(()=>setAccTab('collection'));assert.match(await page.locator('#accContent').textContent(),/Favori bilgisi alınamadı/);
+    failPrivate.clear();await page.evaluate(()=>refreshPrivate());
+    await page.evaluate(()=>{document.querySelector('#receiptBody').textContent='Previous private order';document.querySelector('#receiptModal').classList.add('open');document.querySelector('#chkAddrList').textContent='Previous private address';document.querySelector('#checkoutModal').classList.add('open')});
+    slowAddresses=true;expireWallet=true;await page.evaluate(()=>refreshPrivate().catch(()=>{}));
+    assert.equal(await page.evaluate(()=>state.user),null);
+    assert.deepEqual(await page.evaluate(()=>[state.addresses.length,state.orders.length,state.cart.length,state.wallet,selectedAddress]),[0,0,0,null,null]);
+    assert.equal(await page.locator('#receiptModal.open').count(),0);assert.equal(await page.locator('#checkoutModal.open').count(),0);
+    assert.equal(await page.locator('#receiptBody').textContent(),'');assert.equal(await page.locator('#chkAddrList').textContent(),'');
+    assert.equal(await page.locator('#accountLogin').count(),1);
+   }
   }
   if(width===1440){
    // Model a durable settings write in an isolated test endpoint, then reload from that persisted response.
    settings.data.homeHeader={brandName:'Saved Mercury',searchPlaceholder:'Kaydedilen arama',webWidgetOrder:['deals','mosaic-1'],showCart:false,showHero:false,showFeaturedProducts:false,showCategories:false,showRecentProducts:false};
    await page.reload();await page.waitForSelector('#hf > .big');await page.waitForFunction(()=>document.querySelector('.brand').textContent.includes('Saved Mercury'));
-   assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.className)),['big','mos']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
+   assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.className)),['big feed-widget feed-deals','mos']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
    assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);assert.equal(await page.locator('.hero-bento').isVisible(),false);assert.equal(await page.locator('#homeProducts').isVisible(),false);assert.equal(await page.locator('#homeCats').isVisible(),false);assert.equal(await page.locator('#recentWrap').evaluate(e=>e.hidden),true);
    // Draft preview is separately checked, with a trusted test parent origin and no writes.
    await ctx.route('https://popitry-mercur-admin.pages.dev/original-preview-contract-test',route=>route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="https://popitry.local.test/?preview=mercury" style="width:390px;height:900px"></iframe>'}));
@@ -150,7 +203,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    await page.evaluate(()=>{state.banners=state.banners.filter(b=>b.linkUrl==='/c/elektronik');renderBanners()});
    await page.locator('.hero-cta .btn-white').click();assert.equal(await page.locator('#view-categories.active').count(),1);assert.equal(await page.evaluate(()=>activeCat),category.id);
    await page.evaluate(async()=>{await catalog(true);renderPublic();showView('home');state.banners=state.banners.filter(b=>b.linkUrl==='/satici-ol');renderBanners()});
-   await page.locator('.hero-cta .btn-white').click();assert.equal(await page.locator('#view-profile.active').count(),1);assert.match(await page.locator('#accContent').textContent(),/Gerçek satıcı panelini aç/);
+   await page.locator('.hero-cta .btn-white').click();assert.equal(await page.evaluate(()=>window.__sellerOpened),'https://popitry-seller-web.pages.dev/');
    settings.data.homeHeader.useCmsHeroImageLink=false;
    await page.evaluate(async()=>{await catalog(true);renderPublic();showView('home')});
    assert.equal(await page.locator('#heroMainImg').getAttribute('src'),baseline);
@@ -175,10 +228,11 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    assert.equal(await page.locator('#nojs h2').count(),0);assert.equal(await page.locator('.app').isVisible(),false);
    // Retry reads existing settings again; no simulated write escapes the test.
    settings=structuredClone(data['settings/public']);
-   await page.locator('#nojs button').click();await page.waitForSelector('#homeProducts .prod-card');
+   await page.locator('#nojs button').click();await page.waitForSelector(width<=900?'#hf .feed-photo':'#homeProducts .prod-card');
    assert.equal(await page.locator('#nojs').count(),0);assert.equal(await page.locator('.app').isVisible(),true);
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
  }
  await browser.close();
 })().catch(err=>{console.error(err);process.exit(1)});
+

@@ -1423,13 +1423,13 @@
 
   <!-- VIEW 3: AI STYLE ASSISTANT -->
   <section id="view-ai" class="view">
-    <div class="split">
+    <div class="split pop-ai-layout">
       <div class="surface">
         <h3 style="display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:600;">
           <span class="ai-orb" style="width:24px;height:24px;"><svg class="ic ic-sm" style="width:12px;height:12px;" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></span>
           Popitry AI
-        </h3>
-        <div class="chat-log" id="aiChatLog">
+        </h3><div class="chat-tools"><span id="aiStatus" role="status"></span><button type="button" class="btn-secondary btn-sm" onclick="loginForChat(null)">Giriş yap</button><button type="button" class="btn-secondary btn-sm" onclick="clearChat(null)">Yeni sohbet</button></div>
+        <div class="chat-log" id="aiChatLog" role="log" aria-live="polite" aria-label="AI sohbeti">
           <div class="bubble user"></div>
           <div class="bubble ai">Katalog yükleniyor. </div>
         </div>
@@ -1438,10 +1438,10 @@
           <button class="chip" onclick="sendAiPrompt('Bej tonlarında hazırla')">Bej tonları</button>
           <button class="chip" onclick="sendAiPrompt('Ses ürünleri öner')">Ses ürünleri</button>
         </div>
-        <div class="cmd-bar ai-ring" style="min-height:42px;padding:4px 5px 4px 12px;">
-          <input id="aiInput" placeholder="Ne aramak istiyorsun?" onkeydown="if(event.key==='Enter') sendAiPrompt(this.value)">
-          <button class="btn-primary btn-sm" onclick="sendAiPrompt(document.getElementById('aiInput').value)">Gönder</button>
-        </div>
+        <form id="generalAiForm" class="chat-composer">
+          <textarea id="aiInput" rows="2" maxlength="2000" placeholder="Ne arıyorsun?" aria-label="AI mesajı" required></textarea>
+          <button class="btn-primary" type="submit">Gönder</button>
+        </form><p class="chat-privacy">Sohbet bu oturumda tutulur. Mesajın ve ürün bilgileri AI sağlayıcısına iletilir; kişisel bilgilerini yazma.</p>
       </div>
       <div class="surface">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -1449,13 +1449,13 @@
           <span class="status-pill info" id="aiMatchBadge"></span>
         </div>
         <div class="prod-grid-3" id="aiBoard"></div>
-        <div class="ai-card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;margin-top:14px;gap:12px;flex-wrap:wrap;">
-          <div style="font-size:12.5px;"><strong>Fiyat Analizi:</strong> <span id="aiSaveLabel"></span></div>
+        <div id="aiPriceSummary" class="ai-card" hidden style="justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;margin-top:14px;gap:12px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;"><strong>Liste fiyatına göre indirim:</strong> <span id="aiSaveLabel"></span></div>
           <svg viewBox="0 0 150 28" width="120" height="22" fill="none"><path d="M2 22 C24 20, 38 14, 58 16 C80 18, 96 10, 118 12 C132 14, 140 7, 148 5" stroke="#248a3d" stroke-width="2.2" stroke-linecap="round"/><circle cx="148" cy="5" r="3.5" fill="#248a3d"/></svg>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline);">
-          <div><div style="font-size:11px;color:var(--muted);">Toplam</div><div style="font-size:21px;font-weight:650;" id="aiTotal">—</div></div>
-          <button class="btn-primary" onclick="addAiBundle()">Tümünü Sepete Ekle</button>
+        <div id="aiSelectionTotal" hidden style="justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline);gap:8px;flex-wrap:wrap;">
+          <div><div style="font-size:11px;color:var(--muted);">Seçki toplamı</div><div style="font-size:21px;font-weight:650;" id="aiTotal">—</div></div>
+          <button class="btn-primary" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button>
         </div>
       </div>
     </div>
@@ -1463,17 +1463,22 @@
 
   <!-- VIEW 4: SEARCH -->
   <section id="view-search" class="view">
-    <div class="split">
+    <div class="split unified-search">
       <div class="surface">
-        <h3 style="font-size:15.5px;font-weight:600;">Akıllı Arama</h3>
-        <div class="chat-log">
-          <div class="bubble user" id="searchUserBubble"></div>
-          <div class="bubble ai" id="searchAiBubble"></div>
-        </div>
+        <h1 class="search-heading">Ara</h1>
+        <div id="searchUserBubble" hidden></div>
         <div class="cmd-bar ai-ring" style="min-height:42px;padding:4px 5px 4px 12px;">
-          <input id="searchInput" placeholder="Ara..." onkeydown="if(event.key==='Enter') runSmartSearch(this.value)">
+          <input id="searchInput" aria-label="Ürün, mağaza veya kategori ara" placeholder="Ürün, mağaza veya kategori ara" onkeydown="if(event.key==='Enter') runSmartSearch(this.value)">
           <button class="btn-primary btn-sm" onclick="runSmartSearch(document.getElementById('searchInput').value)">Ara</button>
         </div>
+        <div class="search-tabs" role="group" aria-label="Arama türü">
+          <button class="chip active" data-search-mode="products" aria-pressed="true" onclick="setSearchMode('products')">Ürünler</button>
+          <button class="chip" data-search-mode="stores" aria-pressed="false" onclick="setSearchMode('stores')">Mağazalar</button>
+          <button class="chip" data-search-mode="categories" aria-pressed="false" onclick="setSearchMode('categories')">Kategoriler</button>
+          <button class="chip" onclick="go('ai');document.getElementById('aiInput').value=document.getElementById('searchInput').value;document.getElementById('aiInput').focus()">AI'a sor</button>
+        </div>
+        <div id="searchFilters"><label><input id="searchInStock" type="checkbox" onchange="find(document.getElementById('searchInput').value)"> Stokta olanlar</label><select class="field-input" aria-label="Sırala" id="searchSort" onchange="find(document.getElementById('searchInput').value)"><option value="">İlgililik</option><option value="low">En düşük fiyat</option><option value="high">En yüksek fiyat</option><option value="rating">En yüksek puan</option></select></div>
+        <p id="searchAiBubble" role="status"></p>
       </div>
       <div class="surface">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><h2 style="font-size:19px;font-weight:600;">Sonuçlar</h2><span class="chip" id="searchCount">0</span></div>
@@ -1525,14 +1530,16 @@
   <section id="view-detail" class="view">
     <div class="detail-hero">
       <div class="surface" style="padding:10px;">
-        <div class="gallery-big"><img id="detImg" alt="Ürün"><button class="btn-primary btn-sm store-jump" onclick="go('store')">Mağaza →</button></div>
+        <div class="gallery-big"><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><button class="btn-primary btn-sm store-jump" onclick="go('store')">Mağaza →</button></div>
+        <div id="detGalleryNav" class="detail-thumbs" hidden></div><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Ürün videosunu aç</a>
       </div>
-      <div class="surface" style="display:flex;flex-direction:column;justify-content:space-between;">
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:550;margin-bottom:6px;"><span id="detStore"></span><span class="star-val" id="detRating">—</span></div>
+      <div class="surface detail-summary" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="detail-facts">
+          <div class="detail-seller-row" style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:550;margin-bottom:6px;"><span id="detStore"></span><span class="star-val" id="detRating">—</span></div>
           <h1 style="font-size:26px;font-weight:600;letter-spacing:-0.025em;margin-bottom:8px;" id="detTitle">Ürün bilgisi yükleniyor</h1>
           <div class="price-row"><span class="price-now" style="font-size:24px;" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div>
           <div class="det-installment-bar"><span id="detInstallmentText"></span><span style="color:var(--green);font-weight:600;">Stok bilgisi yükleniyor</span></div>
+          <div id="detShipping" aria-live="polite"></div>
           <div class="price-hist-card">
             <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">30 Günlük Fiyat Geçmişi</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
             <div id="priceHistSvgWrap"></div>
@@ -1542,22 +1549,29 @@
               <div class="price-hist-stat"><span>En Yüksek</span><strong id="phMax">₺0</strong></div>
             </div>
           </div>
-          <div style="font-size:12px;font-weight:550;">Renk — <span id="detColorName">Seçenek</span></div>
+          <div class="detail-variant-label" style="font-size:12px;font-weight:550;">Renk — <span id="detColorName">Seçenek</span></div>
           <div class="swatches">
             <div class="swatch active" style="background:#1d1d1f" onclick="pickSwatch(this,'Uzay Siyahı')"></div>
             <div class="swatch" style="background:#e5ddd0" onclick="pickSwatch(this,'Kum Beji')"></div>
             <div class="swatch" style="background:#1e3a5f" onclick="pickSwatch(this,'Gece Mavisi')"></div>
           </div>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <div class="detail-purchase" style="display:flex;gap:7px;flex-wrap:wrap;">
           <button class="btn-primary" style="flex:1.4;padding:11px;" id="detAddBtn">Sepete Ekle</button>
-          <button class="btn-blue" style="flex:1;padding:11px;" onclick="buyNowDetail()">Hemen Al</button>
+          <button class="btn-blue" style="flex:1;padding:11px;" id="detailBuyNow" onclick="buyNowDetail()">Hemen Al</button>
           <button class="btn-secondary" id="detAlertBtn" title="Fiyat Alarmı" onclick="toggleDetailAlert()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg></button>
           <button class="btn-secondary" id="detFavBtn" title="Favori"><svg class="ic" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"/></svg></button>
         </div>
       </div>
     </div>
 
+    <section id="detAiCard" class="surface detail-ai">
+      <div class="chat-heading"><h2>Popitry AI · Bu ürün hakkında</h2><div class="chat-tools"><span id="detAiStatus" role="status"></span><button class="btn-secondary btn-sm" type="button" onclick="loginForChat(P5(activeDetailId)?.realId)">Giriş yap</button><button class="btn-secondary btn-sm" type="button" onclick="clearChat(P5(activeDetailId)?.realId)">Temizle</button></div></div>
+      <div id="detAiLog" class="chat-log" role="log" aria-live="polite"></div>
+      <div class="search-tabs"><button type="button" class="chip" onclick="ask('Bu ürünün özellikleri neler?',P5(activeDetailId)?.realId)">Özellikleri</button><button type="button" class="chip" onclick="ask('Fiyatı ve alternatifleri nasıl?',P5(activeDetailId)?.realId)">Fiyat ve alternatifler</button><button type="button" class="chip" onclick="ask('Kargo ve iade hakkında doğrulanmış bilgi var mı?',P5(activeDetailId)?.realId)">Kargo ve iade</button></div>
+      <form id="detAiForm" class="chat-composer"><textarea id="detAiInput" rows="2" maxlength="2000" placeholder="Bu ürün hakkında AI'a yaz..." aria-label="Ürün hakkında AI mesajı" required></textarea><button type="submit" class="btn-primary">Gönder</button></form>
+      <p class="chat-privacy">AI yalnızca erişebildiği katalog bilgilerine dayanır. Mesajına özel bilgi ekleme.</p>
+    </section>
     <div class="split equal" style="margin-bottom:16px;">
       <div class="surface">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Değerlendirmeler</h3><span class="chip" id="revCount">0</span></div>
@@ -1566,6 +1580,8 @@
           <button type="button" class="chip active" onclick="setRevStar(5,this)">5 ★</button>
           <button type="button" class="chip" onclick="setRevStar(4,this)">4 ★</button>
           <button type="button" class="chip" onclick="setRevStar(3,this)">3 ★</button>
+          <button type="button" class="chip" onclick="setRevStar(2,this)">2 ★</button>
+          <button type="button" class="chip" onclick="setRevStar(1,this)">1 ★</button>
         </div>
         <div style="display:flex;gap:7px;">
           <input id="revInput" class="field-input" placeholder="Yorumunuzu yazın..." onkeydown="if(event.key==='Enter') submitReview()">
@@ -1576,7 +1592,7 @@
         <h3 style="font-size:15.5px;font-weight:600;margin-bottom:10px;">Soru &amp; Cevap</h3>
         <div id="qaList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
         <div style="display:flex;gap:7px;">
-          <input id="qaInput" class="field-input" placeholder="Satıcıya veya AI'a sor..." onkeydown="if(event.key==='Enter') askQuestion()">
+          <input id="qaInput" class="field-input" placeholder="Satıcıya soru yaz..." onkeydown="if(event.key==='Enter') askQuestion()">
           <button class="btn-primary btn-sm" onclick="askQuestion()">Sor</button>
         </div>
       </div>
@@ -1590,6 +1606,7 @@
     <div class="prod-grid" id="relatedProducts"></div>
   </section>
 
+  <dialog id="galleryZoom" aria-label="Ürün görseli"><button type="button" class="btn-secondary" onclick="document.getElementById('galleryZoom').close()">Kapat</button><img id="galleryZoomImg" alt=""></dialog>
   <!-- VIEW 8: STORE -->
   <section id="view-store" class="view">
     <div class="store-hero">
@@ -1652,7 +1669,9 @@
 
   <!-- VIEW: REELS (Instagram Reels-Style Vertical Product Showcase) -->
   <section id="view-reels" class="view">
-    <div class="reels-outer">
+    <div class="surface personal-head"><div><h1>Sana Özel</h1><p id="personalReason"></p></div><div class="personal-controls"><div class="search-tabs"><button class="chip active" data-personal-tab="you" onclick="setPersonalTab('you')">Sana özel</button><button class="chip" data-personal-tab="trending" onclick="setPersonalTab('trending')">Popüler</button></div><div class="search-tabs"><button class="chip active" data-personal-mode="reels" onclick="setPersonalMode('reels')">Akış</button><button class="chip" data-personal-mode="grid" onclick="setPersonalMode('grid')">Ürünler</button></div></div></div>
+    <div id="personalGrid" class="prod-grid" hidden></div>
+    <div id="personalReels"><p class="personal-count" id="personalCount" aria-live="polite"></p><div class="reels-outer">
       <div class="reels-shell">
         <div class="reels-track" id="reelsTrack" onscroll="handleReelsScroll()"></div>
       </div>
@@ -1660,7 +1679,7 @@
         <button class="reel-nav-arrow" aria-label="Önceki" onclick="scrollReelBy(-1)"><svg class="ic" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></svg></button>
         <button class="reel-nav-arrow" aria-label="Sonraki" onclick="scrollReelBy(1)"><svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
-    </div>
+    </div></div>
   </section>
 
   <!-- VIEW 10: HESABIM (Apple Settings-Style Working Account & Unified DB Manager) -->
@@ -1806,3 +1825,4 @@
 <script src="storefront-runtime.js" defer></script>
 </body>
 </html>
+
