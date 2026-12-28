@@ -495,3 +495,32 @@ body.spin-open{overflow:hidden}
 #view-detail #detRating{background:none;border:0;padding:0;color:var(--muted);font:inherit;cursor:pointer}
 
 #view-detail .detail-seller-row .store-jump{position:static!important;inset:auto!important;transform:none!important}
+
+/* Actual screenshot review: portrait photos must never extend beyond their frame. */
+#view-detail .detail-gallery .gallery-big{display:block!important;position:relative!important}
+#view-detail .detail-gallery .gallery-big #detImg{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:0!important;object-fit:contain!important;transform:none!important}
+#view-detail #detailNoImage{position:absolute;inset:0;display:grid;place-items:center}
+#view-detail #detailNoImage[hidden]{display:none!important}
+#view-ai.active #ai2.ai-premium.open{display:grid!important}
+#view-ai.active #ai2.ai-premium.open[data-has-recommendations=false]{grid-template-columns:minmax(0,780px)}
+#ai2 .ai-recommends[data-empty=true]{display:none!important}
+#ai2 .ai-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,490px);align-self:center;margin:2px auto 10px}
+#ai2 .ai-quick-actions button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--hairline)!important;border-radius:19px!important;background:var(--bg-elevated)!important;padding:15px!important;text-align:left;color:var(--ink)!important;min-width:0;box-shadow:var(--shadow-xs)}
+#ai2 .ai-quick-actions button>span{display:grid;place-items:center;width:36px;height:36px;border-radius:13px;background:linear-gradient(135deg,rgba(56,189,248,.15),rgba(139,92,246,.15));color:var(--violet);font-size:22px}
+#ai2 .ai-quick-actions strong{font-size:15px}
+#ai2 .ai-quick-actions small{font-size:11px;color:var(--muted);line-height:1.35}
+#ai2.ai-premium>#aich{display:flex!important;overflow:auto!important}
+#ai2.ai-premium>#aich button{min-height:34px;white-space:nowrap!important;border-radius:999px!important;flex:none}
+#ai2 .ai-product-context img{display:block;flex:none}
+#ai2 .ai-product-context img[hidden]{display:none!important}
+@media(max-width:900px){
+ #view-detail .detail-gallery .gallery-big{aspect-ratio:1.48;max-height:248px}
+ #view-detail .detail-summary .detail-facts{order:0}
+ #view-detail .detail-summary .detail-utility{order:1}
+ #view-detail .detail-summary .detail-purchase{order:2}
+ #view-detail .detail-summary #detShipping{order:3}
+ #view-detail .detail-summary .detail-alert-state{order:4}
+ #view-detail .detail-shortdesc{-webkit-line-clamp:1}
+ #view-ai.active #ai2.ai-premium.open{grid-template-columns:minmax(0,1fr)}
+ #ai2 .ai-quick-actions button{padding:12px!important}
+}
