@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const api=require('./seller-workspace.js');
 const baseUser={id:'seller-1',role:'seller',sellerStatus:'approved',status:'active',isActive:true,isBanned:false};
 const baseStore={id:'store-1',ownerId:'seller-1',name:'A',status:'active'};
-const product={id:'product-1',seller_id:'seller-1',store_id:'store-1',name:'Test',price:12,stock:{available:3},status:'inactive'};
+const product={id:'product-1',seller_id:'seller-1',store_id:'store-1',name:'Test',category_id:'category-1',price:12,stock:{available:3},status:'inactive'};
 function fixture(api,opts={}){
  let calls=[],products=[],user={...baseUser,...opts.user},stores=opts.stores??[baseStore];
  const transport=async(url,request)=>{
@@ -15,7 +15,7 @@ function fixture(api,opts={}){
   if(path==='seller/products')return reply({success:true,products:opts.foreignProduct?[{...product,seller_id:'other'}]:products});
   if(path==='seller/orders')return reply({success:true,orders:[{id:'o1',orderNumber:'S1',user_email:'private@example.test',total:999,items:[{name:'Test',quantity:2,fulfillmentStatus:'pending'}]}]});
   if(path==='categories')return reply({success:true,categories:[{id:'category-1',name:'K'}]});
-  if(path==='products'&&request.method==='POST'){if(!opts.missingReadback)products.push(product);return reply({success:true,data:product},201)}
+  if(path==='products'&&request.method==='POST'){if(!opts.missingReadback)products.push({...product,...opts.readbackOverride});return reply({success:true,data:product},201)}
   throw Error(path);
  };
  function reply(value,code=200){return {status:code,ok:code>=200&&code<300,json:async()=>value};}
@@ -33,6 +33,8 @@ const scenarios=[
  ['no active store or two stores disables creation',async(api,a)=>{for(const stores of [[{...baseStore,status:'pending'}],[baseStore,{...baseStore,id:'store-2'}]]){const f=fixture(api,{stores});await f.client.login('a','b');await a.rejects(()=>f.client.createProduct(payload));a.equal(f.calls.some(x=>x.path==='products'),false);}}],
  ['stage draft created and read back with exact owner/store',async(api,a)=>{const f=fixture(api);await f.client.login('a','b');const r=await f.client.createProduct(payload);a.equal(r.product.id,'product-1');a.equal(f.calls.find(x=>x.path==='products').body.status,'inactive');a.equal(f.calls.filter(x=>x.path==='seller/products').length,2);}],
  ['readback failure blocks repeat POST',async(api,a)=>{const f=fixture(api,{missingReadback:true});await f.client.login('a','b');await a.rejects(()=>f.client.createProduct(payload));await a.rejects(()=>f.client.createProduct(payload));a.equal(f.calls.filter(x=>x.path==='products').length,1);}],
+ ['wrong category readback blocks repeat',async(api,a)=>{const f=fixture(api,{readbackOverride:{category_id:'different'}});await f.client.login('a','b');await a.rejects(()=>f.client.createProduct(payload));await a.rejects(()=>f.client.createProduct(payload));a.equal(f.calls.filter(x=>x.path==='products').length,1);}],
+ ['unknown numeric readback cannot masquerade as zero',async(api,a)=>{const f=fixture(api,{readbackOverride:{price:null}});await f.client.login('a','b');await a.rejects(()=>f.client.createProduct({...payload,price:'0'}));}],
  ['production write gate closed even when caller requests enable',async(api,a)=>{const f=fixture(api,{base:api.production});await f.client.login('a','b');a.equal((await f.client.snapshot()).writesEnabled,false);await a.rejects(()=>f.client.createProduct(payload));a.equal(f.calls.some(x=>x.path==='products'),false);}],
  ['local logout clears token before subsequent read',async(api,a)=>{const f=fixture(api);await f.client.login('a','b');await f.client.logout();a.equal(f.client.hasSession(),false);await a.rejects(()=>f.client.snapshot());}],
  ['invalid price stock or category rejected before POST',async(api,a)=>{const f=fixture(api);await f.client.login('a','b');for(const p of [{...payload,price:null},{...payload,price:'-1'},{...payload,stock:'1.5'},{...payload,categoryId:'other'}])await a.rejects(()=>f.client.createProduct(p));a.equal(f.calls.some(x=>x.path==='products'),false);}]
