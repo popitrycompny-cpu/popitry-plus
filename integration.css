@@ -413,6 +413,8 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
  #widgetSection[data-mode="source"] #hf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
  #widgetSection[data-mode="source"] #hf>:not(.feed-widget){display:none!important}
  #widgetSection[data-mode="source"] #hf .feed-widget{min-height:100px}
+ #view-reels .reels-outer{width:calc(100% - 54px);max-width:1020px;margin-inline:auto}
+ #view-reels .reel-desktop-nav{right:-48px}
  #view-reels .reels-shell{max-width:1020px;height:clamp(480px,calc(100dvh - 190px),700px)!important}
  #view-reels .reel-media{left:0;top:0;width:56%;height:100%;object-fit:contain;transform:none;animation:none;background:#101017}
  #view-reels .reel-grad{background:linear-gradient(90deg,transparent 48%,#12121b 57%,#12121b 100%)}
