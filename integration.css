@@ -454,3 +454,7 @@ body.gallery-open{overflow:hidden}
 @media(max-width:620px){.gallery-zoom-header{gap:7px;padding-inline:8px}.gallery-zoom-header strong{font-size:12px}.gallery-zoom-figure{padding:5px}}
 html:has(#galleryZoom[open]){overflow:hidden}
 @media(min-width:901px){.source-desktop-widgets .feed-arrow{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:19px}}
+/* Fill the actual content column on tablets and the wider personal-feed
+   source shell on desktop; don't leave the old 430/540px inner max-width. */
+@media(min-width:641px) and (max-width:900px){.app{padding-inline:14px}#view-home #widgetSection{max-width:none;width:100%}#view-reels .reels-outer,#view-reels .reels-shell{max-width:none;width:100%}}
+@media(min-width:901px){#view-reels .reels-outer{max-width:1020px;width:100%}}

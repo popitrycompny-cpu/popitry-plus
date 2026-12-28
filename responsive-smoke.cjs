@@ -140,7 +140,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);assert.equal
 
   }
   for(const view of ['home','categories','search','deals','store','cart','favorites','profile','ai','reels']){
-   await page.evaluate(v=>go(v),view);const active=page.locator('#view-'+view+'.active');assert.ok(await active.isVisible(),'visible '+view);const box=await active.boundingBox();const viewport=await page.evaluate(()=>({w:innerWidth,h:innerHeight}));assert.ok(box.width>=Math.min(viewport.w,1320)-(width>900?70:30),view+' full-width layout');assert.ok(box.height>=viewport.h-150,view+' full-height layout');await noOverflow(view);
+   await page.evaluate(v=>go(v),view);const active=page.locator('#view-'+view+'.active');assert.ok(await active.isVisible(),'visible '+view);const box=await active.boundingBox();const viewport=await page.evaluate(()=>{const app=document.querySelector('.app'),cs=getComputedStyle(app);return {w:innerWidth,h:innerHeight,content:app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)}});assert.ok(box.width>=viewport.content-2,view+' fills content column '+box.width+'/'+viewport.content);assert.ok(box.width>=Math.min(viewport.w,1320)-(width>900?70:30),view+' responsive viewport width '+box.width);assert.ok(box.height>=viewport.h-150,view+' full-height layout');await noOverflow(view);
   }
   if(width===1440){
    // Model a durable settings write in an isolated test endpoint, then reload from that persisted response.
