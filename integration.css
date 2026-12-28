@@ -340,3 +340,15 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
  .detail-summary .price-hist-card{order:4;margin:4px 0 0}
  #detAiLog,#aiChatLog{min-height:0}
 }
+
+/* Latest ZIP reference: Sana Özel label, real photo category tiles and
+   compact category navigation. Keep every original data-view destination. */
+#catSidebar .chip{position:relative;display:block;padding:0!important;overflow:hidden;min-width:0;border-radius:14px;text-align:center!important;border:1px solid var(--hairline);height:88px}
+#catSidebar .cat-side-image{position:absolute;inset:0;display:block;background:var(--card-img)}
+#catSidebar .cat-side-image img{width:100%;height:100%;object-fit:cover;display:block}
+#catSidebar .cat-side-label{position:absolute;left:0;right:0;bottom:0;color:#fff;background:linear-gradient(transparent,#000c);padding:16px 6px 5px;font-size:11px;line-height:1.23;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+#catSidebar .chip.active{outline:2px solid var(--ink);outline-offset:-2px}
+#catSidebar .chip:first-child .cat-side-image{background:var(--ink)}
+#catSidebar .chip:first-child .cat-side-image .category-placeholder{visibility:hidden}
+@media(min-width:901px){#catSidebar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}#searchResults>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:156px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:6px 12px;max-width:460px;align-items:start}#searchResults>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:start}#searchResults>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}}
+@media(max-width:900px){#catSidebar{display:flex!important;flex-direction:row!important;overflow-x:auto!important;scrollbar-width:none}#catSidebar .chip{flex:0 0 76px!important;width:76px!important;height:84px!important}#view-categories .split>.surface:first-child{padding:10px}}

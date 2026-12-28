@@ -72,7 +72,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
    assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'18px',custom:false},'production default must remain the reference appearance');
   }
-assert.equal(await page.locator('.main-nav').isVisible(),width>820);
+assert.equal(await page.locator('.main-nav').isVisible(),width>820);assert.equal((await page.locator('.main-nav [data-view=reels]').textContent()).trim(),'Sana Özel');assert.equal((await page.locator('[data-dock=reels]').textContent()).trim(),'Sana Özel');
   assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),width<=900,'dock only where mobile navigation is needed');
   if(width<=640){
    const sizes=await page.evaluate(()=>({dock:document.querySelector('.dock-pill').getBoundingClientRect().height,hero:document.querySelector('.hero-flagship').getBoundingClientRect().height,nav:[...document.querySelectorAll('.dock-item')].map(el=>el.getBoundingClientRect().height)}));assert.ok(sizes.dock<=55&&sizes.nav.every(h=>h>=43),'compact dock with usable targets');assert.ok(sizes.hero<=200,'compact home feature');
@@ -81,7 +81,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   assert.equal(await page.locator('#homeProducts .prod-card').count(),Math.min(8,actual.length),'reference featured 8-card catalogue');
   assert.equal(await page.locator('#homeCats .cat-name').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),true,'category labels fit');
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-home-'+width+'.png'});
-  await page.evaluate(()=>go('categories'));await page.waitForSelector('#catProducts .prod-card');assert.ok(await page.locator('#catSidebar .chip').count()>0);
+  await page.evaluate(()=>go('categories'));await page.waitForSelector('#catProducts .prod-card');assert.ok(await page.locator('#catSidebar .chip').count()>0);if(width<=900){const cat=await page.locator('#catSidebar').boundingBox();assert.ok(cat.height<=100,'mobile category strip not long vertical list');assert.equal(await page.locator('#catSidebar').evaluate(e=>getComputedStyle(e).flexDirection),'row');}
   if(width>=1024){const bounds=await page.locator('#catSidebar').boundingBox(),products=await page.locator('#catProducts').boundingBox();assert.ok(products.x>bounds.x+bounds.width,'reference desktop category sidebar');}
   if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-categories-'+width+'.png'});
   await page.evaluate(()=>runSmartSearch('kulaklık'));await page.waitForSelector('#searchResults .prod-card');const found=await page.locator('#searchResults .prod-card').count();assert.ok(found>=1);await page.locator('#searchInput').fill('xyzolmayanurun-987654');assert.equal(await page.locator('#searchResults .prod-card').count(),0);assert.match(await page.locator('#searchAiBubble').textContent(),/Sonuç yok/);

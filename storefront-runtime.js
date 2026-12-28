@@ -285,7 +285,7 @@ function renderCategories(){
  const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
  $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}</div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
  const all=[{key:0,name:'Tümü',id:'Tümü'},...items];
- $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" style="text-align:left;padding:8px 12px;width:100%" onclick="selectCat(${c.key})">${escHTML(c.name)}</button>`).join('');
+ $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})"><span class="cat-side-image">${categoryImage(c)}</span><span class="cat-side-label">${escHTML(c.name)}</span></button>`).join('');
  renderCatProducts();
 }
 function renderCatProducts(){
