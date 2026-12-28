@@ -15,3 +15,5 @@ post-deployment-smoke.mjs
 
 worker.mjs
 .git/
+
+seller-workspace.test.cjs

@@ -1,0 +1,28 @@
+/* Seller workspace stays scoped; no changes to source design or customer views. */
+.pw-account-switch{width:100%;display:grid;grid-template-columns:1fr 1fr;padding:5px;gap:4px;margin:0 0 14px;border-radius:999px;background:var(--bg-muted,#f1f1f4);box-sizing:border-box}
+.pw-account-switch button{border:0;background:none;color:var(--ink,#222);font:inherit;font-size:15px;font-weight:700;border-radius:999px;padding:12px;min-height:44px;cursor:pointer}
+.pw-account-switch button[aria-selected=true]{background:var(--ink,#222);color:var(--accent-ink,#fff)}
+#pw-account-user-pane[hidden],#pw-seller-workspace[hidden]{display:none!important}
+.pw-seller{display:block;width:100%;max-width:none;min-width:0;min-height:calc(100vh - 180px);padding:16px;box-sizing:border-box;border-radius:20px;background:var(--bg-elevated,#fff);color:var(--ink,#171717);font:inherit}
+.pw-seller *{box-sizing:border-box}
+.pw-seller .pw-seller-head{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.pw-seller h2,.pw-seller h3{font-size:1.1rem;margin:0 0 10px}
+.pw-seller p,.pw-seller li{overflow-wrap:anywhere;margin:8px 0;font-size:.93rem}
+.pw-seller a{display:inline-block;color:#286bd3;text-decoration:underline;margin:8px 0}
+.pw-seller button{border:1px solid #8796aa;border-radius:10px;padding:9px 12px;min-height:42px;font:inherit;color:inherit;background:transparent;cursor:pointer}
+.pw-seller button[type=submit]{background:#1f64d2;color:white;border-color:#1f64d2}
+.pw-seller button:disabled{opacity:.5;cursor:not-allowed}
+.pw-seller form{display:grid;gap:10px;margin-top:16px}
+.pw-seller label{display:grid;gap:5px;font-weight:600}
+.pw-seller input,.pw-seller select{width:100%;min-width:0;padding:10px;border:1px solid #8796aa;border-radius:10px;background:var(--bg-elevated,#fff);color:inherit;font:inherit}
+.pw-seller-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.pw-seller-card,.pw-seller-section{padding:12px;border:1px solid #8796aa66;border-radius:12px;margin:8px 0}
+.pw-seller-actions{display:flex;gap:8px;flex-wrap:wrap}
+.pw-seller-section ul{padding-inline-start:20px;margin:0}
+@media(max-width:540px){.pw-seller{padding:12px;border-radius:14px;min-height:calc(100dvh - 180px)}.pw-seller-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pw-seller h2{font-size:1rem}}
+
+.pw-seller-signup{display:inline-block;padding:12px 16px;border-radius:12px;background:var(--ink,#171717);color:var(--accent-ink,#fff)!important;font-weight:700;text-decoration:none!important;min-height:44px}
+.pw-seller-main{width:100%;min-width:0}
+
+#view-profile #accMenu [data-tab=seller]{display:none!important}
+#pw-account-user-pane{min-width:0}

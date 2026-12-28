@@ -1272,6 +1272,7 @@
 
 </style>
 <link rel="stylesheet" href="./integration.css?v=7e453f894440">
+<link rel="stylesheet" href="seller-workspace.css?v=517dbc9dd20b">
 </head>
 <body class="static">
 <div id="scrollProg"></div>
@@ -1685,6 +1686,11 @@
 
   <!-- VIEW 10: HESABIM (Apple Settings-Style Working Account & Unified DB Manager) -->
   <section id="view-profile" class="view">
+    <div class="pw-account-switch" role="tablist" aria-label="Hesap türü" onkeydown="if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();const tab=document.getElementById(event.key==='ArrowRight'?'pw-account-seller-tab':'pw-account-user-tab');tab.click();tab.focus()}">
+      <button type="button" id="pw-account-user-tab" role="tab" aria-selected="true" aria-controls="pw-account-user-pane" onclick="PopitrySellerWorkspace.leave()">Kullanıcı</button>
+      <button type="button" id="pw-account-seller-tab" role="tab" aria-selected="false" aria-controls="pw-seller-workspace" tabindex="-1" onclick="setAccTab('seller')">Mağazam</button>
+    </div>
+    <div id="pw-account-user-pane" role="tabpanel" aria-labelledby="pw-account-user-tab">
     <div class="acc-hero-banner">
       <div style="display:flex;align-items:center;gap:14px;min-width:0;">
         <div class="acc-avatar" id="accAvatar" style="width:60px;height:60px;font-size:21px;box-shadow:var(--shadow-sm);">AY</div>
@@ -1742,6 +1748,8 @@
 
       <div id="accContent"></div>
     </div>
+    </div>
+    <section id="pw-seller-workspace" class="pw-seller" role="tabpanel" aria-labelledby="pw-account-seller-tab" hidden></section>
   </section>
 
   <!-- SINGLE CLEAN FOOTER -->
@@ -1823,7 +1831,8 @@
 </div>
 
 <div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="storefront-runtime.js?v=bfe7df79d7ca" defer></script>
+<script src="seller-workspace.js?v=e000c32617d3" defer></script>
+<script src="storefront-runtime.js?v=abb2f5471bbe" defer></script>
 </body>
 </html>
 
