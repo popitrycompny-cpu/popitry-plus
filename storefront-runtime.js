@@ -143,16 +143,16 @@ async function refreshPrivate(){if(!token)return;const results=await Promise.all
 function requireAuth(next){if(preview){toast('Önizlemede hesap işlemleri kapalıdır.');return false}if(token)return true;afterAuth=next||null;activeAccTab='overview';aiClose();rxClose();closeQuickView();showView('profile');renderAccount();return false}
 async function task(fn){if(busy)return;busy=true;try{return await fn()}catch(err){toast(err.message||'İşlem başarısız.')}finally{busy=false}}
 function showView(view){
- const el=$('view-'+view);if(!el)return;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===el));currentView=view;if((view!=='detail'&&location.hash.startsWith('#product/'))||(view!=='store'&&location.hash.startsWith('#store/')))history.replaceState(null,'',location.pathname+location.search);
+ const el=$('view-'+view);if(!el)return;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===el));currentView=view;document.body.classList.toggle('source-overlay',view==='ai'||view==='reels');$('ai2').classList.toggle('open',view==='ai');$('rx').classList.toggle('open',view==='reels');$('buybar').classList.toggle('on',view==='detail');if((view!=='detail'&&location.hash.startsWith('#product/'))||(view!=='store'&&location.hash.startsWith('#store/')))history.replaceState(null,'',location.pathname+location.search);
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  document.querySelectorAll('.dock-item').forEach(b=>b.classList.toggle('active',b.dataset.dock===view));
  document.querySelectorAll('.icon-btn').forEach(b=>b.classList.toggle('active',b.dataset.icon===view));
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function go(view){
- if(view==='ai'){rxClose();showView('ai');renderChat(null);return}
+ if(view==='ai'){rxClose();showView('ai');renderChat(null);$('aix').focus({preventScroll:true});return}
  aiClose();rxClose();
- if(view==='reels'||view==='foryou'){showView('reels');rxOpen();return}
+ if(view==='reels'||view==='foryou'){showView('reels');rxOpen();$('rx').querySelector('[aria-label=Kapat]').focus({preventScroll:true});return}
  if(view==='find'||view==='search'){showView('search');find($('searchInput').value.trim());return}
  if(view==='home'){showView('home');task(async()=>{await catalog();renderPublic()});return}
  if(view==='cart'){showView(view);renderCart();if(token)task(async()=>{await syncCart();await renderCart()});return}
@@ -257,7 +257,7 @@ function renderCategories(){
  const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
  $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}</div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
  const all=[{key:0,name:'Tümü',id:'Tümü'},...items];
- $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})"><span class="cat-side-image">${categoryImage(c)}</span><span class="cat-side-label">${escHTML(c.name)}</span></button>`).join('');
+ $('catSidebar').innerHTML=all.map(c=>`<button class="ct ${c.id===activeCat?'on':''}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})">${categoryImage(c)}<span class="cat-side-label">${escHTML(c.name)}</span></button>`).join('');
  renderCatProducts();
 }
 function renderCatProducts(){
@@ -304,8 +304,8 @@ function homeFeed(){
  'mosaic-2':mos,'cart':()=>wide("go('cart')",plan.mode==='configured'&&d.user&&privateRead.cart?"Sepetin "+fmt(t):"Sepetin",plan.mode==='configured'&&d.user&&privateRead.cart?count+" ürün bekliyor":d.user?'Sepetini kontrol et':'Giriş yap',"cart"),
  'duo-2':duo,'deals':()=>wide("go('deals')","Fırsatlar","İndirimdeki ürünler","deals"),'tall-2':tall};
  const html=plan.keys.map(key=>blocks[key]()).filter(Boolean).join('');
- const desktop=$('sourceDesktopWidgets');if(desktop){desktop.hidden=plan.mode!=='source';desktop.innerHTML=desktop.hidden?'':[['store','Mağazayı aç','Yayımlanan mağazaları keşfet',"go('store')"],['favorites','Favorilerin','Koleksiyonunu aç',"go('favorites')"],['cart','Kuponlar','Geçerli kodu sepette uygula',"go('cart')"],['reels','Sana Özel','Baktıklarına göre keşfet',"go('reels')"],['cart','Sepetin','Ürünlerine bak',"go('cart')"],['deals','Fırsatlar','İndirimdeki ürünler',"go('deals')"]].map(([kind,title,sub,action])=>wide(action,title,sub,kind)).join('')}
- const view=$('view-home'),section=$('widgetSection');
+ const desktop=$('mw');if(desktop){desktop.hidden=plan.mode!=='source';desktop.innerHTML=desktop.hidden?'':`<button class="big" onclick="go('store')">${escHTML(selected?.name||'Mağazalar')}<small>Mağazayı aç</small></button><button class="sq" onclick="go('favorites')"><span>Favorilerin</span><b>${d.user&&privateRead.favorites?d.favorites.length+' ürün':'Aç'}</b><span>Koleksiyonunu aç</span></button><button class="sq" onclick="go('cart')" style="background:#ffe9c7;color:#4a2b00"><span>Kuponlar</span><b>Sepette</b><span>Geçerli kodu uygula</span></button><button class="big" style="background:linear-gradient(135deg,#6e3ff3,#d9468f)" onclick="go('reels')">Sana Özel<small>Baktıklarına benzeyen ürünler</small></button><button class="sq" style="background:#111;color:#fff" onclick="go('cart')"><span>Sepetin</span><b>Aç</b><span>Ürünlerine bak</span></button><button class="sq" style="background:#d8f3e0;color:#0c3b1c" onclick="go('deals')"><span>Fırsatlar</span><b>${products.filter(p=>p.old>p.price).length}</b><span>İndirimdekiler</span></button>`}
+ const view=$('view-home'),section=$('widgetSection');view.classList.toggle('source-explicit-widgets',plan.mode==='configured');
  section.hidden=!html;section.dataset.mode=plan.mode;
  view.classList.toggle('source-feed-ready',plan.mode==='source'&&!!html);
  view.classList.toggle('source-feed-no-hero',plan.mode==='source'&&!!html&&header.showHero!==true&&header.useCmsHeroImageLink!==true);
@@ -403,12 +403,12 @@ function renderMobileCarousel(main,side){
  section.hidden=!fallback||!items.length;
  document.querySelector('#view-home').classList.toggle('source-carousel-ready',!section.hidden);
  if(section.hidden){car.replaceChildren();dots.replaceChildren();return}
- car.innerHTML=items.map((p,i)=>`<button class="source-carousel-slide" type="button" data-promo-id="${p.id}" onclick="openDetail(${p.id})"><span><small>${p.old>p.price?'İndirimde':'Öne çıkan'}</small><b>${fmt(p.price)}</b><strong>${escHTML(p.title)}</strong></span>${p.img?`<img src="${p.img}" alt="">`:''}</button>`).join('');
- dots.innerHTML=items.map((_,i)=>`<button type="button" aria-label="Vitrin ${i+1}" aria-current="${i===0?'true':'false'}" onclick="selectMobilePromo(${i})"></button>`).join('');
- car.onscroll=()=>{const active=Math.round(car.scrollLeft/Math.max(1,car.clientWidth));[...dots.children].forEach((b,i)=>b.setAttribute('aria-current',String(i===active)))};
+ car.innerHTML=items.map((p,i)=>`<button class="cs" type="button" data-promo-id="${p.id}" onclick="openDetail(${p.id})"><span><small>${p.old>p.price?'İndirimde':'Öne çıkan'}</small><b>${fmt(p.price)}</b><small>${escHTML(p.title)}</small></span>${p.img?`<img src="${p.img}" alt="">`:''}</button>`).join('');
+ dots.innerHTML=items.map((_,i)=>`<button type="button" aria-label="Vitrin ${i+1}" aria-current="${i===0?'true':'false'}" onclick="selectMobilePromo(${i})"><i class="${i===0?'on':''}"></i></button>`).join('');
+ car.onscroll=()=>{const active=Math.round(car.scrollLeft/Math.max(1,car.clientWidth));[...dots.children].forEach((b,i)=>{b.setAttribute('aria-current',String(i===active));b.firstElementChild?.classList.toggle('on',i===active)})};
  car.onkeydown=e=>{if(!['ArrowRight','ArrowLeft'].includes(e.key))return;e.preventDefault();selectMobilePromo(Math.round(car.scrollLeft/Math.max(1,car.clientWidth))+(e.key==='ArrowRight'?1:-1))};
 }
-function selectMobilePromo(index){const car=$('car');if(!car)return;const i=Math.max(0,Math.min(index,car.children.length-1));car.scrollTo({left:i*car.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});[...$('dots').children].forEach((b,j)=>b.setAttribute('aria-current',String(j===i)))}
+function selectMobilePromo(index){const car=$('car');if(!car)return;const i=Math.max(0,Math.min(index,car.children.length-1));car.scrollTo({left:i*car.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});[...$('dots').children].forEach((b,j)=>{b.setAttribute('aria-current',String(j===i));b.firstElementChild?.classList.toggle('on',j===i)})}
 let searchMode='products';
 function matchingProducts(q){
  const {max,query,invalidBudget}=parseCatalogBudget(norm(q));
@@ -437,7 +437,7 @@ function closeSpotlight(){$('spotModal')?.classList.remove('open')}
 function renderSpotlight(q){runSmartSearch(q)}
 
 function syncStoreUI(){
- const st=state.store;if(!st){$('storeHeroTitle').textContent='Mağazalar';$('storeHeroDesc').textContent='Yayımlanmış mağaza yok.';$('storeAvatar').replaceChildren();$('storeHeroImgs').replaceChildren();$('storeFollowerCount').textContent='—';$('storeProdCountKpi').textContent='—';$('storeFollowBtn').disabled=true;$('storeProducts').innerHTML=empty();return}
+ const st=state.store;$('sourceStoreTitle').textContent=st?.name||'Mağazalar';$('sourceStoreFollow').disabled=!st;if(!st){$('storeHeroTitle').textContent='Mağazalar';$('storeHeroDesc').textContent='Yayımlanmış mağaza yok.';$('storeAvatar').replaceChildren();$('storeHeroImgs').replaceChildren();$('storeFollowerCount').textContent='—';$('storeProdCountKpi').textContent='—';$('storeFollowBtn').disabled=true;$('storeProducts').innerHTML=empty();return}
  $('storeFollowBtn').disabled=false;$('storeHeroTitle').textContent=st.name;$('storeHeroDesc').textContent=st.description||'Mağaza açıklaması henüz eklenmemiş.';const avatar=$('storeAvatar');avatar.replaceChildren();const logo=safeHttpsUrl(st.logo);if(logo){const img=document.createElement('img');img.src=logo;img.alt=st.name+' logosu';avatar.append(img)}else avatar.textContent=st.name.slice(0,2).toUpperCase();$('storeFollowerCount').textContent=Number.isSafeInteger(state.followerCounts[st.id])?String(state.followerCounts[st.id]):'—';updateFollowUI();
  const ps=state.products.filter(p=>p.storeId===st.id);$('storeProdCountKpi').textContent=ps.length;const cover=safeHttpsUrl(st.coverImage);$('storeHeroImgs').innerHTML=cover?`<img class="store-cover" src="${escHTML(cover)}" alt="${escHTML(st.name)} mağaza kapağı">`:ps.slice(0,3).filter(p=>p.img).map(p=>`<img src="${p.img}" alt="${escHTML(p.title)}">`).join('');
  filterStoreProds(currentStoreFilter);
@@ -452,6 +452,7 @@ function openSeller(){window.open(SELLER,'_blank','noopener,noreferrer')}
 function isFollowing(storeId){return state.follows.some(f=>f.storeId===storeId)}
 function updateFollowUI(){
  const id=state.store?.id;
+ if($('sourceStoreFollow'))$('sourceStoreFollow').textContent=id&&privateRead.follows&&isFollowing(id)?'Takip Ediliyor':'Takip Et';
  if($('storeFollowBtn')){$('storeFollowBtn').textContent=id&&privateRead.follows&&isFollowing(id)?'Takip Ediliyor':'Takip Et';$('storeFollowBtn').classList.toggle('active',!!(id&&privateRead.follows&&isFollowing(id)))}
  document.querySelectorAll('[data-follow-index]').forEach(b=>{const store=state.stores[Number(b.dataset.followIndex)];if(store)b.textContent=privateRead.follows&&isFollowing(store.id)?'Takipten çıkar':'Takip et'});
 }
@@ -549,6 +550,7 @@ function setAccTab(tab){if(tab==='seller'){openSeller();return}activeAccTab=tab;
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function renderAccount(){
  const d=state,u=d.user;
+ for(const [key,value] of [['sourceProfileInitial',(u?.name||'P').slice(0,2).toUpperCase()],['sourceProfileName',u?.name||'Misafir'],['sourceProfileEmail',u?.email||''],['sourceOrderCount',u&&privateRead.orders?d.orders.length:'—'],['sourceFavCount',u&&privateRead.favorites?d.favorites.length:'—']])$(key).textContent=value;
  for(const [id,value] of [['accDisplayName',u?.name||'Misafir Kullanıcı'],['accDisplayEmail',u?.email||''],['accAvatar',(u?.name||'Misafir').slice(0,2).toUpperCase()],['accOrderCount',u&&privateRead.orders?d.orders.length:'—'],['accAddrCount',u&&privateRead.addresses?d.addresses.length:'—'],['accCardCount','—'],['accAlertCount',u&&privateRead.alerts?d.alerts.length:'—'],['accFavCount',u&&privateRead.favorites?d.favorites.length:'—'],['statOrders',u&&privateRead.orders?d.orders.length:'—'],['statFavs',u&&privateRead.favorites?d.favorites.length:'—'],['statPoints',u&&d.wallet?d.wallet.loyaltyPoints:'—'],['statAlerts',u&&privateRead.alerts?d.alerts.length:'—']]){if($(id))$(id).textContent=value}
  const box=$('accContent');
  if(!u){
@@ -610,7 +612,7 @@ document.addEventListener('submit',event=>{
  })
 });
 function variantFor(p){return p?.variants?.[Number(selectedVariant)]||null}
-function drawBar(){const p=P5(activeDetailId);if(!p)return;const v=variantFor(p),stock=Math.min(p.stock,v?Number(v.stock):p.stock);$('detAddBtn').disabled=stock<=0;$('detailBuyNow').disabled=stock<=0;$('detInstallmentText').nextElementSibling.textContent=stock>0?stock+' adet':'Stokta yok';const total=Number(v?.price??p.price)*qty;bar.innerHTML=`<button class="btn-secondary btn-sm" data-q="-1" aria-label="Azalt" onclick="changeDetailQty(-1)">−</button><b>${qty}</b><button class="btn-secondary btn-sm" data-q="1" aria-label="Artır" onclick="changeDetailQty(1)">+</button><span>${fmt(total)}</span>`;}
+function drawBar(){const p=P5(activeDetailId);if(!p)return;const v=variantFor(p),stock=Math.min(p.stock,v?Number(v.stock):p.stock);$('detAddBtn').disabled=stock<=0;$('detailBuyNow').disabled=stock<=0;$('detInstallmentText').nextElementSibling.textContent=stock>0?stock+' adet':'Stokta yok';const total=Number(v?.price??p.price)*qty;$('sourceBuyBtn').disabled=stock<=0;$('sourceBuyTotal').textContent=fmt(total);$('sourceBuyQty').textContent=qty;bar.innerHTML=`<button class="btn-secondary btn-sm" data-q="-1" aria-label="Azalt" onclick="changeDetailQty(-1)">−</button><b>${qty}</b><button class="btn-secondary btn-sm" data-q="1" aria-label="Artır" onclick="changeDetailQty(1)">+</button><span>${fmt(total)}</span>`;}
 function changeDetailQty(delta){const p=P5(activeDetailId);if(!p)return;qty=Math.max(1,Math.min(99,p.stock,variantFor(p)?.stock??Infinity,qty+delta));drawBar()}
 function updateDetailPrice(p){
  const v=variantFor(p),price=Number(v?.price??p.price),discount=price===p.price&&p.old>p.price;
@@ -697,29 +699,29 @@ function openNotif(i){const n=state.notifications[i];if(!n)return;task(async()=>
 function markNotifsRead(){if(!requireAuth(()=>markNotifsRead()))return;task(async()=>{await request('notifications/read/all','POST');await syncNotifs()})}
 let feed,ai2,log,bar,reelTab='you',activeReelIdx=0,aiSelection=[];
 function ranked(){const w={};for(const [id,n] of Object.entries(state.views)){const p=P5(id);if(p)w[p.cat]=(w[p.cat]||0)+n}for(const id of state.favorites){const p=P5(id);if(p)w[p.cat]=(w[p.cat]||0)+3}for(const row of state.cart){const p=P5(row.productUi);if(p)w[p.cat]=(w[p.cat]||0)+2}return [...state.products].filter(p=>p.stock>0).sort((a,b)=>(w[b.cat]||0)-(w[a.cat]||0)||Number(state.favorites.includes(b.id))-Number(state.favorites.includes(a.id)))}
+const SOURCE_RX_ICONS={like:'<path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0112 7a4.500 4.500 0 018 2.500C20 15.300 12 20 12 20z"/>',comments:'<path d="M4 5h16v11H9l-5 4z"/>',save:'<path d="M6 3h12v18l-6-4-6 4z"/>',detail:'<path d="M7 17L17 7M9 7h8v8"/>'};
 function rxOpen(){
- const previous=feed.scrollTop,items=reelTab==='trending'?state.trending.map(id=>productFromServer(String(id))).filter(p=>p?.stock>0):ranked();$('personalGrid').innerHTML=items.map(p=>cardHTML(p)).join('')||empty(reelTab==='trending'?'Doğrulanmış popüler ürün bulunamadı.':'Stokta ürün bulunamadı.');$('personalReason').textContent=reelTab==='trending'?'Teslim edilmiş satışlardan hesaplanan popüler ürünler':Object.keys(state.views).length||state.favorites.length||state.cart.length?'İncelenen, favorilenen ve sepete eklenen ürünlere göre':'Stokta bulunan katalog ürünleri';
- const action=(p,a,label,svg,on)=>`<button class="reel-act ${on?(a==='save'?'saved':'liked'):''} ${a==='ai'?'ai-act':''}" data-a="${a}" aria-label="${label}" onclick="event.stopPropagation();reelAction(${p.id},'${a}')"><span class="reel-act-circle">${svg}</span><span>${label}</span></button>`;
- feed.innerHTML=items.map((p,i)=>`<div class="reel-slide" data-idx="${i}" data-id="${p.id}" onclick="this.classList.toggle('paused')">
- ${p.img?`<img class="reel-media" src="${p.img}" alt="${escHTML(p.title)}">`:''}<div class="reel-grad"></div>
- <div class="reel-top-bars">${items.map((_,j)=>`<div class="reel-prog ${j<i?'done':j===i?'now':''}"><span></span></div>`).join('')}</div>
- <div class="reel-top-head"><div class="reel-brand-pill"><span class="reel-brand-dot">${escHTML(p.store?.[0]||'P')}</span>${escHTML(p.store)}</div>${p.reviewCount?`<span class="reel-brand-pill">${Number(p.rating).toFixed(1)} ★</span>`:''}</div>
- <div class="reel-pause-ind"><svg class="ic ic-lg" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></div>
- <div class="reel-rail" onclick="event.stopPropagation()">
- ${action(p,'like','Beğen',HEART_SVG,state.favorites.includes(p.id))}
- ${action(p,'save','Kaydet','<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',state.favorites.includes(p.id))}
- ${action(p,'ai','AI','<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>',false)}
- ${action(p,'detail','İncele','<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',false)}
- </div><div class="reel-bottom" onclick="event.stopPropagation()"><div class="reel-title">${escHTML(p.title)}</div><div class="reel-desc">${escHTML(p.description||p.store).slice(0,200)}</div><div class="reel-price-bar"><span class="reel-price">${fmt(p.price)}</span>${p.old>p.price?`<span class="reel-old">${fmt(p.old)}</span><span class="status-pill ok">${escHTML(p.badgeText)}</span>`:''}<button class="reel-buy-btn" data-a="buy" onclick="addToCart(${p.id})">Sepete Ekle</button></div></div></div>`).join('')||empty('Gösterilecek ürün yok.');
+ const previous=feed.scrollTop;let items=reelTab==='trending'?state.trending.map(id=>productFromServer(String(id))).filter(p=>p?.stock>0):ranked();if(reelTab==='sale')items=items.filter(p=>p.old>p.price);
+ $('personalGrid').innerHTML=items.map(p=>cardHTML(p)).join('')||empty('Gösterilecek ürün yok.');
+ $('personalReason').textContent=reelTab==='trending'?'Teslim edilmiş satışlara göre':reelTab==='sale'?'Gerçek indirimli ürünler':'Stokta bulunan katalog ürünleri';
+ const btn=(p,a,label,on)=>`<button class="${on?'on':''}" data-a="${a}" aria-label="${label}" onclick="reelAction(${p.id},'${a}')"><svg class="ic ic-lg" viewBox="0 0 24 24">${SOURCE_RX_ICONS[a]}</svg><span class="rx-act-lbl">${label}</span></button>`;
+ feed.innerHTML=items.map((p,i)=>`<section class="sl reel-slide" data-id="${p.id}" data-idx="${i}">${p.img?`<img class="amb" src="${p.img}" alt=""><div class="art"><img src="${p.img}" alt="${escHTML(p.title)}"></div>`:''}<div class="rx-scrim"></div><div class="pnl"><h3>${escHTML(p.title)}</h3><div class="sub">${escHTML(p.store)}${p.reviewCount?' · ★ '+Number(p.rating).toFixed(1):''} · ${escHTML(p.cat)}</div><p class="rx-cap">${escHTML(p.description||'') .slice(0,300)}</p><div style="display:flex;align-items:baseline;gap:8px;margin-bottom:14px"><b style="font-size:28px">${fmt(p.price)}</b>${p.old>p.price?`<s style="opacity:.6;font-size:15px">${fmt(p.old)}</s><span class="rx-disc">${escHTML(p.badgeText)}</span>`:''}</div><div class="acts">${btn(p,'like','Beğen',state.favorites.includes(p.id))}${btn(p,'comments','Yorumlar')}${btn(p,'save','Kaydet',state.favorites.includes(p.id))}${btn(p,'detail','İncele')}<button class="buy" data-a="buy" onclick="addToCart(${p.id})">Sepete Ekle · ${fmt(p.price)}</button></div></div></section>`).join('')||empty('Gösterilecek ürün yok.');
  feed.scrollTop=previous;handleReelsScroll();
 }
-function reelAction(id,action){const p=P5(id);if(!p)return;if(action==='detail')openDetail(id);else if(action==='ai'){openDetail(id);$('detAiInput').focus();$('detAiForm').scrollIntoView({block:'center',behavior:'smooth'})}else if(action==='like'||action==='save')toggleFav(id).then(()=>{feed.querySelectorAll('[data-id="'+id+'"] .reel-act').forEach(b=>{if(b.dataset.a==='like')b.classList.toggle('liked',state.favorites.includes(id));if(b.dataset.a==='save')b.classList.toggle('saved',state.favorites.includes(id))})})}
-function handleReelsScroll(){if(!feed||!feed.clientHeight)return;const slides=[...feed.querySelectorAll('.reel-slide')];activeReelIdx=Math.min(Math.max(0,slides.length-1),Math.round(feed.scrollTop/feed.clientHeight));slides.forEach((el,i)=>{el.querySelectorAll('.reel-prog').forEach((b,j)=>{b.classList.toggle('now',i===activeReelIdx&&j===i);b.classList.toggle('done',j<i)});el.classList.toggle('reel-inactive',i!==activeReelIdx)});$('personalCount').textContent=slides.length?(activeReelIdx+1)+' / '+slides.length:'0 ürün'}
-function scrollReelBy(dir){feed.scrollBy({top:dir*feed.clientHeight,behavior:'smooth'})}
-function rxClose(){}
-function setPersonalTab(tab){reelTab=tab;document.querySelectorAll('[data-personal-tab]').forEach(b=>b.classList.toggle('active',b.dataset.personalTab===tab));feed.scrollTop=0;rxOpen()}
+function reelAction(id,action){const p=P5(id);if(!p)return;if(action==='detail')openDetail(id);else if(action==='comments')openSourceComments(id);else if(action==='like'||action==='save')toggleFav(id).then(()=>{feed.querySelectorAll('[data-id="'+id+'"] button[data-a="like"],[data-id="'+id+'"] button[data-a="save"]').forEach(b=>b.classList.toggle('on',state.favorites.includes(id)))})}
+function handleReelsScroll(){if(!feed||!feed.clientHeight)return;const slides=[...feed.querySelectorAll('.sl')];activeReelIdx=Math.min(Math.max(0,slides.length-1),Math.round(feed.scrollTop/feed.clientHeight));$('personalCount').textContent=slides.length?(activeReelIdx+1)+'/'+slides.length:'0 ürün'}
+function scrollReelBy(dir){feed.scrollBy({top:dir*feed.clientHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
+function rxClose(){closeSourceComments();$('rx').classList.remove('open')}
+function setPersonalTab(tab){if(!['you','sale','trending'].includes(tab))return;reelTab=tab;document.querySelectorAll('[data-personal-tab]').forEach(b=>b.classList.toggle('on',b.dataset.personalTab===tab));feed.scrollTop=0;rxOpen()}
+function toggleSourceMotion(){const paused=$('rx').classList.toggle('source-paused');$('rxMotionBtn').textContent=paused?'▶':'⏸';$('rxMotionBtn').setAttribute('aria-pressed',String(paused))}
+function closeSourceComments(){$('sheet')?.remove()}
+async function openSourceComments(id){const p=P5(id);if(!p)return;closeSourceComments();const sheet=document.createElement('div');sheet.id='sheet';sheet.innerHTML='<button type="button" onclick="closeSourceComments()">Kapat</button><h3>Yorumlar</h3><p role="status">Yükleniyor…</p><button type="button" onclick="openDetail('+id+');document.getElementById(\'revInput\').focus()">Yorum yaz</button>';$('rx').append(sheet);try{const data=await request('reviews/product/'+encodeURIComponent(p.realId));if(!sheet.isConnected)return;const rows=Array.isArray(data)?data:data.data||[];const list=document.createElement('div');list.innerHTML=rows.map(r=>'<p><b>'+escHTML(r.user_name||r.userName||'Kullanıcı')+'</b><br>'+escHTML(r.comment||r.title||'')+'</p>').join('')||empty('Henüz yorum yok.');sheet.querySelector('[role=status]').replaceWith(list)}catch{if(sheet.isConnected)sheet.querySelector('[role=status]').textContent='Yorumlar alınamadı.'}}
+function toggleSourceStoreFilters(){$('view-store').classList.toggle('filt')}
+function cycleSourceStoreSort(){const modes=['featured','low','high'],select=$('storeSort');select.value=modes[(modes.indexOf(select.value)+1)%modes.length];$('sourceStoreSort').textContent=select.value==='low'?'Artan fiyat':select.value==='high'?'Azalan fiyat':'Sırala';filterStoreProds(currentStoreFilter)}
+function changeSourceQuantity(delta){changeDetailQty(delta)}
+function buySourceQuantity(){addDetailToCart()}
 function setPersonalMode(mode){const grid=mode==='grid';$('personalGrid').hidden=!grid;$('personalReels').hidden=grid;document.querySelectorAll('[data-personal-mode]').forEach(b=>b.classList.toggle('active',b.dataset.personalMode===mode));if(!grid)handleReelsScroll()}
-function aiClose(){}
+function aiClose(){$('ai2').classList.remove('open')}
 const conversations=new Map(), pendingChats=new Set(), chatFailures=new Map();
 function chatKey(productId){return productId?'product:'+productId:'general'}
 function messagesFor(productId){const key=chatKey(productId);if(!conversations.has(key))conversations.set(key,[]);return conversations.get(key)}
@@ -728,8 +730,8 @@ function renderChat(productId){
  const key=chatKey(productId),product=productId?productFromServer(productId):null,target=productId?$('detAiLog'):log;
  if(!target)return;if(productId&&P5(activeDetailId)?.realId!==productId)return;
  const rows=messagesFor(productId);target.replaceChildren();
- if(!rows.length){const welcome=document.createElement('div');welcome.className='bubble ai';welcome.textContent=product?'Bu ürün hakkında merak ettiğini yaz.':'Ne arıyorsun? Bütçeni ve tercihlerini yaz.';target.append(welcome)}
- for(const row of rows){const el=document.createElement('div');el.className='bubble '+(row.role==='user'?'user':'ai');el.textContent=row.content;target.append(el);
+ if(!rows.length){const welcome=document.createElement('div');welcome.className=productId?'bubble ai':'bot';welcome.textContent=product?'Bu ürün hakkında merak ettiğini yaz.':'Ne arıyorsun? Bütçeni ve tercihlerini yaz.';target.append(welcome)}
+ for(const row of rows){const el=document.createElement('div');el.className=productId?'bubble '+(row.role==='user'?'user':'ai'):row.role==='user'?'me':'bot';el.textContent=row.content;target.append(el);
   if(productId&&row.productIds?.length){const cards=document.createElement('div');cards.className='chat-products';cards.innerHTML=row.productIds.map(id=>productFromServer(id)).filter(Boolean).map(p=>cardHTML(p)).join('');target.append(cards)}}
  const waiting=pendingChats.has(key);if(waiting){const el=document.createElement('div');el.className='bubble ai thinking';el.setAttribute('role','status');el.textContent='AI yanıt hazırlıyor…';target.append(el)}
  const failure=chatFailures.get(key);if(failure){const el=document.createElement('div');el.className='chat-error';el.setAttribute('role','alert');el.textContent=failure;target.append(el)}
@@ -829,13 +831,13 @@ function setupOriginalViews(){
  const home=$('view-home'),grid=$('homeProducts'),mood=grid.previousElementSibling,heading=mood.previousElementSibling;
  // Preserve desktop storefront and explicit Mercury order; the reference
  // mobile feed is the default only for an unconfigured store.
- heading.id='featuredHeading';mood.id='featuredMood';$('homeCats').previousElementSibling.id='homeCatHeading';
- grid.insertAdjacentHTML('afterend','<div id="sourceDesktopWidgets" class="source-desktop-widgets" aria-label="Mağaza kısayolları" hidden></div>');
+ heading.id='featuredHeading';mood.id='featuredMood';heading.classList.add('hf-hide');mood.classList.add('hf-hide');$('homeCats').previousElementSibling.id='homeCatHeading';
+ grid.insertAdjacentHTML('afterend','<div id="mw" class="mw" aria-label="Mağaza kısayolları" hidden></div>');
  home.insertAdjacentHTML('beforeend','<div id="widgetSection" hidden><div class="sec-head"><h2>Keşfet</h2></div><div id="hf"></div></div>');
  const title=$('storeHeroTitle');title.setAttribute('role','button');title.tabIndex=0;title.title='Mağaza seç';title.onclick=openStorePicker;title.onkeydown=e=>{if(e.key==='Enter')openStorePicker()};
- $('view-detail').querySelector('.detail-hero').insertAdjacentHTML('afterend','<div id="dx" class="surface detail-description"></div>');
+ $('dx').classList.add('box');
  bar=document.createElement('div');bar.id='barQuantity';$('detAddBtn').parentElement.before(bar);
- feed=$('reelsTrack');ai2=$('view-ai');log=$('aiChatLog');
+ feed=$('reelsTrack');ai2=$('ai2');log=$('aiChatLog');
  hello();$('generalAiForm').addEventListener('submit',e=>{e.preventDefault();ask($('aiInput').value)});
  $('detAiForm').addEventListener('submit',e=>{e.preventDefault();const p=P5(activeDetailId);if(p)ask($('detAiInput').value,p.realId)});
  for(const id of ['aiInput','detAiInput'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit()}});
