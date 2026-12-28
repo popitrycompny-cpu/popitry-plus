@@ -352,3 +352,21 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
 #catSidebar .chip:first-child .cat-side-image .category-placeholder{visibility:hidden}
 @media(min-width:901px){#catSidebar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}#searchResults>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:156px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:6px 12px;max-width:460px;align-items:start}#searchResults>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:start}#searchResults>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}}
 @media(max-width:900px){#catSidebar{display:flex!important;flex-direction:row!important;overflow-x:auto!important;scrollbar-width:none}#catSidebar .chip{flex:0 0 76px!important;width:76px!important;height:84px!important}#view-categories .split>.surface:first-child{padding:10px}}
+
+/* Reference contains 3D/camera controls, but no verified production model/AR
+   service. Keep discoverable capabilities honest and disabled, no camera use. */
+.detail-media-capabilities{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.detail-media-capabilities button:disabled{opacity:.65;cursor:not-allowed}
+.detail-media-capabilities small{font-size:11px;line-height:1.35;color:var(--muted)}
+@media(max-width:900px){
+ #widgetSection #hf{gap:10px}
+ #widgetSection #hf .feed-widget{min-height:82px;border-radius:19px;font-size:16px;padding:12px 42px 12px 13px;gap:4px}
+ #widgetSection #hf .tall{height:clamp(210px,68vw,320px);border-radius:20px}
+ #widgetSection #hf .mos{grid-template-rows:clamp(95px,29vw,140px) clamp(95px,29vw,140px)}
+ #widgetSection #hf .mos[data-count="1"]{grid-template-rows:180px}
+ #widgetSection #hf .mos[data-count="2"]{grid-template-rows:160px}
+ #widgetSection #hf .mos .feed-photo{border-radius:17px}
+ #widgetSection #hf .feed-caption{font-size:12px;padding:25px 8px 8px}
+ #widgetSection #hf .feed-caption b{font-size:15px}
+ #widgetSection #hf .rail>*{flex-basis:140px}
+}
