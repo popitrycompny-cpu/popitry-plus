@@ -1,3 +1,24 @@
+/* Mobile-only source collage and category photo strip; preserve desktop source tokens and original navigation. */
+@media(max-width:900px){
+ #homeCats{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none;padding:3px}
+ #homeCats .cat-card{position:relative;flex:0 0 92px;height:112px;border:0;border-radius:16px;overflow:hidden;padding:0;background:var(--card-img);display:block;text-align:left}
+ #homeCats .cat-thumb,#homeCats .cat-thumb img{height:100%;width:100%;border-radius:0;object-fit:cover}
+ #homeCats .cat-card>div:last-child{position:absolute;inset:auto 0 0;padding:20px 5px 6px;background:linear-gradient(transparent,rgba(0,0,0,.83));color:white;pointer-events:none}
+ #homeCats .cat-name{color:white;font-size:11px;line-height:1.18;text-shadow:0 1px 2px #000}
+ #homeCats .cat-count{display:none}
+ #accMenu{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible!important;gap:4px}
+ #accMenu .acc-nav-item{width:100%;min-width:0;justify-content:flex-start}
+ #catSidebar{display:flex!important;overflow-x:auto!important;scrollbar-width:none;gap:10px;padding:3px}
+ #catSidebar>*{flex:0 0 auto;width:auto!important;white-space:nowrap}
+ #view-categories .split{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:820px){.dock-pill{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}.dock-ai-orb{justify-self:center}}
+@media(max-width:620px){
+ #homeCats .cat-card{flex-basis:77px;height:92px;border-radius:14px}
+ #homeCats .cat-card>div:last-child{padding:18px 4px 5px;text-align:center}
+ #homeCats .cat-name{font-size:10px}
+ .prod-title,.acc-nav-item{overflow-wrap:anywhere}
+}
 /* The reference stylesheet is byte-for-byte preserved inline. These scoped
    integration rules only support loading, real data wrapping, controls, and
    explicitly configured optional widgets absent from the supplied reference. */
@@ -250,4 +271,112 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
   .detail-purchase{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 39px 39px;gap:4px!important}
   .detail-purchase>button{font-size:11.5px}
   .reel-rail{right:6px}
+}
+/* Original v8 mixed feed, scoped to the confirmed source/configured section.
+   A normal tablet/phone has one content stream, not two product grids. */
+#widgetSection #hf{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+#widgetSection .sec-head{margin-top:18px}
+#widgetSection #hf .mos{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:140px 140px;gap:8px}
+#widgetSection #hf .mos[data-count="1"]{grid-template-columns:1fr;grid-template-rows:220px}
+#widgetSection #hf .mos[data-count="2"]{grid-template-columns:1fr 1fr;grid-template-rows:200px}
+#widgetSection #hf .mos[data-count="3"]>:first-child{grid-row:1/3}
+#widgetSection #hf .mos .feed-photo,#widgetSection #hf .tall{position:relative;min-width:0;overflow:hidden;border:0;border-radius:22px;background:var(--card-img);padding:0;text-align:left;color:#fff}
+#widgetSection #hf .feed-photo{cursor:pointer;display:block;width:100%;height:100%}
+#widgetSection #hf .feed-photo img{width:100%;height:100%;display:block;object-fit:cover}
+#widgetSection #hf .feed-caption{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000d);padding:30px 10px 10px;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#widgetSection #hf .feed-caption b{display:block;font-size:16px;margin-top:4px}
+#widgetSection #hf .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#widgetSection #hf .tall{height:360px;border-radius:28px}
+#widgetSection #hf .gl{left:10px;right:10px;bottom:10px;padding:11px 12px;border-radius:20px;background:rgba(20,20,24,.8);color:#fff;backdrop-filter:blur(16px)}
+#widgetSection #hf .gl span{min-width:0;flex:1;font-size:12px;overflow-wrap:anywhere}
+#widgetSection #hf .gl b{display:block;font-size:16px}
+#widgetSection #hf .gl button{flex:none;border:0;border-radius:99px;background:#fff;color:#111;padding:9px 13px;font-weight:700;cursor:pointer}
+#widgetSection #hf .rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;scrollbar-width:thin}
+#widgetSection #hf .rail>*{flex:0 0 156px;scroll-snap-align:start}
+#widgetSection #hf .feed-widget{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:110px;gap:6px;border-radius:24px;padding:16px 48px 16px 16px;text-align:left;font-size:19px;font-weight:700;overflow-wrap:anywhere;background:#1d1d1f;color:#fff}
+#widgetSection #hf .feed-widget small{font-size:12px;font-weight:400;opacity:.88}
+#widgetSection #hf .feed-arrow{position:absolute;right:17px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1}
+#widgetSection #hf .feed-orders{background:#0a63d8}
+#widgetSection #hf .feed-coupons{background:linear-gradient(120deg,#c65000,#9e1a52)}
+#widgetSection #hf .feed-reels{background:linear-gradient(120deg,#6e3ff3,#1265ad)}
+#widgetSection #hf .feed-cart{background:#12452b}
+#widgetSection #hf .feed-deals{background:#8d1420}
+@media(min-width:901px){
+ #widgetSection[data-mode="source"]{display:none!important}
+ #widgetSection[data-mode="configured"] #hf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ #view-home.source-feed-no-hero .hero-bento{display:none!important}
+ #view-home.source-feed-ready #featuredHeading,#view-home.source-feed-ready #featuredMood,#view-home.source-feed-ready #homeProducts,#view-home.source-feed-ready #recentWrap{display:none!important}
+ #view-home.source-feed-ready .cmd-wrap{margin-top:0}
+ #view-home #widgetSection{max-width:540px;margin:0 auto}
+ #widgetSection #hf .mos{grid-template-rows:clamp(110px,34vw,170px) clamp(110px,34vw,170px)}
+ #widgetSection #hf .mos[data-count="1"]{grid-template-rows:220px}
+ #widgetSection #hf .mos[data-count="2"]{grid-template-rows:200px}
+ #widgetSection #hf .tall{height:clamp(260px,85vw,360px)}
+}
+
+/* Desktop: all five dock destinations have a top-menu or account equivalent.
+   Keep navigation on mobile; prevent duplicate fixed controls and obscured cards. */
+@media(min-width:901px){
+ .bottom-dock-wrap{display:none!important}
+ .app{padding-bottom:24px}
+ #compareBar,.toast{bottom:18px!important}
+ .hero-bento{align-items:start}
+ .hero-side-col{align-self:start;min-width:0}
+ .hero-deal-card{flex:none!important;min-height:0;align-content:center;grid-template-columns:88px minmax(0,1fr);padding:14px;gap:12px}
+ .hero-deal-img{width:88px;height:88px}
+ .hero-ai-mini{min-height:56px}
+ #searchResults{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:12px}
+ #searchResults .prod-title{font-size:14px;line-height:1.36;display:block;white-space:normal;overflow-wrap:anywhere;height:auto;max-height:none;-webkit-line-clamp:unset}
+ #view-detail .detail-hero{align-items:start}
+ #view-detail .gallery-big{height:clamp(240px,30vw,365px);background:var(--bg-elevated)}
+ #view-detail .detail-summary{justify-content:flex-start!important;gap:8px}
+ #view-detail .detail-facts{display:contents}
+ #view-detail .detail-variant-label:has(+.swatches:empty),#view-detail .swatches:empty{display:none}
+ #barQuantity{order:1}
+ .detail-purchase{order:2}
+ #detShipping{order:3;margin:4px 0}
+ .detail-summary .price-hist-card{order:4;margin:4px 0 0}
+ #detAiLog,#aiChatLog{min-height:0}
+}
+
+/* Latest ZIP reference: Sana Özel label, real photo category tiles and
+   compact category navigation. Keep every original data-view destination. */
+#catSidebar .chip{position:relative;display:block;padding:0!important;overflow:hidden;min-width:0;border-radius:14px;text-align:center!important;border:1px solid var(--hairline);height:88px}
+#catSidebar .cat-side-image{position:absolute;inset:0;display:block;background:var(--card-img)}
+#catSidebar .cat-side-image img{width:100%;height:100%;object-fit:cover;display:block}
+#catSidebar .cat-side-label{position:absolute;left:0;right:0;bottom:0;color:#fff;background:linear-gradient(transparent,#000c);padding:16px 6px 5px;font-size:11px;line-height:1.23;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+#catSidebar .chip.active{outline:2px solid var(--ink);outline-offset:-2px}
+#catSidebar .chip:first-child .cat-side-image{background:var(--ink)}
+#catSidebar .chip:first-child .cat-side-image .category-placeholder{visibility:hidden}
+@media(min-width:901px){#catSidebar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}#searchResults>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:156px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:6px 12px;max-width:460px;align-items:start}#searchResults>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:start}#searchResults>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}}
+@media(max-width:900px){#catSidebar{display:flex!important;flex-direction:row!important;overflow-x:auto!important;scrollbar-width:none}#catSidebar .chip{flex:0 0 76px!important;width:76px!important;height:84px!important}#view-categories .split>.surface:first-child{padding:10px}}
+
+/* Reference contains 3D/camera controls, but no verified production model/AR
+   service. Keep discoverable capabilities honest and disabled, no camera use. */
+.detail-media-capabilities{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.detail-media-capabilities button:disabled{opacity:.65;cursor:not-allowed}
+.detail-media-capabilities small{font-size:11px;line-height:1.35;color:var(--muted)}
+@media(max-width:900px){
+ #widgetSection #hf{gap:10px}
+ #widgetSection #hf .feed-widget{min-height:82px;border-radius:19px;font-size:16px;padding:12px 42px 12px 13px;gap:4px}
+ #widgetSection #hf .tall{height:clamp(210px,68vw,320px);border-radius:20px}
+ #widgetSection #hf .mos{grid-template-rows:clamp(95px,29vw,140px) clamp(95px,29vw,140px)}
+ #widgetSection #hf .mos[data-count="1"]{grid-template-rows:180px}
+ #widgetSection #hf .mos[data-count="2"]{grid-template-rows:160px}
+ #widgetSection #hf .mos .feed-photo{border-radius:17px}
+ #widgetSection #hf .feed-caption{font-size:12px;padding:25px 8px 8px}
+ #widgetSection #hf .feed-caption b{font-size:15px}
+ #widgetSection #hf .rail>*{flex-basis:140px}
+}
+
+/* Final accepted-direction refinement: keep action labels legible without a
+   stretched CTA next to the hero/widget. Existing click destinations remain. */
+.hero-deal-card .btn-primary{width:auto!important;min-height:36px;max-width:100%;padding:7px 14px;justify-self:start;align-self:center}
+#widgetSection #hf .feed-arrow{font-size:19px;right:13px}
+#widgetSection #hf .gl button{min-height:36px;padding:6px 11px;max-width:100%}
+@media(max-width:640px){
+ .hero-deal-card .btn-primary{min-height:34px;padding:6px 11px}
+ #widgetSection #hf .gl button{min-height:36px;padding:6px 10px}
 }

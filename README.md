@@ -1,6 +1,10 @@
 # Popitry+
 
-Müşteri mağazası https://popitrycompny-cpu.github.io/popitry-plus/
+**Canlı müşteri mağazası (Cloudflare Workers):** https://popitry-plus.popitrycompny.workers.dev/
+
+Mercury Admin: https://popitry-mercur-admin.pages.dev/
+
+Eski GitHub Pages adresi: https://popitrycompny-cpu.github.io/popitry-plus/ (tam sürüm eşitliği doğrulanmadı; kanonik adres Cloudflare).
 
 Tek giriş dosyası `index.html`. Yayınlanmış mağaza ayarları, ürünler, kategoriler, mağazalar ve bannerlar Supabase popitry-commerce-api üzerinden okunur. Mercury ile aynı kaynak kullanılır. İkinci yönetim paneli veya yerel müşteri veritabanı yoktur.
 
@@ -8,7 +12,7 @@ Oturum bellekte tutulur. Sayfa yenilenirse yeniden giriş gerekir. Karşılaşt�
 
 Test için Node ile `node --test storefront.test.mjs` çalıştırın. Katalog, filtre, varyant, oturum sınırı ve sepeti doğrulayın. Gerçek müşteri adına deneme siparişi oluşturmayın.
 
-GitHub Pages ana daldaki HTML dosyasını yayınlar. Geri alma için önceki Git sürümünü kullanın. Flutter, Mercury ve Supabase ayrı dağıtımlardır.
+Cloudflare Workers kanonik mağazayı yayınlar. Geri alma için önceki Git sürümünü kullanın. Flutter, Mercury ve Supabase ayrı dağıtımlardır.
 
 
 ## İzole 28 Aralık geliştirmesi
@@ -18,7 +22,18 @@ Tek arama ekranı ürün, kategori ve mağaza sonuçlarını sunar. Orijinal üs
 Cloudflare Worker `/api/ai/chat` aynı origin üzerindedir; mevcut commerce API'deki müşteri oturumu doğrulanır. Sağlayıcı, Cloudflare Workers AI Llama 3.3 70B'dir; herhangi bir model anahtarı frontend'e veya GitHub'a konmaz. Girdi/çıktı boyutları ve Cloudflare konum bazlı oran sınırı uygulanır. Model yalnızca kamuya açık katalog verisi ve kullanıcının sohbet içeriğiyle çalışır; ürün kartları gerçek katalog kimlikleri ve stok/bütçe üzerinden doğrulanır. Modelin metinsel çıkarımları hata içerebilir; ürün kartları ve satıcı bilgileri esas alınmalıdır. Sohbet, ürün başına ayrı tutularak oturum belleğinde saklanır, çıkışta silinir. Hesaplar arası kalıcı sohbet ve kanıtlanmamış kargo/garanti bilgisi desteklenmez. Sağlayıcıya ulaşılamazsa yeniden deneme mesajı gösterilir; yapay yanıt veya yerel demo katalog kullanılmaz.
 
 ### Yayın ve doğrulama
-- `node --test storefront.test.mjs post-deployment-smoke.test.mjs`: arayüz sözleşmeleri + Worker sağlayıcı sınırı ve güvenlik testleri (izole model test double).
+- `node --test storefront.test.mjs worker.test.mjs post-deployment-smoke.test.mjs`: arayüz sözleşmeleri + Worker sağlayıcı sınırı ve güvenlik testleri (izole model test double).
 - `node --test public-smoke.mjs`: yalnızca mevcut üretim API'sine salt-okunur kontroller.
 - `node responsive-smoke.cjs`: Playwright/Chromium bulunan ortamda gerçek kamuya açık katalog verisi + izole oturum/sepet/AI yanıtı testleri; gerçek müşteriye veya ödeme sistemine yazma yok.
 - Cloudflare yapılandırması bu dalda hazırlanmıştır; üretim Worker'ını değiştirme/deploy etme bu dalın onayı ve gerçek model smoke testi sonrasına bırakılmalıdır. AI binding ve rate-limit namespace hesabın Cloudflare dashboard'ında doğrulanmalı; AI çağrıları kullanım ücretine tabi olabilir. Mevcut Worker'ın geri alma sürümünü kaydet, önizleme/staging üzerinde yetkili test müşteri oturumuyla gerçek model çağrısını doğrula, ardından kodu onaylı şekilde yayınla. GitHub Pages statik yayınında AI uç noktası çalışmaz; Cloudflare hedeflenir.
+
+### Yayın kapsamı
+Bu dal yalnızca kullanıcı tarafından onaylanan görsel düzenlemeleri içerir. Üretimdeki mevcut API yönlendirmesi, kimlik doğrulama, sepet/sipariş işlevleri ve AI Worker aynen korunur. #18 ayrı entegrasyon adayı, henüz gerçek staging oturum doğrulaması gerektiren güvenlik ve ortam ayırma geliştirmelerini taşır. Bu görsel dal yeni AI sağlayıcısını etkinleştirmez ve gerçek AI çağrısı yapmaz. Varsayılan keşif akışında sipariş/sepet widget'ları genel gezinme kısayollarıdır; kişisel tutarlar/siparişler mevcut oturum ekranında gösterilir. Mevcut özel widget yapılandırması değişmez.
+
+### Referans ve görsel kapsam (28 Aralık)
+- Önceki kabul edilen masaüstü referansı: `popitry_ak_ll_al_veri.html`, tam SHA-256 `7516d8e2197a5e18c34475679ca52a7c36d73e41ffd34482505c1d6b33e36481`; 59.250 karakterlik inline CSS SHA-256 `d09b971d989c707fe13fb3c0ed020498c0e1f713e88042d88762817ee5c539b9`. Aday bu inline CSS ve 28 SVG kaynak varlığını korur.
+- En son gönderilen `popitry_yerel.zip` içindeki `popitry_yerel.html`, 513.995 byte, tam SHA-256 `eaf967b416fb9f00cde8099bd5905780e6b2a7eb462176d9257f733d39b0cf4f`; 123.217 karakterlik inline CSS SHA-256 `e05c5a075ac8d00e8846bf47734954f854256a52a4feb32b76821af275028586`, 42 SVG. Farklı kaynaktır; birebir piksel veya tüm SVG uyumu doğrulanmadı.
+- Menüde Sana Özel, mevcut reel/ürün akışı yönlendirmelerini korur. Ana sayfa mobil mozaik ve kategori fotoğraf stili, gerçek katalogla ve okunabilir kompakt boyutlarla uyarlanır; açık Mercury widget sırası önceliklidir. Masaüstünde tüm gezinme amacı üst menüde bulunur; çifte sabit dock kaldırılır. Son ZIP'in tüm CSS kuralları (bazıları aynı seçiciyi çakışan biçimde tanımlar) aynen taşınmadı.
+- Tek arama; ürün, mağaza, kategori ve AI yönlendirme gerçek uçlarla ayrılır. Son ZIP'in ayrı chat benzeri arama yerleşimi ve dekoratif/demo yanıtları aynen aktarılmadı. Ürün detayındaki 3D/kamera düğmeleri görünür fakat **devre dışı**: gerçek GLB/USDZ, cihaz uyumu ve güvenli kamera/AR altyapısı doğrulanmadı. Yerel demo modeller, sahte tahminler veya gerçek kamera açılması yoktur.
+- Ürün fotoğrafı/marka uyuşmazlığı gerçek katalog verisi ve satıcının yetkili görsel güncellemesiyle düzeltilmeli; değiştirilmedi. Gerçek AI sağlayıcı, staging oturum, gerçek ödeme ve native Flutter düzenleyici bu adayda doğrulanmış sayılmaz.
+- HTML'de CSS ve runtime için `?v=` öneki ilgili dosyanın SHA-256 ilk 12 karakteridir; içerik değişince yeniden hesaplanır. CI, HTML'deki tam referans ve gerçek varlık SHA eşleşmesini doğrular; yayın sonrası smoke sürümlü URL'leri okur. 
