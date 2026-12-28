@@ -214,3 +214,30 @@ body.source-overlay:has(#ai2.open) .bottom-dock-wrap{display:none!important}
 #view-search #searchFilters select{min-width:0;border-radius:12px;border:1px solid var(--hairline);padding:9px;background:var(--bg-elevated);color:var(--ink)}
 #view-search #searchFilters label{display:flex;align-items:center;gap:6px;font-size:13px}
 @media(min-width:901px){#view-home .hero-deal-card .btn-primary{width:auto!important;max-width:150px!important;min-width:0!important;align-self:flex-start;padding-inline:16px!important}#view-home #featuredHeading:not([hidden]){display:flex!important}}
+
+/* Source's AI analysis visual card; actual authenticated conversation, not a decorative match score. */
+#detAiCard.ai-det-card{min-width:0;padding:16px}
+#detAiCard .ai-det-head{flex-wrap:wrap}
+#detAiCard .ai-det-title{font-size:15px;font-weight:700;margin:0}
+#detAiCard .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#detAiCard .chat-tools span{font-size:12px;color:var(--muted)}
+#detAiCard #detAiLog{display:flex;flex-direction:column;gap:8px;max-height:320px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px}
+#detAiCard #detAiLog .bubble{max-width:84%;padding:10px 12px;border-radius:16px;overflow-wrap:anywhere}
+#detAiCard #detAiLog .bubble.ai{background:var(--bg-elevated);align-self:flex-start}
+#detAiCard #detAiLog .bubble.user{background:var(--ink);color:var(--accent-ink);align-self:flex-end}
+#detAiCard .chat-composer{display:flex;gap:8px;align-items:flex-end;border:1px solid var(--hairline-strong);border-radius:18px;padding:7px;background:var(--bg-elevated)}
+#detAiCard .chat-composer textarea{flex:1;min-width:0;min-height:44px;max-height:100px;resize:vertical;padding:9px;border:0;outline:none;background:transparent;color:var(--ink);font:inherit}
+#detAiCard .chat-composer:focus-within{box-shadow:0 0 0 2px var(--violet)}
+#detAiCard .chat-composer button{min-height:40px;flex:0 0 auto}
+#detAiCard .chat-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;max-width:760px}
+#detAiCard .chat-products .prod-card,#ai2 #aiBoard .prod-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:4px 10px;min-width:0;padding:8px;max-width:420px}
+#detAiCard .chat-products .prod-card .prod-img,#ai2 #aiBoard .prod-card .prod-img{grid-column:1;grid-row:1/5;width:100%;height:100%;max-height:116px;min-height:88px;aspect-ratio:auto}
+#detAiCard .chat-products .prod-card :is(.prod-store,.prod-title,.prod-meta,.prod-foot),#ai2 #aiBoard .prod-card :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;margin:0;min-width:0;overflow-wrap:anywhere}
+#detAiCard .chat-products .prod-card .prod-title,#ai2 #aiBoard .prod-card .prod-title{min-height:0}
+#detAiCard .chat-products .prod-card .prod-img img,#ai2 #aiBoard .prod-card .prod-img img{object-fit:cover;width:100%;height:100%}
+#detAiCard .chat-products .prod-card .prod-foot,#ai2 #aiBoard .prod-card .prod-foot{flex-wrap:wrap;gap:4px}
+#ai2 #aiBoard .prod-card:only-child{grid-column:1/-1;width:100%}
+#view-search #searchResults>.prod-card:only-child{grid-column:auto;max-width:none}
+#view-search #searchFilters{align-items:center}
+#view-search #searchFilters select{width:auto;max-width:220px}
+@media(max-width:480px){#detAiCard .chat-products .prod-card,#ai2 #aiBoard .prod-card{grid-template-columns:82px minmax(0,1fr)}#detAiCard .chat-composer textarea{font-size:13px}}

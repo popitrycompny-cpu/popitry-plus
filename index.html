@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./integration.css?v=d8d556c8f723"></head>
+<link rel="stylesheet" href="./integration.css?v=d4e238d16be5"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2808,11 +2808,11 @@
   <!-- VIEW 4: SEARCH -->
   <section id="view-search" class="view">
     <div id="view-find"><div class="v11-search-hero"><div class="v11-search-top"><div><span class="v11-search-pill">✦ Akıllı Arama</span><h1 class="v11-search-title">Ürün Ara</h1><p class="v11-search-sub">İsim, kategori, mağaza veya <strong>₺2.000 altı</strong> yazarak ara</p></div><button type="button" class="v11-back-btn" onclick="go('home')">← Keşfet'e Dön</button></div><div class="v11-search-box"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg><input type="search" autocomplete="off" id="searchInput" aria-label="Ürün, mağaza veya kategori ara" placeholder="Örn: kulaklık, deri ceket, ₺2.000 altı..." onkeydown="if(event.key==='Enter') runSmartSearch(this.value)" class="fin">
-          </div><div class="v11-search-chips"><span class="v11-chip-lbl">Popüler:</span><button type="button" class="chip" onclick="runSmartSearch('Kulaklık')">Kulaklık</button><button type="button" class="chip" onclick="runSmartSearch('Saat')">Saat</button><button type="button" class="chip" onclick="runSmartSearch('Ceket')">Ceket</button><button type="button" class="chip" onclick="runSmartSearch('₺2.000 altı')">₺2.000 altı</button><button type="button" class="chip" onclick="go('ai')">✦ AI'a Sor</button></div></div><div class="search-tabs" role="group" aria-label="Arama türü">
+          </div><div class="v11-search-chips"><span class="v11-chip-lbl">Popüler:</span><button type="button" class="chip" onclick="runSmartSearch('Kulaklık')">Kulaklık</button><button type="button" class="chip" onclick="runSmartSearch('Saat')">Saat</button><button type="button" class="chip" onclick="runSmartSearch('Ceket')">Ceket</button><button type="button" class="chip" onclick="runSmartSearch('₺2.000 altı')">₺2.000 altı</button><button type="button" class="chip" onclick="go('ai');document.getElementById('aiInput').value=document.getElementById('searchInput').value;document.getElementById('aiInput').focus()">✦ AI'a Sor</button></div></div><div class="search-tabs" role="group" aria-label="Arama türü">
           <button class="chip active" data-search-mode="products" aria-pressed="true" onclick="setSearchMode('products')">Ürünler</button>
           <button class="chip" data-search-mode="stores" aria-pressed="false" onclick="setSearchMode('stores')">Mağazalar</button>
           <button class="chip" data-search-mode="categories" aria-pressed="false" onclick="setSearchMode('categories')">Kategoriler</button>
-          <button class="chip" onclick="go('ai');document.getElementById('aiInput').value=document.getElementById('searchInput').value;document.getElementById('aiInput').focus()">AI'a sor</button>
+          
         </div>
         <div id="searchFilters"><label><input id="searchInStock" type="checkbox" onchange="find(document.getElementById('searchInput').value)"> Stokta olanlar</label><select class="field-input" aria-label="Sırala" id="searchSort" onchange="find(document.getElementById('searchInput').value)"><option value="">İlgililik</option><option value="low">En düşük fiyat</option><option value="high">En yüksek fiyat</option><option value="rating">En yüksek puan</option></select></div>
         <p id="searchUserBubble" hidden></p><p id="searchAiBubble" role="status"></p><h2 id="finh" class="v11-search-count"><span id="searchCount"></span></h2><div id="finr"><div class="prod-grid-3" id="searchResults"></div>
@@ -2896,8 +2896,8 @@
       </div>
     </div>
 
-    <section id="detAiCard" class="surface detail-ai">
-      <div class="chat-heading"><h2>Popitry AI · Bu ürün hakkında</h2><div class="chat-tools"><span id="detAiStatus" role="status"></span><button class="btn-secondary btn-sm" type="button" onclick="loginForChat(P5(activeDetailId)?.realId)">Giriş yap</button><button class="btn-secondary btn-sm" type="button" onclick="clearChat(P5(activeDetailId)?.realId)">Temizle</button></div></div>
+    <section id="detAiCard" class="surface detail-ai ai-det-card">
+      <div class="chat-heading ai-det-head"><h2 class="ai-det-title">✦ Popitry AI · Bu ürün hakkında</h2><div class="chat-tools"><span id="detAiStatus" role="status"></span><button class="btn-secondary btn-sm" type="button" onclick="loginForChat(P5(activeDetailId)?.realId)">Giriş yap</button><button class="btn-secondary btn-sm" type="button" onclick="clearChat(P5(activeDetailId)?.realId)">Temizle</button></div></div>
       <div id="detAiLog" class="chat-log" role="log" aria-live="polite"></div>
       <div class="search-tabs"><button type="button" class="chip" onclick="ask('Bu ürünün özellikleri neler?',P5(activeDetailId)?.realId)">Özellikleri</button><button type="button" class="chip" onclick="ask('Fiyatı ve alternatifleri nasıl?',P5(activeDetailId)?.realId)">Fiyat ve alternatifler</button><button type="button" class="chip" onclick="ask('Kargo ve iade hakkında doğrulanmış bilgi var mı?',P5(activeDetailId)?.realId)">Kargo ve iade</button></div>
       <form id="detAiForm" class="chat-composer"><textarea id="detAiInput" rows="2" maxlength="2000" placeholder="Bu ürün hakkında AI'a yaz..." aria-label="Ürün hakkında AI mesajı" required></textarea><button type="submit" class="btn-primary">Gönder</button></form>
