@@ -1,3 +1,4 @@
+import './worker.test.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -218,7 +219,7 @@ test('Notification rendering differentiates guest, unavailable, fresh empty and 
 });
 
 function isolatedCatalogSearch(){
- const source=script.slice(script.indexOf('function parseCatalogBudget'),script.indexOf('function ask(q)'));
+ const source=script.slice(script.indexOf('function parseCatalogBudget'),script.indexOf('let galleryIndex=0'));
  const normalize=script.split('\n').find(line=>line.startsWith('const norm='));
  return vm.runInNewContext(normalize+'\n'+source+'\nsearchCatalogPrompt')
 }
@@ -260,3 +261,4 @@ test('catalog assistant Turkish budgets are parsed without converting decimals t
  assert.equal(search(products,'1.000,50 TL altı').max,1000.5);
  assert.match(script,/Ürün başına katalog fiyatı en fazla/);
 });
+

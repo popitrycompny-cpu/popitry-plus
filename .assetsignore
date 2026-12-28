@@ -11,3 +11,7 @@ responsive-smoke.cjs
 design-source.sha256
 
 post-deployment-smoke.mjs
+
+
+worker.mjs
+.git/
