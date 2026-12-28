@@ -1272,6 +1272,7 @@
 
 </style>
 <link rel="stylesheet" href="./integration.css?v=37b22d6c564d">
+<link rel="stylesheet" href="seller-workspace.css?v=20261228-seller1">
 </head>
 <body class="static">
 <div id="scrollProg"></div>
@@ -1729,8 +1730,12 @@
             <span class="acc-nav-left"><span class="acc-ic" style="background:#ff2d55;"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"/></svg></span>Koleksiyon</span>
             <span class="acc-count" id="accFavCount">0</span>
           </button>
+          <button class="acc-nav-item" data-tab="seller-workspace" onclick="PopitrySellerWorkspace.open()">
+            <span class="acc-nav-left"><span class="acc-ic" style="background:#af52de;"><span aria-hidden="true">▣</span></span>Mağazam · İç panel</span>
+            <span class="acc-count">Aç</span>
+          </button>
           <button class="acc-nav-item" data-tab="seller" onclick="setAccTab('seller')">
-            <span class="acc-nav-left"><span class="acc-ic" style="background:#af52de;"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Mağazam</span>
+            <span class="acc-nav-left"><span class="acc-ic" style="background:#af52de;"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Mağazam · Ayrı panel</span>
             <span class="acc-count">Yönet</span>
           </button>
           <button class="acc-nav-item" data-tab="settings" onclick="setAccTab('settings')">
@@ -1822,6 +1827,7 @@
 </div>
 
 <div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
+<script src="seller-workspace.js?v=20261228-seller1" defer></script>
 <script src="storefront-runtime.js?v=9bf853a74d81" defer></script>
 </body>
 </html>

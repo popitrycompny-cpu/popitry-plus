@@ -1,6 +1,6 @@
 /* Real public data, isolated browser routes for writes. Never sends any customer/order/payment mutation to production. */
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
-const path=require('path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),runtime=fs.readFileSync(path.join(__dirname,'storefront-runtime.js'),'utf8'),responsive=fs.readFileSync(path.join(__dirname,'integration.css'),'utf8');
+const path=require('path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),runtime=fs.readFileSync(path.join(__dirname,'storefront-runtime.js'),'utf8'),responsive=fs.readFileSync(path.join(__dirname,'integration.css'),'utf8'),sellerJs=fs.readFileSync(path.join(__dirname,'seller-workspace.js'),'utf8'),sellerCss=fs.readFileSync(path.join(__dirname,'seller-workspace.css'),'utf8');
 const base='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 const stagingBase='https://nzgghluxbfxcvzbfwjfk.supabase.co/functions/v1/popitry-commerce-api/api/';
 const publicPaths=['settings/public','products/public?limit=100&page=1','categories/home','stores/public','banners/active','products/trending?limit=30','products/recommendations?limit=6','payments/methods'];
@@ -13,6 +13,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
  for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
   const ctx=await browser.newContext({viewport:{width,height:({320:568,375:667,390:844,430:932,768:1024})[width]||900},reducedMotion:'reduce'});
+  const embeddedSeller={id:'isolated-seller',name:'Isolated Seller',role:'seller',sellerStatus:'approved',status:'active',isActive:true,isBanned:false},embeddedStores=[{id:'isolated-store',ownerId:'isolated-seller',name:'Fixture Store',status:'active'}],embeddedProducts=[];let embeddedPosts=0;
   let aiCalls=[],aiFailure=false;let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
   let failPrivate=new Set(),expireWallet=false,slowAddresses=false,rejectCartAdd=false;
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
@@ -23,13 +24,25 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
     if(aiFailure)return r.fulfill({status:503,json:{success:false,message:'AI test ortamında erişilemiyor.'}});
     return r.fulfill({json:{success:true,source:'workers-ai',answer:'Test modeli: yalnızca doğrulanmış ürün bilgisi.',productIds:[target.id,'invalid-id']}});
    }
-   return r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
+   return r.request().url().includes('/seller-workspace.js')?r.fulfill({contentType:'text/javascript',body:sellerJs}):r.request().url().includes('/seller-workspace.css')?r.fulfill({contentType:'text/css',body:sellerCss}):r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
   });
   await ctx.route(stagingBase+'**',async r=>{
    const req=r.request(),method=req.method(),k=req.url().slice(stagingBase.length),headers=req.headers();
    if(k==='settings/public')return r.fulfill({json:settings});
    if(data[k])return r.fulfill({json:data[k]});
    if(method==='GET'&&(k.startsWith('reviews/product/')||k.startsWith('questions/product/'))){if(k.startsWith('reviews/'))reviewReads++;else questions++;return r.fulfill({json:await read(k)})}
+   if(k==='auth/login'&&method==='POST'&&req.postDataJSON().scope==='seller'){return r.fulfill({json:{success:true,token:'isolated-seller-token',user:embeddedSeller}})}
+   if(k==='categories'&&method==='GET')return r.fulfill({json:{success:true,categories:[{id:'isolated-category',name:'Isolated Category'}]}});
+   if(headers.authorization==='Bearer isolated-seller-token'){
+    if(k==='auth/profile'&&method==='GET')return r.fulfill({json:{success:true,user:embeddedSeller}});
+    if(k==='auth/logout'&&method==='POST')return r.fulfill({json:{success:true}});
+    if(k==='seller/dashboard'&&method==='GET')return r.fulfill({json:{success:true,data:{totalProducts:embeddedProducts.length,activeProducts:0,lowStockProducts:0,totalOrders:0}}});
+    if(k==='stores'&&method==='GET')return r.fulfill({json:{success:true,stores:embeddedStores}});
+    if(k==='seller/products'&&method==='GET')return r.fulfill({json:{success:true,products:embeddedProducts}});
+    if(k==='seller/orders'&&method==='GET')return r.fulfill({json:{success:true,orders:[]}});
+    if(k==='products'&&method==='POST'){const p=req.postDataJSON();assert.equal(p.status,'inactive');assert.equal(p.categoryId,'isolated-category');embeddedPosts++;const saved={id:'isolated-draft',seller_id:'isolated-seller',store_id:'isolated-store',category_id:p.categoryId,name:p.name,price:p.price,stock:{available:p.stock},status:'inactive'};embeddedProducts.push(saved);return r.fulfill({status:201,json:{success:true,data:saved}})}
+    throw Error('Unexpected embedded seller API route '+method+' '+k);
+   }
    if(k==='auth/login'&&method==='POST'){authCalls++;return r.fulfill({json:{success:true,token:'isolated-test-token',user:{id:'isolated-user',name:'Isolated Test',email:'isolated@example.invalid',role}}})}
    if(method==='GET'&&k.startsWith('price-history/')){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(actual.some(p=>p.id===id));return r.fulfill({json:{success:true,source:'recorded_price_observations',productId:id,currency:'TRY',points:[{price:120,observedAt:'2026-12-26T10:00:00Z'},{price:95,observedAt:'2026-12-27T10:00:00Z'}]}})}
    if(method==='GET'&&k.startsWith('store-follows/count/')){const id=decodeURIComponent(k.split('/').at(-1));return r.fulfill({json:{success:true,storeId:id,count:2+(follows.has(id)?1:0)}})}
@@ -101,6 +114,10 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);assert.equal
   if([390,1440].includes(width)){
    const sellerMenu=page.locator('#accMenu [data-tab=seller]');assert.ok(await sellerMenu.isVisible(),'Mağazam visible for guest');assert.match(await sellerMenu.textContent(),/Mağazam/);
    await sellerMenu.click();assert.equal(await page.evaluate(()=>window.__sellerOpened),'https://popitry-seller-web.pages.dev/','guest direct seller panel');assert.equal(await page.evaluate(()=>state.user),null);
+   await page.locator('#accMenu [data-tab=seller-workspace]').click();await page.waitForSelector('#pw-seller-workspace[open]');assert.match(await page.locator('#pw-seller-workspace').innerText(),/Satıcı hesabıyla giriş/);assert.equal(await page.locator('#pw-seller-workspace a').getAttribute('href'),'https://popitry-seller-web.pages.dev/');assert.equal(await page.evaluate(()=>state.user),null);
+   await page.locator('#pw-seller-workspace input[type=email]').fill('isolated-seller@example.invalid');await page.locator('#pw-seller-workspace input[type=password]').fill('fixture-only');await page.locator('#pw-seller-workspace form button[type=submit]').click();await page.locator('#pw-seller-workspace').getByText('Fixture Store · active',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>state.user),null);
+   const draftForm=page.locator('#pw-seller-workspace .pw-seller-product-form');await draftForm.getByLabel('Ürün adı').fill('Isolated Draft');await draftForm.getByLabel('Fiyat (TRY)').fill('12');await draftForm.getByLabel('Stok').fill('3');await draftForm.getByLabel('Kategori').selectOption('isolated-category');await draftForm.locator('button[type=submit]').click();await page.locator('#pw-seller-workspace').getByText('Sunucu ürün kaydı ve sahipliği doğrulandı: Isolated Draft',{exact:true}).waitFor();assert.equal(embeddedPosts,1);assert.equal(await page.evaluate(()=>state.user),null);
+   await page.locator('#pw-seller-workspace button').first().click();assert.equal(await page.locator('#pw-seller-workspace[open]').count(),0);
    role='seller';await page.locator('#accountLogin input[name=email]').fill('isolated@example.invalid');await page.locator('#accountLogin input[name=password]').fill('test-password');await page.locator('#accountLogin button').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('yalnızca müşteri'));assert.equal(await page.evaluate(()=>state.user),null);
    role='customer';await page.locator('#accountLogin button').click();await page.waitForFunction(()=>state.user?.role==='customer'&&privateRead.orders&&privateRead.favorites);assert.equal(await page.evaluate(()=>state.orders.length),0);
    await page.evaluate(()=>setAccTab('orders'));assert.match(await page.locator('#accContent').textContent(),/Henüz gerçek sipariş/);
