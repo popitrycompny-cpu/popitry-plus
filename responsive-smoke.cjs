@@ -1,6 +1,6 @@
 /* Real public data, isolated browser routes for writes. Never sends any customer/order/payment mutation to production. */
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
-const path=require('path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),runtime=fs.readFileSync(path.join(__dirname,'storefront-runtime.js'),'utf8'),responsive=fs.readFileSync(path.join(__dirname,'integration.css'),'utf8');
+const path=require('path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),runtime=fs.readFileSync(path.join(__dirname,'storefront-runtime.js'),'utf8'),responsive=fs.readFileSync(path.join(__dirname,'integration.css'),'utf8'),sellerJs=fs.readFileSync(path.join(__dirname,'seller-workspace.js'),'utf8'),sellerCss=fs.readFileSync(path.join(__dirname,'seller-workspace.css'),'utf8');
 const base='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 const stagingBase='https://nzgghluxbfxcvzbfwjfk.supabase.co/functions/v1/popitry-commerce-api/api/';
 const publicPaths=['settings/public','products/public?limit=100&page=1','categories/home','stores/public','banners/active','products/trending?limit=30','products/recommendations?limit=6','payments/methods'];
@@ -23,7 +23,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
     if(aiFailure)return r.fulfill({status:503,json:{success:false,message:'AI test ortamında erişilemiyor.'}});
     return r.fulfill({json:{success:true,source:'workers-ai',answer:'Test modeli: yalnızca doğrulanmış ürün bilgisi.',productIds:[target.id,'invalid-id']}});
    }
-   return r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
+   return r.request().url().includes('/seller-workspace.js')?r.fulfill({contentType:'text/javascript',body:sellerJs}):r.request().url().includes('/seller-workspace.css')?r.fulfill({contentType:'text/css',body:sellerCss}):r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
   });
   await ctx.route(stagingBase+'**',async r=>{
    const req=r.request(),method=req.method(),k=req.url().slice(stagingBase.length),headers=req.headers();
@@ -101,6 +101,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);assert.equal
   if([390,1440].includes(width)){
    const sellerMenu=page.locator('#accMenu [data-tab=seller]');assert.ok(await sellerMenu.isVisible(),'Mağazam visible for guest');assert.match(await sellerMenu.textContent(),/Mağazam/);
    await sellerMenu.click();assert.equal(await page.evaluate(()=>window.__sellerOpened),'https://popitry-seller-web.pages.dev/','guest direct seller panel');assert.equal(await page.evaluate(()=>state.user),null);
+   await page.locator('#accMenu [data-tab=seller-workspace]').click();await page.waitForSelector('#pw-seller-workspace[open]');assert.match(await page.locator('#pw-seller-workspace').innerText(),/Satıcı hesabıyla giriş/);assert.equal(await page.locator('#pw-seller-workspace a').getAttribute('href'),'https://popitry-seller-web.pages.dev/');assert.equal(await page.evaluate(()=>state.user),null);await page.locator('#pw-seller-workspace button').first().click();assert.equal(await page.locator('#pw-seller-workspace[open]').count(),0);
    role='seller';await page.locator('#accountLogin input[name=email]').fill('isolated@example.invalid');await page.locator('#accountLogin input[name=password]').fill('test-password');await page.locator('#accountLogin button').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('yalnızca müşteri'));assert.equal(await page.evaluate(()=>state.user),null);
    role='customer';await page.locator('#accountLogin button').click();await page.waitForFunction(()=>state.user?.role==='customer'&&privateRead.orders&&privateRead.favorites);assert.equal(await page.evaluate(()=>state.orders.length),0);
    await page.evaluate(()=>setAccTab('orders'));assert.match(await page.locator('#accContent').textContent(),/Henüz gerçek sipariş/);
