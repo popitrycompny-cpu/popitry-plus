@@ -24,7 +24,7 @@ function P5(id){return state.products.find(p=>p.id===Number(id))}
 function productFromServer(id){return state.products.find(p=>p.realId===id)}
 function toast(message){const m=$('accountAuthMessage');if($('accountAuthDialog')?.open&&m)m.textContent=String(message);$('toast').textContent=String(message);$('toast').classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(()=>$('toast').classList.remove('show'),4000)}
 let afterAuth=null,maintenanceNotice=null,authSubmitting=false;
-function clearSession(){window.PopitrySellerWorkspace?.leave();resetSellerAuth();token='';Object.keys(privateRead).forEach(k=>privateRead[k]=false);Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});coupon='';quote=null;resetAllChats();if(currentView==='profile')renderAccount()}
+function clearSession(){if(bridgeAuthKind!==null)closeAuth(true);window.PopitrySellerWorkspace?.leave();resetSellerAuth();token='';Object.keys(privateRead).forEach(k=>privateRead[k]=false);Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});coupon='';quote=null;resetAllChats();if(currentView==='profile')renderAccount()}
 async function request(path,method='GET',body){
  if(preview&&method!=='GET')throw Error('Önizlemede veri değiştirilemez.');
  if(maintenanceNotice&&method!=='GET')throw Error(maintenanceNotice.message);
@@ -215,6 +215,7 @@ function bindDiscoveryHistory(){
  });
 }
 function showView(view){
+ if(view!=='profile'&&bridgeAuthKind!==null)closeAuth();
  if(view!=='profile')resetSellerAuth();
  if(view!=='profile'&&location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);
  if(view!=='search'&&$('searchFilters')?.open)toggleSearchFilters(false);if(view!=='reels')pauseReelMedia();if(view!=='profile'&&window.PopitrySellerWorkspace)PopitrySellerWorkspace.suspend();
@@ -707,7 +708,7 @@ async function confirmCheckout(){if(!requireAuth(null))return;await task(async()
   try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
  }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
  })}
-function setAccTab(tab){if(tab==='seller'){if(preview||new URLSearchParams(location.search).get('preview')==='mercury'||location.origin!=='https://popitry-plus.popitrycompny.workers.dev'){toast('Görsel önizlemede satıcı paneli açılmaz.');return;}if(authSubmitting||!closeAuth())return;window.PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'),state.settings.commerce?.sellerRegistrationEnabled!==false);if(location.hash!=='#magazam')history.replaceState(null,'','#magazam');enterSellerAuth('login');return;}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.suspend();resetSellerAuth();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);if(!state.user&&tab!=='overview'){requireAuth(()=>setAccTab(tab));return;}activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
+function setAccTab(tab){if(tab==='seller'){if(bridgeFeature())return showBridgeSellerAuth('login');if(preview||new URLSearchParams(location.search).get('preview')==='mercury'||location.origin!=='https://popitry-plus.popitrycompny.workers.dev'){toast('Görsel önizlemede satıcı paneli açılmaz.');return;}if(authSubmitting||!closeAuth())return;window.PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'),state.settings.commerce?.sellerRegistrationEnabled!==false);if(location.hash!=='#magazam')history.replaceState(null,'','#magazam');enterSellerAuth('login');return;}if(bridgeAuthKind!==null)closeAuth();if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.suspend();resetSellerAuth();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);if(!state.user&&tab!=='overview'){requireAuth(()=>setAccTab(tab));return;}activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function accountAuthPayload(kind,raw){
  const data=raw||{},email=String(data.email||'').trim().toLowerCase(),password=String(data.password||'');
@@ -735,7 +736,7 @@ function toggleAccountPassword(button){
  const field=button.closest('.pw-auth-input-wrap')?.querySelector('input');if(!field)return;const visible=field.type==='password';field.type=visible?'text':'password';button.setAttribute('aria-pressed',String(visible));button.setAttribute('aria-label',field.getAttribute('aria-label')+(visible?' gizle':' göster'));
 }
 function accountAuthMarkup(kind='login',role='customer'){
- const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset',login=!register&&!forgot&&!reset,sellerClosed=state.settings.commerce?.sellerRegistrationEnabled===false;
+ const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset',login=!register&&!forgot&&!reset,sellerClosed=bridgeFeature()?!sellerRegistrationAllowed():state.settings.commerce?.sellerRegistrationEnabled===false;
  const heading=login?'Mağazanı yönetmek ve alışverişe devam etmek için giriş yap.':register?'Hesabını oluştur ve hemen başlayalım.':forgot?'Şifreni sıfırlamak için e-posta adresini gir.':'E-postana ulaşan kodla yeni şifreni belirle.';
  const email=authField('email','E-posta adresi','email','required maxlength="254" autocomplete="username"');
  const pass=authField('password','Şifre','password','required maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'" '+(register?'minlength="8"':''));
@@ -792,18 +793,58 @@ function orderSupport(index){
  const o=state.orders[index];if(!o)return;
  $('accContent').innerHTML=`<div class="ios-group-title">Sipariş #${escHTML(o.orderNumber||o.id)} destek</div><div class="surface"><form id="supportForm" data-order="${index}"><div class="field-grid">${accountInput('subject','Konu','text','','required minlength="4"')}${accountInput('description','Açıklama','text','','required minlength="10"')}</div><button class="btn-primary btn-sm">Destek talebi oluştur</button></form></div>${['delivered','shipped'].includes(o.status)?`<div class="surface"><form id="returnForm" data-order="${index}"><select class="field-input" name="item" required>${(o.items||[]).map((i,j)=>`<option value="${j}">${escHTML(i.name)}</option>`).join('')}</select>${accountInput('reason','İade nedeni','text','','required minlength="3"')}${accountInput('quantity','Adet','number','1','required min="1"')}<button class="btn-primary btn-sm">İade talebi oluştur</button></form></div>`:''}<button class="btn-secondary" onclick="setAccTab('orders')">Geri</button>`;
 }
+let bridgeAuthKind=null;
+function bridgeFeature(){return window.PopitrySellerWorkspace?.handoffEnabled?.()===true;}
+function sellerRegistrationAllowed(){return state.settings.commerce?.sellerRegistrationEnabled===true;}
+function sellerBridgeMarkup(kind){
+ const register=kind==='register';
+ const email=authField('email','E-posta adresi','email','required maxlength="254" autocomplete="username"');
+ const pass=authField('password','Şifre','password','required maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'" '+(register?'minlength="8"':''));
+ const fields=register?authField('name','Ad soyad','text','required minlength="2" maxlength="120" autocomplete="name"')+authField('storeName','Mağaza adı','text','required minlength="2" maxlength="120"')+authField('phone','Telefon (isteğe bağlı)','tel','maxlength="40" autocomplete="tel"')+email+pass+authField('confirmPassword','Şifreyi tekrar gir','password','required minlength="8" maxlength="256" autocomplete="new-password"'):email+pass;
+ const roleAction=register?'showAuth(\'register\',\'customer\')':'showAuth(\'login\',\'customer\')';
+ return '<section class="pw-auth" aria-label="Satıcı hesabı"><header class="pw-auth-head"><button type="button" class="pw-auth-back" aria-label="Giriş ekranını kapat" onclick="closeAuth()">‹</button><h2 id="accountAuthTitle">popitry</h2><p>'+ (register?'Satıcı hesabını oluştur.':'Mağazanı yönetmek için giriş yap.')+'</p></header><div class="pw-auth-role-switch" aria-label="Hesap türü"><button type="button" onclick="'+roleAction+'">Kullanıcı</button><span>Satıcı</span></div><p id="accountAuthMessage" class="pw-auth-message" role="alert" aria-live="assertive">Satıcı bağlantısı doğrulanıyor…</p><form id="sellerBridgeForm" data-kind="'+kind+'"><fieldset id="sellerBridgeFields" class="pw-seller-bridge-fields" disabled>'+fields+'<button class="pw-auth-primary" type="submit">'+(register?'Hesap oluştur':'Giriş yap')+'</button></fieldset></form><button type="button" id="sellerBridgeRetry" class="pw-auth-link" hidden onclick="showBridgeSellerAuth(\''+kind+'\')">Bağlantıyı yeniden doğrula</button><p class="pw-auth-footer">'+(register?'Zaten hesabın var mı? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'login\')">Giriş yap</button>':sellerRegistrationAllowed()?'Hesabın yok mu? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'register\')">Kayıt ol</button>':'Yeni satıcı kayıtları kapalı.')+'</p><div class="pw-auth-brand-footer">popitry company</div></section>';
+}
+function onSellerBridge(value){
+ const phase=value.phase;
+ if(['authenticated','pending'].includes(phase)){
+  bridgeAuthKind=null;afterAuth=null;closeAuth(true);resetSellerAuth();toast(phase==='pending'?'Satıcı hesabınız onay bekliyor.':'Satıcı paneliniz açıldı.');return;
+ }
+ if(phase==='signed-out'){
+  if(currentView==='profile'&&window.PopitrySellerWorkspace?.mode()==='seller')showBridgeSellerAuth('login');
+  return;
+ }
+ if(bridgeAuthKind===null||!$('accountAuthDialog')?.open)return;
+ const form=$('sellerBridgeForm'),fields=$('sellerBridgeFields'),msg=$('accountAuthMessage'),retry=$('sellerBridgeRetry');
+ if(!form||!fields||!msg||!retry)return;
+ const ready=phase==='ready'&&(bridgeAuthKind!=='register'||value.registrationEnabled===true&&sellerRegistrationAllowed());
+ fields.disabled=!ready;retry.hidden=phase!=='failed';
+ if(!ready)form.querySelectorAll('input').forEach(input=>input.value='');
+ msg.textContent=value.message||(phase==='ready'?(ready?'':'Satıcı kayıtları kapalı.'):phase==='issuing'?'Satıcı hesabı doğrulanıyor…':phase==='ticket'?'Satıcı paneli oturumu açılıyor…':'Satıcı bağlantısı doğrulanıyor…');
+}
+function showBridgeSellerAuth(kind='login'){
+ if(authSubmitting||!bridgeFeature()||!window.PopitrySellerWorkspace.handoffAllowed()){toast('Bu ekranda ortak satıcı girişi desteklenmiyor.');return;}
+ if(!['login','register'].includes(kind))return;
+ if(kind==='register'&&!sellerRegistrationAllowed()){toast('Satıcı kayıtları kapalı.');return;}
+ const dialog=$('accountAuthDialog'),body=$('accountAuthBody');if(!dialog||!body)return;
+ afterAuth=null;bridgeAuthKind=kind;
+ go('profile');if(location.hash!=='#magazam')history.replaceState(null,'','#magazam');
+ body.innerHTML=sellerBridgeMarkup(kind);document.body.classList.add('pw-auth-dialog-open');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;body.querySelector('.pw-auth-back')?.focus({preventScroll:true});
+ if(!window.PopitrySellerWorkspace.openHandoff(onSellerBridge))onSellerBridge({phase:'failed',message:'Satıcı bağlantısı açılamadı.'});
+}
+
 function showAuth(kind='login',role='customer',internal=false){
  if(authSubmitting&&!internal)return;if(preview){toast('Önizlemede hesap işlemleri kapalıdır.');return;}
  const dialog=$('accountAuthDialog'),body=$('accountAuthBody');if(!dialog||!body)return;
- if(!['register','forgot','reset','login'].includes(kind))kind='login';if(role==='seller'&&kind==='register'){if(state.settings.commerce?.sellerRegistrationEnabled===false)return toast('Satıcı kayıtları kapalı.');return showSellerAuth('register');}
+ if(!['register','forgot','reset','login'].includes(kind))kind='login';if(role==='seller'&&['login','register'].includes(kind)&&bridgeFeature())return showBridgeSellerAuth(kind);if(role==='seller'&&kind==='register'){if(state.settings.commerce?.sellerRegistrationEnabled===false)return toast('Satıcı kayıtları kapalı.');return showSellerAuth('register');}if(bridgeAuthKind!==null){bridgeAuthKind=null;window.PopitrySellerWorkspace.cancelHandoff();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);}
  body.innerHTML=accountAuthMarkup(kind,role);document.body.classList.add('pw-auth-dialog-open');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;body.querySelector('.pw-auth-back')?.focus({preventScroll:true});
 }
-function closeAuth(force=false){if(authSubmitting&&!force)return false;const dialog=$('accountAuthDialog');if(dialog?.open)dialog.close();if($('accountAuthBody'))$('accountAuthBody').replaceChildren();document.body.classList.remove('pw-auth-dialog-open');if(!force)afterAuth=null;return true;}
+function closeAuth(force=false){if(authSubmitting&&!force)return false;if(bridgeAuthKind!==null){bridgeAuthKind=null;if(!force){window.PopitrySellerWorkspace.cancelHandoff();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);}}const dialog=$('accountAuthDialog');if(dialog?.open)dialog.close();if($('accountAuthBody'))$('accountAuthBody').replaceChildren();document.body.classList.remove('pw-auth-dialog-open');if(!force)afterAuth=null;return true;}
 $('accountAuthDialog')?.addEventListener('cancel',event=>{event.preventDefault();closeAuth()});
 function resetSellerAuth(){document.body.classList.remove('pw-seller-auth-open','pw-seller-register-open');const note=document.querySelector('#pw-seller-workspace .pw-full-seller-notice');if(note&&note.textContent.includes('Hemen Kayıt Ol'))note.textContent='Giriş ve kayıt mevcut satıcı uygulamasında yapılır.';if($('pw-seller-auth-toolbar'))$('pw-seller-auth-toolbar').hidden=true;}
 function expandSellerAuth(){resetSellerAuth();window.scrollTo({top:0,behavior:'instant'});}
 function returnFromSellerAuth(){resetSellerAuth();setAccTab('overview');}
 function showSellerAuth(kind='login'){
+ if(bridgeFeature())return showBridgeSellerAuth(kind);
  if(authSubmitting||preview||new URLSearchParams(location.search).get('preview')==='mercury'||location.origin!=='https://popitry-plus.popitrycompny.workers.dev')return;
  if(kind==='register'&&state.settings.commerce?.sellerRegistrationEnabled===false)return toast('Satıcı kayıtları kapalı.');
  closeAuth();openSeller();enterSellerAuth(kind);
@@ -817,7 +858,7 @@ function setDefaultAddr(index){const a=state.addresses[index];if(!a)return;task(
 function deleteAddr(index){const a=state.addresses[index];if(!a||!confirm('Kayıtlı adres silinsin mi?'))return;task(async()=>{await request('addresses/'+encodeURIComponent(a.id),'DELETE');await syncAddresses();renderAccount()})}
 async function invokeAuth(kind,data){const result=await request('auth/'+kind,'POST',{...data,scope:'customer'});if(!result.token||result.user?.role!=='customer')throw Error('Bu alan yalnızca müşteri hesabıyla kullanılabilir.');token=result.token;state.user=result.user;await refreshPrivate();if(!token||state.user?.role!=='customer'||state.user.id!==result.user.id)throw Error('Oturum doğrulanamadı; yeniden giriş yapın.');const next=afterAuth;afterAuth=null;closeAuth(true);renderPublic();renderAccount();toast('Giriş yapıldı.');if(next)setTimeout(next,0)}
 document.addEventListener('submit',event=>{
- const f=event.target,recognized=['accountLogin','authSpecial','profileForm','passwordForm','addressForm','supportForm','returnForm','aif'];if(!recognized.includes(f.id))return;
+ const f=event.target;if(f.id==='sellerBridgeForm'){event.preventDefault();if(!bridgeFeature()||bridgeAuthKind!==f.dataset.kind||window.PopitrySellerWorkspace.handoffPhase()!=='ready')return;const data=Object.fromEntries(new FormData(f));f.querySelectorAll('input[name=password],input[name=confirmPassword]').forEach(i=>i.value='');void window.PopitrySellerWorkspace.submitHandoff(f.dataset.kind,data,sellerRegistrationAllowed());return;}const recognized=['accountLogin','authSpecial','profileForm','passwordForm','addressForm','supportForm','returnForm','aif'];if(!recognized.includes(f.id))return;
  event.preventDefault();const data=Object.fromEntries(new FormData(f));
  if(f.id==='aif'){const input=$('aiq');ask(input.value.trim());input.value='';return}
  const authForm=f.id==='accountLogin'||f.id==='authSpecial';if(authForm&&(authSubmitting||busy))return;if(authForm){authSubmitting=true;f.querySelector('[type=submit]').disabled=true;}
