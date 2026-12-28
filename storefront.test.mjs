@@ -384,8 +384,8 @@ test('Reference auth validates real customer payloads and never exposes unconfig
  assert.deepEqual(p('forgot',{email:'test@example.invalid',anything:true}),{email:'test@example.invalid'});
  assert.throws(()=>p('reset',{token:'short',newPassword:'12345678',confirmPassword:'12345678'}));
  assert.deepEqual(p('reset',{token:'a'.repeat(24),newPassword:'12345678',confirmPassword:'12345678'}),{token:'a'.repeat(24),newPassword:'12345678'});
- assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('register'),/onclick="openSeller\(\)"/);
- assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage|Beni hatırla/);
+ assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('login'),/showSellerAuth/);assert.match(markup('register'),/Hesap türünü seç/);assert.match(markup('register','seller'),/Satıcı hesabı oluştur/);assert.doesNotMatch(markup('register','seller'),/id="authSpecial"/);
+ assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage/);assert.match(markup('login'),/type="checkbox" disabled> Beni hatırla/);
 });
 test('Mağazam embeds the existing canonical seller application without redirects or preview access',()=>{
  const line=script.split('\n').find(x=>x.startsWith('function setAccTab('));
@@ -470,3 +470,11 @@ test('Product summary uses bounded actual product highlights, filters empty non-
  assert.ok(html.includes('id="detVariantPanel" class="detail-variant-panel" hidden'));assert.match(script,/detVariantPanel'\)\.hidden=!p\.variants\.length/);assert.match(script,/dataset\.available=String\(stock>0\)/);assert.match(script,/p\.rating>=1&&p\.rating<=5&&Number\.isInteger\(p\.reviewCount\)/);
 });
 
+
+test('Guest profile is distinct from the full-screen authentication dialog and protected actions explicitly open it',()=>{
+ assert.match(html,/<dialog id="accountAuthDialog"/);
+ const account=script.slice(script.indexOf('function renderAccount(){'),script.indexOf("if(activeAccTab==='overview')",script.indexOf('function renderAccount(){')));
+ assert.match(account,/id="guestLoginButton"/);assert.doesNotMatch(account,/box\.innerHTML=accountAuthMarkup\('login'\)/);
+ assert.match(script,/function requireAuth[^\n]+showAuth\('login'\)/);
+ assert.match(script,/function closeAuth\(/);assert.match(script,/function showSellerAuth\(/);assert.match(script,/Oturum doğrulanamadı; yeniden giriş yapın/);
+});
