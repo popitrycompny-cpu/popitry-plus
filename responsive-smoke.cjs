@@ -65,12 +65,12 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
   await page.goto('https://popitry.local.test/');await page.waitForSelector(width<=900?'#hf .feed-photo':'#homeProducts .prod-card',{timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
   assert.equal(await page.locator('#widgetSection').isVisible(),width<=900,'source feed is mobile default');
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),app:Math.round(document.querySelector('.app').getBoundingClientRect().width),hero:document.querySelector('.hero-bento').getBoundingClientRect().top,search:document.querySelector('.cmd-wrap').getBoundingClientRect().top}));
-  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1320&&shape.app>=Math.min(width,1320)-2,'responsive app cap');if(width>900)assert.ok(shape.hero<shape.search,'desktop hero before search');
+  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1240&&shape.app>=Math.min(width,1240)-2,'responsive app cap');if(width>900)assert.ok(shape.hero<shape.search,'desktop hero before search');
   assert.equal(await page.locator('.hero-flagship .hero-photo-frame').isVisible(),width>900);assert.equal(await page.locator('.hero-deal-card').isVisible(),width>900);
   if(width<=900){assert.ok(await page.locator('#hf .feed-photo').first().isVisible(),'real mobile catalogue visible');assert.equal(await page.locator('#homeProducts').isVisible(),false,'no duplicate grid');const products=await page.locator('#hf .feed-photo').evaluateAll(els=>els.map(x=>x.getAttribute('onclick')));assert.equal(products.length,new Set(products).size,'no repeated photo targets')}else assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real desktop catalogue visible');
   if(width===1440){
    const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
-   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'20px',custom:false},'production default must remain the reference appearance');
+   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'18px',custom:false},'production default must remain the reference appearance');
   }
 assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),true,'reference always-visible liquid glass dock');
