@@ -110,10 +110,10 @@ function createClient({base,transport=globalThis.fetch,allowWrites=false}={}){
  return {login,logout,snapshot,createProduct,hasSession:()=>Boolean(token),writesEnabled};
 }
 let mounted=null;
-function open(){
+function open(existingBuyer=false){
  if(typeof document==='undefined')return;
  if(!mounted)mounted=mount(document);
- mounted.open();
+ mounted.open(existingBuyer);
 }
 function leave(){if(mounted)mounted.leave();}
 function mode(){return mounted?.active()?'seller':'user';}
@@ -132,12 +132,13 @@ function mount(doc){
  const say=t=>{notice.textContent=t||''};
  const addButton=(parent,label,fn)=>{const b=node('button',label);b.type='button';b.onclick=fn;parent.append(b);return b};
  const input=(parent,label,type,required=true)=>{const wrap=node('label',label),e=node('input');e.type=type;e.required=required;wrap.append(e);parent.append(wrap);return e};
- let busy=false,version=0;
+ let busy=false,version=0,buyerSignedIn=false;
  function setBusy(b){busy=b;for(const e of main.querySelectorAll('button,input,select,textarea'))e.disabled=b;}
  function loginForm(){main.replaceChildren();const f=node('form'),email=input(f,'Satıcı e-posta','email'),password=input(f,'Satıcı parola','password');email.autocomplete='username';password.autocomplete='current-password';
   const submit=node('button','Satıcı hesabıyla giriş');submit.type='submit';f.append(submit);main.append(f);
   const registration=node('section',undefined,'pw-seller-section');registration.append(node('h3','Henüz satıcı hesabınız yok mu?'));
-  const signupLink=node('a','Satıcı hesabı oluştur','pw-seller-signup');signupLink.href=signup;signupLink.target='_blank';signupLink.rel='noopener noreferrer';registration.append(signupLink,node('p','Gerçek Popitry satıcı panelinde Hemen Kayıt Ol → Satıcı Ol seçeneğini kullanın. Kayıt ve onay sunucuda gerçekleşir; bu önizlemede hesap oluşturulmaz.'));main.append(registration);
+  const signupLink=node('a','Satıcı hesabı oluştur','pw-seller-signup');signupLink.href=signup;signupLink.target='_blank';signupLink.rel='noopener noreferrer';registration.append(signupLink,node('p','Yeni, ayrı satıcı hesabı için gerçek Popitry satıcı panelinde Hemen Kayıt Ol → Satıcı Ol seçeneğini kullanın. Kayıt ve onay sunucuda gerçekleşir. Aynı e-posta kayıtlıysa bu işlem otomatik hesap dönüşümü değildir; bu önizlemede hesap oluşturulmaz.'));main.append(registration);
+  if(buyerSignedIn){const existing=node('section',undefined,'pw-seller-section');existing.append(node('h3','Mevcut hesabımla satıcı başvurusu'));const pending=node('button','Başvuru henüz etkin değil');pending.type='button';pending.disabled=true;existing.append(pending,node('p','Mevcut hesap başvurusu gerçek API üzerinden yapılmalıdır. İzole ortamda gerekli veritabanı işlevi henüz doğrulanamadığından bu işlem kapalıdır. Kullanıcı oturumunuz değiştirilmez.'));main.append(existing);}
   f.onsubmit=async e=>{e.preventDefault();if(busy)return;const v=version;setBusy(true);say('Satıcı hesabı doğrulanıyor…');
    try{const secret=password.value;password.value='';await client.login(email.value,secret);if(v!==version)return;await refresh(v)}
    catch(err){if(v===version)say(err.message)}finally{if(v===version)setBusy(false)}};
@@ -171,7 +172,7 @@ function mount(doc){
  const active=()=>!pane.hidden;
  return {
   active,
-  open(){if(active())return;version++;say('');loginForm();showMode(true);title.focus();window.scrollTo({top:0,behavior:'instant'});},
+  open(existingBuyer){if(active())return;buyerSignedIn=existingBuyer===true;version++;say('');loginForm();showMode(true);title.focus();window.scrollTo({top:0,behavior:'instant'});},
   leave(){if(!active())return;version++;busy=false;main.replaceChildren();say('');showMode(false);void client.logout().catch(()=>{});}
  };
 }
