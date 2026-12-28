@@ -387,21 +387,21 @@ test('Reference auth validates real customer payloads and never exposes unconfig
  assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('register'),/onclick="openSeller\(\)"/);
  assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage|Beni hatırla/);
 });
-test('Mağazam opens the existing canonical seller panel without credentials, preview redirects or a Back loop',()=>{
+test('Mağazam embeds the existing canonical seller application without redirects or preview access',()=>{
  const line=script.split('\n').find(x=>x.startsWith('function setAccTab('));
  const branch=line.slice(line.indexOf("if(tab==='seller')"),line.indexOf('if(window.PopitrySellerWorkspace)'));
  const run=(origin,hash,preview,iframe,search='?untrusted=1')=>{
   let calls=[],toasts=[];const location={origin,hash,pathname:'/',search,assign:x=>calls.push(x)};
   const history={replaceState:(...x)=>{calls.push(x[2]);location.hash=''}};
-  const window={};window.parent=iframe?{}:window;
+  const window={PopitrySellerWorkspace:{open:(...args)=>{assert.deepEqual(args,[false,true]);calls.push('embedded')}}};window.parent=iframe?{}:window;
   new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')});
   return {calls,toasts};
  };
  const canonical='https://popitry-plus.popitrycompny.workers.dev';
- assert.deepEqual(run(canonical,'#magazam',false,false).calls,['/?untrusted=1','https://popitry-seller-web.pages.dev/?mode=seller']);
- assert.deepEqual(run(canonical,'',false,false).calls,['https://popitry-seller-web.pages.dev/?mode=seller']);
- assert.deepEqual(run(canonical,'#magazam',false,true).calls,['/?untrusted=1','https://popitry-seller-web.pages.dev/?mode=seller']);
- assert.deepEqual(run(canonical,'',false,true).calls,['https://popitry-seller-web.pages.dev/?mode=seller']);
+ assert.deepEqual(run(canonical,'#magazam',false,false).calls,['embedded']);
+ assert.deepEqual(run(canonical,'',false,false).calls,['embedded','#magazam']);
+ assert.deepEqual(run(canonical,'#magazam',false,true).calls,['embedded']);
+ assert.deepEqual(run(canonical,'',false,true).calls,['embedded','#magazam']);
  for(const [o,p,i] of [[canonical,true,false],[canonical,true,true],['https://evil.invalid',false,false],['http://popitry-plus.popitrycompny.workers.dev',false,false]])assert.equal(run(o,'#magazam',p,i).calls.length,0);
  for(const framed of [true,false])assert.equal(run(canonical,'#magazam',false,framed,'?preview=mercury').calls.length,0);
 });
@@ -456,3 +456,17 @@ test('Campaign intro keeps real portrait artwork in a responsive card, never blo
  location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-card');assert.ok(elements.some(e=>e.textContent==='Alışverişe başla'));assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
  const cta=elements.find(e=>e.textContent==='Alışverişe başla');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
 });
+
+
+test('Product summary uses bounded actual product highlights, filters empty non-scalar data and escapes strings',()=>{
+ const nodes={detHighlights:{hidden:false,innerHTML:''}};const ctx={$:id=>nodes[id],escHTML:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+ vm.createContext(ctx);vm.runInContext(script.slice(script.indexOf('function specLabel('),script.indexOf('function renderQA(')),ctx);
+ const read=p=>JSON.parse(JSON.stringify(vm.runInContext('detailHighlights('+JSON.stringify(p)+')',ctx)));
+ assert.deepEqual(read({specs:[{name:'brand',value:'A&B'},{name:'waterproof',value:true},{name:'size',value:42},{name:'color',value:'Turuncu'}],attributes:{sku:'IGNORED'}}),[['Marka','A&B'],['Suya dayanıklılık','Evet'],['Beden / Ölçü',42]]);
+ assert.deepEqual(read({specs:[],attributes:{waterproof:false}}),[['Suya dayanıklılık','Hayır']]);
+ assert.deepEqual(read({specs:[],attributes:{x:{bad:true},name:'x'.repeat(49),color:'',nil:null}}),[]);
+ vm.runInContext('renderDetailHighlights({specs:[null,"unsupported",{},["brand","<img>"]]})',ctx);assert.equal(nodes.detHighlights.hidden,false);assert.match(nodes.detHighlights.innerHTML,/&lt;img&gt;/);assert.doesNotMatch(nodes.detHighlights.innerHTML,/<img>/);
+ vm.runInContext('renderDetailHighlights({specs:[],attributes:{}})',ctx);assert.equal(nodes.detHighlights.hidden,true);assert.equal(nodes.detHighlights.innerHTML,'');
+ assert.ok(html.includes('id="detVariantPanel" class="detail-variant-panel" hidden'));assert.match(script,/detVariantPanel'\)\.hidden=!p\.variants\.length/);assert.match(script,/dataset\.available=String\(stock>0\)/);assert.match(script,/p\.rating>=1&&p\.rating<=5&&Number\.isInteger\(p\.reviewCount\)/);
+});
+

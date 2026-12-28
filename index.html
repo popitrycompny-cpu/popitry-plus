@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./integration.css?v=25980b0e61a5"><link rel="stylesheet" href="./seller-workspace.css?v=f23cae58d949"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=59da00f805a4"><link rel="stylesheet" href="./seller-workspace.css?v=8555bb596fe1"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2857,26 +2857,24 @@
       </div>
       <div class="surface detail-summary">
         <div class="detail-facts">
-          <div class="detail-seller-row"><span id="detStore"></span><button type="button" class="star-val" id="detRating" onclick="jumpDetail('detailReviewsSection')">—</button><button class="btn-primary btn-sm store-jump" onclick="openProductStore(activeDetailId)">Mağazaya git →</button></div>
-          <h1 id="detTitle">Ürün bilgisi yükleniyor</h1>
-          <div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div>
-          <div class="det-installment-bar"><span id="detInstallmentText"></span><span style="color:var(--green);font-weight:600;">Stok bilgisi yükleniyor</span></div>
-          <div class="detail-variant-label">Seçenek · <span id="detColorName">Seçenek</span></div>
-          <div class="swatches">
-            </div>
+          <div class="detail-seller-row"><span class="detail-store-label"><small>MAĞAZA</small><strong id="detStore"></strong></span><button type="button" class="btn-secondary btn-sm store-jump" onclick="openProductStore(activeDetailId)">Mağazaya git →</button></div>
+          <h1 id="detTitle">Ürün bilgisi yükleniyor</h1><button type="button" class="star-val detail-rating-link" id="detRating" onclick="jumpDetail('detailReviewsSection')">—</button>
+          <div class="detail-price-block"><small>FİYAT</small><div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div><div class="det-installment-bar"><span id="detInstallmentText"></span><span>Stok bilgisi yükleniyor</span></div></div>
+          <div id="detVariantPanel" class="detail-variant-panel" hidden><div class="detail-variant-label">Ürün seçeneği <span id="detColorName"></span></div><div class="swatches"></div></div>
+          <div id="detHighlights" class="detail-highlights" hidden aria-label="Öne çıkan özellikler"></div>
         <p id="detShortDesc" class="detail-shortdesc"></p></div>
         <div class="detail-purchase">
           <button class="btn-primary" id="detAddBtn">Sepete Ekle</button>
           <button class="btn-blue" id="detailBuyNow" onclick="buyNowDetail()">Hemen Al</button>
           <button class="btn-secondary" id="detAlertBtn" title="Fiyat Alarmı" onclick="toggleDetailAlert()"><svg class="ic" viewbox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 01-3.46 0"></path></svg></button>
-          <button class="btn-secondary" id="detFavBtn" title="Favori"><svg class="ic" viewbox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"></path></svg></button>
+          <button class="btn-secondary" id="detFavBtn" aria-label="Favori" title="Favori"><svg class="ic" viewbox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"></path></svg></button>
         </div>
-      <div class="detail-utility"><button type="button" id="detAskAi" class="detail-ai-entry" onclick="openProductAi(activeDetailId)">✦ Bu ürün hakkında AI’a sor</button><button type="button" class="btn-secondary btn-sm" onclick="shareProduct(activeDetailId)">Paylaş</button></div><div id="detShipping" aria-live="polite"></div>
+      <div class="detail-utility"><button type="button" id="detAskAi" class="detail-ai-entry" onclick="openProductAi(activeDetailId)">✦ AI’a sor</button><button type="button" class="btn-secondary btn-sm" onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button type="button" class="btn-secondary btn-sm" onclick="shareProduct(activeDetailId)">Paylaş</button></div><div id="detShipping" aria-live="polite"></div>
           <p class="detail-alert-state" id="detAlertState" role="status"></p></div>
     </div>
 
     <nav class="detail-jump" aria-label="Ürün bilgileri"><button onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button onclick="jumpDetail('detSpecsSection')">Özellikler</button><button onclick="jumpDetail('detailReviewsSection')">Yorumlar</button><button onclick="jumpDetail('detailQaSection')">Soru &amp; Cevap</button><button onclick="jumpDetail('detailRelatedSection')">Benzer ürünler</button></nav><section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
-            <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">30 Günlük Fiyat Geçmişi</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
+            <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">Kaydedilen fiyat gözlemleri</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
             <div id="priceHistSvgWrap"></div>
             <div class="price-hist-stats">
               <div class="price-hist-stat"><span>En Düşük</span><strong id="phMin">₺0</strong></div>
@@ -2997,7 +2995,7 @@
  <div id="personalGrid" class="prod-grid" hidden></div><div id="personalReels"><div id="reelsTrack" tabindex="0" aria-label="Ürünleri kaydırarak keşfet"></div></div>
 </div></section>
 
-  <section id="view-profile" class="view">
+  <section id="view-profile" class="view" data-account-state="guest">
     <div id="ph"><button class="pc" onclick="setAccTab('settings')"><i id="sourceProfileInitial">P</i><span style="flex:1;min-width:0"><b id="sourceProfileName">Misafir</b><small id="sourceProfileEmail"></small></span><strong style="font-size:26px">›</strong></button><div class="seg" role="tablist" aria-label="Hesap türü" onkeydown="if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();const tab=document.getElementById(event.key==='ArrowRight'?'pw-account-seller-tab':'pw-account-user-tab');tab.click();tab.focus()}"><button class="on" type="button" id="pw-account-user-tab" role="tab" aria-selected="true" aria-controls="pw-account-user-pane" onclick="setAccTab('overview')">Kullanıcı</button><button type="button" id="pw-account-seller-tab" role="tab" aria-selected="false" aria-controls="pw-seller-workspace" tabindex="-1" onclick="setAccTab('seller')">Mağazam</button></div><div class="st3"><button onclick="setAccTab('orders')"><b id="sourceOrderCount">—</b><span>Sipariş</span></button><button onclick="go('favorites')"><b id="sourceFavCount">—</b><span>Favoriler</span></button><button onclick="go('cart')"><b>—</b><span>Kuponlar</span></button></div></div><div id="pw-account-user-pane" role="tabpanel" aria-labelledby="pw-account-user-tab"><div class="acc-hero-banner">
       <div style="display:flex;align-items:center;gap:14px;min-width:0;">
         <div class="acc-avatar" id="accAvatar" style="width:60px;height:60px;font-size:21px;box-shadow:var(--shadow-sm);">AY</div>
@@ -3154,5 +3152,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=2b4b6badbddb"></script><script src="./storefront-runtime.js?v=e1d7ed0bdc74"></script></body>
+<script src="./seller-workspace.js?v=c8e65d25ff9d"></script><script src="./storefront-runtime.js?v=33f04d9beb40"></script></body>
 </html>
