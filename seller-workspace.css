@@ -27,3 +27,11 @@
 #ph.pw-seller-mode .pc,#ph.pw-seller-mode .st3{display:none!important}
 #ph .seg button[aria-selected=true]{background:var(--ink);color:var(--accent-ink)}
 #ph .seg button:focus-visible{outline:2px solid #286bd3;outline-offset:2px}
+
+/* Wide screens use two readable entry cards without losing the full-page seller workspace. */
+.pw-seller-signin-layout{display:grid;gap:14px;align-items:start}
+.pw-seller .pw-seller-login,.pw-seller-signin-layout>.pw-seller-section{margin:0;padding:16px;border:1px solid var(--hairline,#8796aa66);border-radius:15px}
+.pw-seller .pw-seller-login{margin-top:0}
+.pw-seller-register{max-width:560px}
+.pw-seller[aria-busy=true] [role=status]{font-weight:700}
+@media(min-width:901px){.pw-seller-signin-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1060px;margin:14px auto}.pw-seller-signin-layout>.pw-seller-section:nth-child(3){grid-column:1/-1}.pw-seller-signin-layout>.pw-seller-section,.pw-seller .pw-seller-login{padding:20px}.pw-seller-product-form{max-width:720px}}
