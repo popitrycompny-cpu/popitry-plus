@@ -36,7 +36,7 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  };
  const nodes=stub();const output=nodes.hf.innerHTML;
  assert.match(output,/Real A/);assert.match(output,/Real B/);assert.doesNotMatch(output,/Out of stock|POPITRY10|%10 kupon/);
- assert.equal((output.match(/openDetail\(1\)/g)||[]).length,1);assert.equal((output.match(/openDetail\(2\)/g)||[]).length,1);
+ assert.equal((output.match(/onclick="openDetail\(1\)"/g)||[]).length,1);assert.equal((output.match(/onclick="openDetail\(2\)"/g)||[]).length,1);
  assert.equal(nodes.widgetSection.dataset.mode,'source');assert.equal(nodes.widgetSection.hidden,false);
  assert.equal(stub({products:[]}).widgetSection.hidden,true);
  assert.equal(stub({settings:{homeHeader:{webWidgetOrder:[]}}}).widgetSection.hidden,true);

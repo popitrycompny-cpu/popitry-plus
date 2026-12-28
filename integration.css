@@ -112,14 +112,14 @@ body.source-overlay{overflow:hidden}
 #view-profile #ph .pc small{overflow-wrap:anywhere}
 #view-profile #ph .st3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #view-profile .acc-layout{min-width:0}
-#view-profile #accMenu [data-tab=seller]{display:flex!important}
+#view-profile #accMenu [data-tab=seller]{display:none!important}
 #mobileHeroCarousel #dots button{padding:7px;background:none;border:0;min-width:24px;min-height:24px}
 #mobileHeroCarousel #dots i{display:block}
 #mobileHeroCarousel #car .cs:nth-child(1){background:#dfe0e4;color:#111}
 #mobileHeroCarousel #car .cs:nth-child(2){background:#1d1d1f;color:#fff}
 #mobileHeroCarousel #car .cs:nth-child(3){background:#dbe7f8;color:#111}
 #mobileHeroCarousel #car .cs{min-width:100%}
-#view-home .feed-photo{width:100%;height:100%;padding:0;border:0;background:none;text-align:left;position:relative}
+#view-home .feed-photo{padding:0;border:0;background:none;text-align:left;position:relative}
 #view-home .feed-photo img{width:100%;height:100%;object-fit:cover}
 #view-home .feed-caption{position:absolute;bottom:0;left:0;right:0;color:white;background:linear-gradient(transparent,rgba(0,0,0,.86));padding:10px}
 #view-home .feed-caption b{display:block}
@@ -183,3 +183,24 @@ body.source-overlay{overflow:hidden}
 #ai2 #aiBoard .prod-card{min-width:0}
 #view-store #sourceStoreTitle,#view-profile #ph .pc{overflow-wrap:anywhere}
 @media(max-width:900px){#view-detail #buybar{max-width:440px}}
+
+/* Safeguards found by source-native actual-browser checks. */
+.hero-deal-card .btn-primary{min-height:35px;max-width:100%;white-space:normal}
+body.source-overlay:has(#ai2.open) .bottom-dock-wrap{display:none!important}
+#ai2 > form{flex:0 0 auto!important}
+#ai2 #aiInput{width:100%}
+#ai2 #aiChatLog .chat-error{max-width:100%}
+#view-store .fs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#view-store .fs button{width:100%;min-width:0;padding-inline:6px}
+#view-home #hf .mos>.feed-photo{overflow:hidden;border-radius:18px}
+#view-home #hf .mos>.feed-photo:first-child{grid-row:span 2}
+#view-home #hf .mos>.feed-photo>em{font-style:normal}
+#view-home #hf .mos{min-width:0}
+@media(max-width:480px){
+ #rx .v11-rx-top{left:7px!important;right:7px!important;gap:4px!important}
+ #rx .v11-rx-icon{width:32px!important;height:32px!important;min-width:32px!important}
+ #rx .v11-rx-tabs{padding:3px!important;gap:0!important;min-width:0}
+ #rx .v11-rx-tabs button{padding:6px 6px!important;font-size:11px!important;min-width:0}
+ #rx .v11-rx-right{gap:3px!important}
+ #rx .v11-rx-count{padding:6px 6px!important;font-size:11px!important}
+}
