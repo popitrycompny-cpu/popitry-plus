@@ -138,40 +138,35 @@ function introSettings(value) {
 }
 function playIntro(value) {
  const intro=introSettings(value),host=$('nojs');
- if(!host||!intro||preview||maintenanceNotice)return Promise.resolve();
+ if(!host||!intro||preview||maintenanceNotice||(location.hash&&location.hash!=='#home'))return Promise.resolve();
+ // A published campaign is shown once per tab and never delays a bookmarked screen.
+ const key='popitry:intro:v2',signature=JSON.stringify(intro);
+ try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}
  return new Promise(resolve=>{
    const layer=document.createElement('div');layer.className='pw-intro';
    layer.setAttribute('role','region');layer.setAttribute('aria-label','Mağaza açılışı');
-   layer.style.background='linear-gradient(145deg,'+intro.start+','+intro.end+')';
-   layer.style.setProperty('--pw-accent',intro.accent);
-   const image=document.createElement('img'),copy=document.createElement('div');
-   image.alt=intro.title||'Popitry';image.referrerPolicy='no-referrer';image.hidden=true;
-   copy.className='pw-intro-copy';
+   layer.style.setProperty('--pw-intro-start',intro.start);layer.style.setProperty('--pw-intro-end',intro.end);layer.style.setProperty('--pw-accent',intro.accent);
+   const card=document.createElement('div');card.className='pw-intro-card';
+   const visual=document.createElement('div');visual.className='pw-intro-visual';visual.hidden=true;
+   const image=document.createElement('img');image.alt=intro.title||'Popitry kampanya görseli';image.referrerPolicy='no-referrer';visual.append(image);
+   const copy=document.createElement('div');copy.className='pw-intro-copy';
+   const brand=document.createElement('div');brand.className='pw-intro-brand';brand.textContent='popitry+';copy.append(brand);
    function add(tag,text){if(text){const e=document.createElement(tag);e.textContent=text;copy.append(e)}}
-   add('span',intro.badge);add('h1',intro.title);add('p',intro.subtitle);
+   add('span',intro.badge);add('h1',intro.title||'Keşfetmeye hazır mısın?');add('p',intro.subtitle||'Popitry ile alışverişe devam et.');
+   const cta=document.createElement('button');cta.type='button';cta.className='pw-intro-cta';cta.textContent='Alışverişe başla';copy.append(cta);
    const skip=document.createElement('button');skip.type='button';skip.textContent='Geç';skip.className='pw-intro-skip';
    const timer=document.createElement('div');timer.className='pw-intro-progress';timer.setAttribute('aria-hidden','true');
-   layer.append(image,copy,skip,timer);host.replaceChildren(layer);
-   let ended=false,started=false,delay,end;
+   card.append(copy,visual,skip,timer);layer.append(card);host.replaceChildren(layer);
+   let ended=false,end;
    const onKey=e=>{if(e.key==='Escape')finish()};
    function finish(){
-     if(ended)return;ended=true;clearTimeout(delay);clearTimeout(end);
-     document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
-     if(host.contains(layer))host.textContent='Mağaza yükleniyor…';
-     resolve();
+     if(ended)return;ended=true;clearTimeout(end);document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
+     if(host.contains(layer))host.textContent='Mağaza yükleniyor…';resolve();
    }
-   skip.onclick=finish;document.addEventListener('keydown',onKey);
-   function start(loaded) {
-     if(started||ended)return;started=true;clearTimeout(delay);
-     image.hidden=!loaded;
-     if(!loaded&&!intro.title)add('h1',String(state.settings.siteName||'Popitry').slice(0,120));
-     layer.classList.toggle('pw-intro-picture',loaded);
-     timer.style.animationDuration=intro.duration+'ms';timer.classList.add('pw-countdown');
-     end=setTimeout(finish,intro.duration);
-   }
-   if(!intro.image){start(false);return}
-   delay=setTimeout(()=>start(false),3000);
-   image.onload=()=>start(true);image.onerror=()=>start(false);image.src=intro.image;
+   skip.onclick=cta.onclick=finish;document.addEventListener('keydown',onKey);
+   // The duration starts immediately, not after a slow image download.
+   timer.style.animationDuration=intro.duration+'ms';timer.classList.add('pw-countdown');end=setTimeout(finish,intro.duration);
+   if(intro.image){image.onload=()=>{if(ended)return;visual.hidden=false;layer.classList.toggle('pw-intro-picture',true)};image.onerror=()=>{visual.hidden=true};image.src=intro.image}
  });
 }
 let firstPaint=Promise.resolve();
@@ -711,7 +706,7 @@ async function confirmCheckout(){if(!requireAuth(null))return;await task(async()
   try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
  }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
  })}
-function setAccTab(tab){if(tab==='seller'){if(preview||window.parent!==window||location.origin!=='https://popitry-plus.popitrycompny.workers.dev'){toast('Görsel önizlemede satıcı paneli açılmaz.');return;}if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);location.assign('https://popitry-seller-web.pages.dev/?mode=seller');return;}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
+function setAccTab(tab){if(tab==='seller'){if(preview||new URLSearchParams(location.search).get('preview')==='mercury'||location.origin!=='https://popitry-plus.popitrycompny.workers.dev'){toast('Görsel önizlemede satıcı paneli açılmaz.');return;}if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);location.assign('https://popitry-seller-web.pages.dev/?mode=seller');return;}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function accountAuthPayload(kind,raw){
  const data=raw||{},email=String(data.email||'').trim().toLowerCase(),password=String(data.password||'');

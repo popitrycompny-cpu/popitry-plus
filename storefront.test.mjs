@@ -47,7 +47,8 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  assert.match(script,/id="mw"/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
- assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
+ const safeCampaignPreference="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}";
+ assert.ok(script.includes(safeCampaignPreference));assert.doesNotMatch(script.replace(safeCampaignPreference,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
  assert.doesNotMatch(html,/id="nojs"[\s\S]*DEMO-1042/);
  assert.match(script,/orders\/create/);
  assert.match(script,/if\(!token\)/);
@@ -389,8 +390,8 @@ test('Reference auth validates real customer payloads and never exposes unconfig
 test('Mağazam opens the existing canonical seller panel without credentials, preview redirects or a Back loop',()=>{
  const line=script.split('\n').find(x=>x.startsWith('function setAccTab('));
  const branch=line.slice(line.indexOf("if(tab==='seller')"),line.indexOf('if(window.PopitrySellerWorkspace)'));
- const run=(origin,hash,preview,iframe)=>{
-  let calls=[],toasts=[];const location={origin,hash,pathname:'/',search:'?untrusted=1',assign:x=>calls.push(x)};
+ const run=(origin,hash,preview,iframe,search='?untrusted=1')=>{
+  let calls=[],toasts=[];const location={origin,hash,pathname:'/',search,assign:x=>calls.push(x)};
   const history={replaceState:(...x)=>{calls.push(x[2]);location.hash=''}};
   const window={};window.parent=iframe?{}:window;
   new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')});
@@ -399,7 +400,10 @@ test('Mağazam opens the existing canonical seller panel without credentials, pr
  const canonical='https://popitry-plus.popitrycompny.workers.dev';
  assert.deepEqual(run(canonical,'#magazam',false,false).calls,['/?untrusted=1','https://popitry-seller-web.pages.dev/?mode=seller']);
  assert.deepEqual(run(canonical,'',false,false).calls,['https://popitry-seller-web.pages.dev/?mode=seller']);
- for(const [o,p,i] of [[canonical,true,false],[canonical,false,true],['https://evil.invalid',false,false],['http://popitry-plus.popitrycompny.workers.dev',false,false]])assert.equal(run(o,'#magazam',p,i).calls.length,0);
+ assert.deepEqual(run(canonical,'#magazam',false,true).calls,['/?untrusted=1','https://popitry-seller-web.pages.dev/?mode=seller']);
+ assert.deepEqual(run(canonical,'',false,true).calls,['https://popitry-seller-web.pages.dev/?mode=seller']);
+ for(const [o,p,i] of [[canonical,true,false],[canonical,true,true],['https://evil.invalid',false,false],['http://popitry-plus.popitrycompny.workers.dev',false,false]])assert.equal(run(o,'#magazam',p,i).calls.length,0);
+ for(const framed of [true,false])assert.equal(run(canonical,'#magazam',false,framed,'?preview=mercury').calls.length,0);
 });
 
 
@@ -440,4 +444,15 @@ test('Review distribution reports fetched ratings only and distinguishes empty, 
  ctx.state.reviews[7]=null;render();assert.equal(nodes.revCount.textContent,'—');assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/alınamadı/);
  ctx.state.reviews[7]=[rating(5)];ctx.state.settings.commerce.reviewsEnabled=false;render();assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/kapalı/);
  assert.ok(html.includes('id="detReviewSummary" hidden'));
+});
+
+test('Campaign intro keeps real portrait artwork in a responsive card, never blocks a deep-link and appears once per artwork in a tab',async()=>{
+ const extract=(start,end)=>script.slice(script.indexOf(start),script.indexOf(end,script.indexOf(start)));
+ const elements=[],ticks=[],store=new Map(); const element=tag=>({tag,children:[],className:'',style:{setProperty(){}},classList:{add(){},toggle(){}},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=[...els]},setAttribute(){},contains(x){return this.children.includes(x)},hidden:false});
+ const host=element('host'),location={hash:''};Object.defineProperty(host,'textContent',{set(){this.children=[]}});const ctx={URL,state:{settings:{siteName:'Popitry'}},$:(id)=>id==='nojs'?host:null,preview:false,maintenanceNotice:null,location,sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{createElement:t=>{const e=element(t);elements.push(e);return e},addEventListener(){},removeEventListener(){}},setTimeout:(cb,ms)=>{ticks.push({cb,ms});return ticks.length},clearTimeout(){}};
+ const play=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','let firstPaint=')+';playIntro',ctx);
+ const config={enabled:true,image:'https://example.com/portrait.png',durationSeconds:3};
+ location.hash='#magazam';await Promise.race([play(config),Promise.resolve()]);assert.equal(host.children.length,0,'direct seller navigation must never be blocked by an intro');
+ location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-card');assert.ok(elements.some(e=>e.textContent==='Alışverişe başla'));assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
+ const cta=elements.find(e=>e.textContent==='Alışverişe başla');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
 });
