@@ -481,3 +481,32 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
  #searchInput,.field-input{font-size:16px}
  #accMenu .acc-nav-item{white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Keep desktop merchandising above the fold as well; category images occupy
+   all six columns rather than wasting half the row. */
+@media(min-width:901px){
+ .app{padding-top:12px}
+ header.topbar{height:52px;margin-bottom:15px}
+ .hero-bento{gap:13px;margin-bottom:12px}
+ .hero-flagship{min-height:254px;padding:23px 26px;grid-template-columns:minmax(0,1fr) minmax(145px,215px);gap:16px}
+ .hero-title{font-size:clamp(31px,3.3vw,43px);margin:8px 0}
+ .hero-sub{font-size:13px;line-height:1.45;margin:8px 0 13px}
+ .hero-photo-frame{max-width:215px;border-radius:19px}
+ .hero-side-col{gap:10px}
+ .hero-ai-mini{min-height:55px;padding:10px 13px}
+ .hero-deal-card{grid-template-columns:94px minmax(0,1fr);padding:13px;gap:12px}
+ .hero-deal-img{width:94px;height:94px}
+ .cmd-wrap{margin:13px auto 18px}
+ .cmd-bar{min-height:48px}
+ .cmd-chips{margin-top:7px;gap:6px}
+ .sec-head{margin:20px 0 10px}
+ .sec-head h2{font-size:19px}
+ #homeCats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:0}
+ #homeCats .cat-card{height:98px;min-width:0;border-radius:15px}
+ #homeCats .cat-card>div:last-child{padding:19px 10px 8px}
+ #homeCats .cat-name{font-size:12px}
+ .prod-grid,.prod-grid-3{gap:13px}
+}
+.cmd-bar input:focus-visible{outline:none}
+.cmd-bar:focus-within{box-shadow:0 0 0 2px var(--violet)}
+#detAiCard,#detAiForm,#aiChatLog,#detAiLog{scroll-margin-top:76px}
