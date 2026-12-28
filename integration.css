@@ -370,3 +370,13 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
  #widgetSection #hf .feed-caption b{font-size:15px}
  #widgetSection #hf .rail>*{flex-basis:140px}
 }
+
+/* Final accepted-direction refinement: keep action labels legible without a
+   stretched CTA next to the hero/widget. Existing click destinations remain. */
+.hero-deal-card .btn-primary{width:auto!important;min-height:36px;max-width:100%;padding:7px 14px;justify-self:start;align-self:center}
+#widgetSection #hf .feed-arrow{font-size:19px;right:13px}
+#widgetSection #hf .gl button{min-height:36px;padding:6px 11px;max-width:100%}
+@media(max-width:640px){
+ .hero-deal-card .btn-primary{min-height:34px;padding:6px 11px}
+ #widgetSection #hf .gl button{min-height:36px;padding:6px 10px}
+}
