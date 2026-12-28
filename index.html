@@ -1271,7 +1271,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./integration.css?v=37b22d6c564d">
+<link rel="stylesheet" href="./integration.css?v=ee52b97f8add">
 </head>
 <body class="static">
 <div id="scrollProg"></div>
@@ -1320,6 +1320,7 @@
 
   <!-- VIEW 1: HOME -->
   <section id="view-home" class="view active">
+    <section id="mobileHeroCarousel" class="source-carousel" aria-label="Öne çıkan ürünler" hidden><div id="car" tabindex="0" aria-label="Kayan ürün vitrini"></div><div id="dots" aria-label="Vitrin sayfaları"></div></section>
     <div class="hero-bento">
       <div class="hero-flagship">
         <div>
@@ -1530,7 +1531,7 @@
   <section id="view-detail" class="view">
     <div class="detail-hero">
       <div class="surface" style="padding:10px;">
-        <div class="gallery-big"><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><button class="btn-primary btn-sm store-jump" onclick="go('store')">Mağaza →</button></div>
+        <div class="gallery-big"><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><button class="btn-primary btn-sm store-jump" onclick="openProductStore(activeDetailId)">Mağazaya git →</button></div>
         <div id="detGalleryNav" class="detail-thumbs" hidden></div><div class="detail-media-capabilities" aria-label="3D ve kamera özellikleri"><button type="button" class="btn-secondary btn-sm" disabled>3D Görünüm</button><button type="button" class="btn-secondary btn-sm" disabled>Kamerada Gör</button><small>Bu ürün için doğrulanmış 3D/AR içerik servisi henüz bağlı değil.</small></div><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Ürün videosunu aç</a>
       </div>
       <div class="surface detail-summary" style="display:flex;flex-direction:column;justify-content:space-between;">
@@ -1606,19 +1607,19 @@
     <div class="prod-grid" id="relatedProducts"></div>
   </section>
 
-  <dialog id="galleryZoom" aria-label="Ürün görseli"><button type="button" class="btn-secondary" onclick="document.getElementById('galleryZoom').close()">Kapat</button><img id="galleryZoomImg" alt=""></dialog>
+  <dialog id="galleryZoom" aria-labelledby="galleryZoomTitle"><header class="gallery-zoom-header"><button id="galleryCloseBtn" type="button" class="btn-secondary" aria-label="Görseli kapat" onclick="closeGallery()">← Kapat</button><strong id="galleryZoomTitle">Ürün görseli</strong><span id="galleryZoomCount" aria-live="polite"></span></header><figure class="gallery-zoom-figure"><img id="galleryZoomImg" alt=""></figure><div class="gallery-zoom-controls"><button id="galleryPrev" class="btn-secondary" type="button" aria-label="Önceki görsel" onclick="stepGallery(-1)">‹ Önceki</button><button id="galleryNext" class="btn-secondary" type="button" aria-label="Sonraki görsel" onclick="stepGallery(1)">Sonraki ›</button></div></dialog>
   <!-- VIEW 8: STORE -->
   <section id="view-store" class="view">
     <div class="store-hero">
       <div>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-          <div class="store-avatar" id="storeAvatar">PA</div>
-          <div><span class="hero-eyebrow">Onaylı Mağaza</span><h1 id="storeHeroTitle" style="font-size:27px;font-weight:600;margin-top:4px;">Mağaza</h1></div>
+          <div class="store-avatar" id="storeAvatar" aria-label="Mağaza logosu"></div>
+          <div><span class="hero-eyebrow">Mağaza</span><h1 id="storeHeroTitle" style="font-size:27px;font-weight:600;margin-top:4px;">Mağaza</h1></div>
         </div>
         <p id="storeHeroDesc" style="color:rgba(255,255,255,0.74);font-size:13px;margin-bottom:14px;"></p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-white" id="storeFollowBtn" onclick="toggleStoreFollow()">Takip Et</button>
-          <button class="btn-dark-glass" onclick="go('profile');setAccTab('seller')">Mağazayı Yönet</button>
+          <button class="btn-dark-glass" onclick="go('profile');setAccTab('seller')">Mağazayı Yönet</button><button class="btn-dark-glass" id="storePickerBtn" onclick="openStorePicker()">Mağazaları Gör</button>
         </div>
       </div>
       <div class="store-hero-imgs" id="storeHeroImgs"></div>
@@ -1635,9 +1636,9 @@
         <button class="chip" onclick="filterStoreProds('sale', this)">İndirimdekiler</button>
         <button class="chip" onclick="filterStoreProds('top', this)">En İyi Puan</button>
       </div>
-      <input class="store-search" id="storeSearchInput" placeholder="Mağazada ara..." oninput="filterStoreProds(currentStoreFilter)">
+      <div class="store-search-tools"><input class="store-search" id="storeSearchInput" placeholder="Mağazada ara..." oninput="filterStoreProds(currentStoreFilter)"><select id="storeSort" class="field-input" aria-label="Mağaza ürünlerini sırala" onchange="filterStoreProds(currentStoreFilter)"><option value="featured">Sırala</option><option value="low">En Düşük Fiyat</option><option value="high">En Yüksek Fiyat</option></select></div>
     </div>
-    <div class="prod-grid" id="storeProducts"></div>
+    <section id="storePickerPanel" class="surface store-picker-panel" hidden aria-label="Mağazalar"><div class="sec-head"><h2>Mağazalar</h2><button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('storePickerPanel').hidden=true">Kapat</button></div><div id="storePickerList"></div></section><div class="prod-grid" id="storeProducts"></div>
   </section>
 
   <!-- VIEW 9: CART -->
@@ -1822,7 +1823,7 @@
 </div>
 
 <div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="storefront-runtime.js?v=58302f769eaa" defer></script>
+<script src="storefront-runtime.js?v=1cd400ba9b9b" defer></script>
 </body>
 </html>
 
