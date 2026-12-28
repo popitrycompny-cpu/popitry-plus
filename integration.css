@@ -164,11 +164,11 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
   #searchFilters{gap:7px;font-size:13px}
   #searchFilters .field-input{padding:7px 9px;min-width:0}
   #searchAiBubble{font-size:12px;margin-top:6px}
-  #searchResults>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:clamp(96px,30vw,125px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:4px 9px;align-items:start}
-  #searchResults>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:center}
-  #searchResults>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}
-  #searchResults>.prod-card:only-child .prod-title{min-height:0;font-size:13px}
-  #searchResults>.prod-card:only-child .prod-foot{align-self:end}
+  :is(#searchResults,#aiBoard,.chat-products)>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:clamp(96px,30vw,125px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:4px 9px;align-items:start}
+  :is(#searchResults,#aiBoard,.chat-products)>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:center}
+  :is(#searchResults,#aiBoard,.chat-products)>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}
+  :is(#searchResults,#aiBoard,.chat-products)>.prod-card:only-child .prod-title{min-height:0;font-size:13px}
+  :is(#searchResults,#aiBoard,.chat-products)>.prod-card:only-child .prod-foot{align-self:end}
   #searchResults>.search-entity:only-child{grid-column:1/-1}
   #searchResults>div:not(.prod-card):only-child,#aiBoard>div:not(.prod-card):only-child{grid-column:1/-1;padding:7px 0!important;font-size:13px}
   #quickViewBody>div{gap:10px!important}
@@ -223,7 +223,7 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
   .personal-head h1{margin:0}
   .personal-head p{margin-top:2px}
   .personal-count{margin:5px}
-  #view-reels .reels-shell{height:clamp(340px,calc(100dvh - 240px - env(safe-area-inset-bottom)),510px)!important;min-height:340px!important;margin-bottom:10px;border-radius:20px}
+  #view-reels .reels-shell{height:clamp(310px,calc(100dvh - 260px - env(safe-area-inset-bottom)),470px)!important;min-height:310px!important;margin-bottom:10px;border-radius:20px}
   .reel-media{object-fit:contain;inset:38px 0 100px;height:calc(100% - 138px);transform:none;animation:none}
   .reel-grad{background:linear-gradient(180deg,rgba(0,0,0,.65),transparent 26%,transparent 55%,rgba(0,0,0,.94) 100%)}
   .reel-rail{right:9px;bottom:72px;gap:7px}
