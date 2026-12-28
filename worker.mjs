@@ -7,13 +7,29 @@ const clean = (x,n=300) => typeof x==='string'?x.trim().slice(0,n):'';
 const folded=x=>String(x??'').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i');
 const finite=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))?Number(x):null;
 const ID=/^[\w-]{1,128}$/;
+// The production binding is already configured. A review/preview host must never
+// inherit permission to run inference against production catalogue or sessions.
+function allowedAIEnvironment(request,env){
+ try{const configured=new URL(env.POPITRY_AI_ORIGIN);return env.POPITRY_AI_ENABLED==='true'&&configured.protocol==='https:'&&env.POPITRY_AI_ORIGIN===configured.origin&&new URL(request.url).origin===configured.origin&&typeof env.AI?.run==='function'&&typeof env.AI_RATE_LIMIT?.limit==='function'}catch{return false}
+}
+export function aiStatus(request,env){
+ if(request.method!=='GET')return fail('Yalnızca GET desteklenir.',405);
+ return json({success:true,source:'workers-ai',status:allowedAIEnvironment(request,env)?'configured':'unavailable',inferenceVerified:false,requiresAuthentication:true});
+}
+const PUBLIC_ATTRIBUTE_KEYS=new Set(['brand','model','material','color','colors','size','sizes','weight','dimensions','capacity','compatibility','features','waterproof','storage','battery','connection','screensize','ingredients','volume','energyclass','power','fabric','fit','length','width','height','wireless','bluetooth','resolution']);
+function publicScalar(v){return typeof v==='string'?clean(v,160):typeof v==='number'&&Number.isFinite(v)?v:typeof v==='boolean'?v:null}
+function publicAttributes(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return {};
+ return Object.fromEntries(Object.entries(value).filter(([k])=>PUBLIC_ATTRIBUTE_KEYS.has(folded(k).replace(/[^a-z0-9]/g,''))).slice(0,12).map(([k,v])=>[clean(k,80),Array.isArray(v)?v.slice(0,8).map(publicScalar).filter(x=>x!==null):publicScalar(v)]).filter(([,v])=>v!==null));
+}
+function publicSpecs(value){return Array.isArray(value)?value.slice(0,12).map(x=>({label:clean(x?.label||x?.name,80),value:publicScalar(x?.value)})).filter(x=>x.label&&x.value!==null):[]}
 function publicProduct(p){
  const id=clean(p?.id,128),name=clean(p?.name),price=finite(p?.salePrice??p?.price);
  if(!ID.test(id)||!name||price===null||price<0)return null;
  return {id,name,price,category:clean(p.category?.name),subcategory:clean(p.subCategory?.name),store:clean(p.store?.name),
   description:clean(p.description,700),stock:finite(p.stock?.available),rating:finite(p.reviewCount)>0?finite(p.reviewAverage):null,
   reviewCount:finite(p.reviewCount),tags:Array.isArray(p.tags)?p.tags.slice(0,12).map(x=>clean(x,80)):[],
-  attributes: Object.fromEntries(Object.entries(p.attributes||{}).slice(0,12).filter(([,v])=>['string','number','boolean'].includes(typeof v)||Array.isArray(v)).map(([k,v])=>[clean(k,80),Array.isArray(v)?v.slice(0,8).map(x=>clean(x,100)):typeof v==='string'?clean(v,200):v])),
+  attributes:publicAttributes(p.attributes),specs:publicSpecs(p.specs),
   variants:Array.isArray(p.variants)?p.variants.slice(0,12).map(v=>({color:clean(v.color,80),size:clean(v.size,80),price:finite(v.price),stock:finite(v.stock)})):[]};
 }
 function budgetOf(text){
@@ -52,7 +68,7 @@ export async function aiChat(request,env){
  if(request.method!=='POST')return fail('Yalnızca POST desteklenir.',405);
  if(request.headers.get('origin')!==new URL(request.url).origin)return fail('Geçersiz kaynak.',403);
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail('JSON gerekli.',415);
- if(!env.AI?.run||!env.AI_RATE_LIMIT?.limit)return fail('AI sağlayıcısı bağlı değil.',503);
+ if(!allowedAIEnvironment(request,env))return fail('AI bu ortamda yapılandırılmamış veya sağlayıcı kullanılamıyor.',503);
  const authorization=request.headers.get('authorization')||'';
  if(!/^Bearer [^\s]{16,2048}$/.test(authorization))return fail('AI için giriş yap.',401);
  let body;try{body=await readBody(request)}catch(e){return fail('Geçersiz veya çok uzun istek.',e.message==='LIMIT'?413:400)}
@@ -91,6 +107,7 @@ export async function aiChat(request,env){
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ if(path==='/api/ai/status')return aiStatus(request,env);
  if(path==='/api/ai/chat')return aiChat(request,env);
  if(path.startsWith('/api/'))return fail('Bulunamadı.',404);
  return env.ASSETS.fetch(request);
