@@ -17,3 +17,8 @@ worker.mjs
 .git/
 
 seller-workspace.test.cjs
+
+.wrangler/
+.wrangler/**
+.github/
+*.js.map
