@@ -436,7 +436,7 @@ function renderMobileCarousel(main,side){
  car.onkeydown=e=>{if(!['ArrowRight','ArrowLeft'].includes(e.key))return;e.preventDefault();selectMobilePromo(Math.round(car.scrollLeft/Math.max(1,car.clientWidth))+(e.key==='ArrowRight'?1:-1))};
 }
 function selectMobilePromo(index){const car=$('car');if(!car)return;const i=Math.max(0,Math.min(index,car.children.length-1));car.scrollTo({left:i*car.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});[...$('dots').children].forEach((b,j)=>{b.setAttribute('aria-current',String(j===i));b.firstElementChild?.classList.toggle('on',j===i)})}
-let searchMode='products',searchLayout='grid',searchRefreshState='idle';
+let searchMode='products',searchRefreshState='idle';
 function matchingProducts(q){
  const {max,query,invalidBudget}=parseCatalogBudget(norm(q));
  if(invalidBudget)return [];
@@ -475,7 +475,6 @@ function toggleSearchFilters(force){
 }
 function finishSearchFilters(){$('searchFilterToggle').setAttribute('aria-expanded','false');searchFilterReturn?.focus({preventScroll:true});searchFilterReturn=null}
 function bindSearchFilters(){const panel=$('searchFilters');panel.addEventListener('close',finishSearchFilters);panel.addEventListener('cancel',e=>{e.preventDefault();toggleSearchFilters(false)});panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)toggleSearchFilters(false)}})}
-function setSearchLayout(layout){if(!['grid','list'].includes(layout))return;searchLayout=layout;$('searchResults').dataset.layout=layout;document.querySelectorAll('[data-layout]:is(button)').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layout===layout)))}
 function applySearchFilters(){find($('searchInput').value.trim())}
 function searchEmpty(q,filtered,invalid){const message=invalid?'Fiyat aralığının üst sınırı alt sınırdan küçük olamaz.':q?'Aramana uygun ürün bulunamadı.':'Bu katalogda filtrelere uygun ürün yok.';return `<div class="search-empty"><span aria-hidden="true">⌕</span><b>${escHTML(message)}</b><p>Aramanı değiştir veya filtreleri temizleyerek yeniden dene.</p>${filtered||invalid?'<button class="btn-secondary" onclick="clearSearchFilters()">Filtreleri temizle</button>':''}<button class="btn-primary" onclick="clearSearchFilters();runSmartSearch('')">Tümünü göster</button></div>`}
 function find(q){
@@ -487,9 +486,9 @@ function find(q){
   const result=filterSearchProducts(list,f,state.categories);invalid=result.invalid||budget.invalidBudget;count=result.items.length;html=result.items.map(p=>cardHTML(p)).join('');renderSearchApplied(f);$('searchSheetCount').textContent=count?' · '+count:'';
  }else if(searchMode==='categories'){count=cats.length;html=cats.map(c=>`<button class="search-entity" onclick="go('categories');selectCat(${c.key})">${categoryImage(c)}<span><b>${escHTML(c.name)}</b><small>${c.count} ürün</small></span></button>`).join('')
  }else{count=stores.length;html=stores.map(st=>`<button class="search-entity" onclick="selectStore(${state.stores.indexOf(st)})"><span class="search-store-avatar">${escHTML(st.name?.slice(0,2)||'P')}</span><span><b>${escHTML(st.name)}</b><small>${state.products.filter(p=>p.storeId===st.id).length} ürün</small></span></button>`).join('')}
- $('searchAiBubble').textContent=invalid?'Fiyat aralığını kontrol et.':(q?(count?'':'Sonuç yok; farklı bir kelime ile ara.'):'Gerçek katalog')+(searchMode==='products'&&Number.isFinite(budget.max)&&!budget.invalidBudget?' · Ürün başına katalog fiyatı en fazla '+fmt(budget.max):'');
- $('searchCount').textContent=count+' sonuç';$('searchQuick').hidden=!!q;$('searchResults').innerHTML=html||(searchMode==='products'?searchEmpty(q,filtered,invalid):'<div class="search-empty"><b>Sonuç yok.</b><p>Farklı bir arama yapabilirsin.</p></div>');
- const productMode=searchMode==='products';if(!productMode&&$('searchFilters').open)toggleSearchFilters(false);$('searchFilters').hidden=!productMode;$('searchApplied').hidden=!productMode;$('searchResultsActions').hidden=!productMode;$('view-search').classList.toggle('search-entities',!productMode);$('searchResults').dataset.layout=productMode?searchLayout:'grid';$('searchResults').dataset.single=String(count===1);
+ $('searchAiBubble').textContent=invalid?'Fiyat aralığını kontrol et.':(q&&!count?'Sonuç yok; farklı bir kelime ile ara.':'Gerçek katalog')+(searchMode==='products'&&Number.isFinite(budget.max)&&!budget.invalidBudget?' · Ürün başına katalog fiyatı en fazla '+fmt(budget.max):'');
+ $('searchCount').textContent=count+' sonuç';$('searchResults').innerHTML=html||(searchMode==='products'?searchEmpty(q,filtered,invalid):'<div class="search-empty"><b>Sonuç yok.</b><p>Farklı bir arama yapabilirsin.</p></div>');
+ const productMode=searchMode==='products';if(!productMode&&$('searchFilters').open)toggleSearchFilters(false);$('searchFilters').hidden=!productMode;$('searchApplied').hidden=!productMode;$('searchResultsActions').hidden=!productMode;$('view-search').classList.toggle('search-entities',!productMode);$('searchResults').dataset.layout='grid';
 }
 async function refreshSearchCatalog(){
  if(searchRefreshState==='loading')return;const status=$('searchStatus');searchRefreshState='loading';$('searchRefresh').disabled=true;status.hidden=false;status.textContent='Katalog güncelleniyor…';status.dataset.kind='loading';

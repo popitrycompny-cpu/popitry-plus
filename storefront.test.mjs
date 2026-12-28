@@ -317,3 +317,5 @@ test('Reel only accepts an explicit safe HTTPS supported video URL and actual sa
  assert.equal(supported('https://media.example.invalid/actual.mp4'),'https://media.example.invalid/actual.mp4');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
  assert.match(script,/video=supportedReelVideo\(p.video\)/);assert.match(script,/action==='share'\)shareProduct\(id\)/);assert.match(script,/action==='save'\)toggleFav\(id\)/);assert.doesNotMatch(script,/reelLikeCount|fakeLikes|demoReel/);
 });
+
+ test("Search uses one product results grid for every query, with no single-result template or layout switch",()=>{assert.doesNotMatch(html,/class="search-layout-switch"/);assert.doesNotMatch(script,/dataset\.single|function setSearchLayout|searchQuick[^\n]+hidden/);assert.match(html,/id="searchResults" data-layout="grid"/);assert.match(script,/dataset\.layout='grid'/)});
