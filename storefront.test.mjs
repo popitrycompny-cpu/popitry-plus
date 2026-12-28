@@ -332,3 +332,15 @@ test('AI errors use only fixed local diagnostic text; remote provider or transpo
  assert.doesNotMatch(context('private-token-secret'),/private-token-secret/);
  assert.match(context('__proto__'),/AI_TRANSPORT/);
 });
+
+test('Published splash settings require opt-in, bound timing and accept only HTTPS artwork',()=>{
+ const extract=(start,end)=>script.slice(script.indexOf(start),script.indexOf(end,script.indexOf(start)));
+ const parse=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','function playIntro')+';introSettings',{URL});
+ assert.equal(parse({enabled:false}),null);assert.equal(parse({enabled:'true'}),null);
+ const splash=parse({enabled:true,image:'https://example.com/art.png',durationSeconds:3,title:' Yeni sezon ',backgroundColor:'#345678'});
+ assert.equal(splash.image,'https://example.com/art.png');assert.equal(splash.title,'Yeni sezon');assert.equal(splash.start,'#345678');assert.equal(splash.duration,3000);
+ assert.equal(parse({enabled:true,durationSeconds:99}).duration,15000);
+ assert.equal(parse({enabled:true,durationSeconds:-10}).duration,1000);
+ assert.equal(parse({enabled:true,image:'javascript:void(0)'}).image,'');
+ assert.equal(parse({enabled:true,gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
+});

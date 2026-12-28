@@ -2,7 +2,11 @@
 
 **Canlı müşteri mağazası (Cloudflare Workers):** https://popitry-plus.popitrycompny.workers.dev/
 
-Mercury Admin: https://popitry-mercur-admin.pages.dev/
+[Yönetim paneli](https://popitry-yonetim.popitrycompny.workers.dev/popitry/) · [Hesabım → Mağazam](https://popitry-plus.popitrycompny.workers.dev/#magazam)
+
+Mağaza açılışında settings/public içindeki splashScreen okunur. Açılış etkinse görsel, metin, renkler ve 1–15 saniyelik süre uygulanır. Görsel yüklenemezse metin gösterilir. Geç düğmesi veya Escape ile devam edilir. Önizleme ve bakım ekranı açılış görselinden önceliklidir. Açık ana sayfa sekmesi görünür olduğunda ve dakikada bir yayımlanan ayarlar yeniden kontrol edilir. Açılış yalnızca tam sayfa yüklemesinde oynatılır.
+
+Satıcı girişi ve kayıt aynı mağaza içinde çalışır. Müşteri ve satıcı oturumları birbirinden ayrıdır. Müşteri hesabının rolü değiştirilmez. Satıcı kaydı sunucu ayarına, yönetim yetkisi satıcı onayına bağlıdır. Tek etkin mağazası olan onaylı satıcılar kategori seçerek yayında olmayan ürün taslağı oluşturabilir. Satıcı alanından çıkıldığında satıcı oturumu kapatılır.
 
 Eski GitHub Pages adresi: https://popitrycompny-cpu.github.io/popitry-plus/ (tam sürüm eşitliği doğrulanmadı; kanonik adres Cloudflare).
 
@@ -17,7 +21,7 @@ Cloudflare Workers kanonik mağazayı yayınlar. Geri alma için önceki Git sü
 
 ## İzole 28 Aralık geliştirmesi
 
-Tek arama ekranı ürün, kategori ve mağaza sonuçlarını sunar. Orijinal üst/alt menü, inline CSS ve ikonlar korunur. Sana Özel, mevcut gerçek katalog + kullanıcı oturumundaki görüntüleme, favori ve sepet sinyallerini kullanır; popüler sekmesi sadece doğrulanmış teslim edilmiş satış kaynağını gösterir. Ürün detayında gerçek medya galerisi, büyütme, varyant stok kontrolü, açıklama, mağaza ve ürün içi AI sohbeti bulunur. Mağazam doğrudan mevcut Cloudflare satıcı uygulamasını açar; satıcı oturumu/yetkilendirmesi o uygulamaya aittir.
+Tek arama ekranı ürün, kategori ve mağaza sonuçlarını sunar. Orijinal üst/alt menü, inline CSS ve ikonlar korunur. Sana Özel, mevcut gerçek katalog + kullanıcı oturumundaki görüntüleme, favori ve sepet sinyallerini kullanır; popüler sekmesi sadece doğrulanmış teslim edilmiş satış kaynağını gösterir. Ürün detayında gerçek medya galerisi, büyütme, varyant stok kontrolü, açıklama, mağaza ve ürün içi AI sohbeti bulunur. Mağazam satıcı oturumunu aynı sayfada açar.
 
 Cloudflare Worker `/api/ai/chat` aynı origin üzerindedir; mevcut commerce API'deki müşteri oturumu doğrulanır. Sağlayıcı, Cloudflare Workers AI Llama 3.3 70B'dir; herhangi bir model anahtarı frontend'e veya GitHub'a konmaz. Girdi/çıktı boyutları ve Cloudflare konum bazlı oran sınırı uygulanır. Model yalnızca kamuya açık katalog verisi ve kullanıcının sohbet içeriğiyle çalışır; ürün kartları gerçek katalog kimlikleri ve stok/bütçe üzerinden doğrulanır. Modelin metinsel çıkarımları hata içerebilir; ürün kartları ve satıcı bilgileri esas alınmalıdır. Sohbet, ürün başına ayrı tutularak oturum belleğinde saklanır, çıkışta silinir. Hesaplar arası kalıcı sohbet ve kanıtlanmamış kargo/garanti bilgisi desteklenmez. Sağlayıcıya ulaşılamazsa yeniden deneme mesajı gösterilir; yapay yanıt veya yerel demo katalog kullanılmaz.
 
@@ -58,7 +62,7 @@ View contract:
 - AI: v11 `#ai2` full-screen chat, source controls and existing authenticated genuine provider calls; no local model or similarity claim. Quick view remains above the chat. Provider readiness and live inference are not inferred from fixtures.
 - Sana Özel: v11 `#rx/.sl/.art/.pnl/.acts` fullscreen source structure, source action icons, verified catalogue prices/stock, safe real favorites/cart/detail routes and public review read. No fake AI match percentages, demo reactions or invented captions. Grid mode is retained internally, but authoritative source uses full-screen feed.
 - Public store: v5 `.big/.fs` source header, actual store identity, filter/sort/follow and separate picker; exact product-to-store linkage and deep URL. The source's older store hero is retained as non-visible markup under source styling rather than replacing the original v5 visual page.
-- Account: v5 `#ph/.pc/.seg/.st3`, session-derived name/counts only, real customer account panes. Mağazam opens existing real seller panel; separate #22 embedded seller staging is not claimed merged.
+- Account: v5 `#ph/.pc/.seg/.st3`, session-derived name/counts only, real customer account panes. Mağazam uses the embedded, separately authenticated seller workspace.
 - Product: original source detail, real gallery/zoom/variant/cart/price observations/review/Q&A/specs and source v6 sticky purchase bar. 3D/AR buttons clearly unavailable unless a verified provider exists. No fabricated shipping, warranty or return guarantees. Cart, deals, favorites, checkout and all eleven primary views retain source layout and existing server actions.
 
 The narrow `integration.css` bridges control visibility, honest data states, overlays, keyboard/focus and explicit Mercury theme settings only. Prior visual patch CSS is no longer used. Original source local/demo scripts were audited, not executed or copied to public source. This candidate must be reviewed with actual browser screenshots and accepted by the owner before publication. Authenticated writes and test AI responses are isolated fixtures, not live transactions or independent proof of provider readiness.

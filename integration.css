@@ -759,3 +759,18 @@ body.dark #checkoutModal .checkout-confirm{background:#bce9db;color:#123c39}
  #rx.natural-reels .reel-info h2{font-size:17px}
 }
 @media(prefers-reduced-motion:reduce){#rx.natural-reels *{animation:none!important;transition:none!important}}
+
+/* Preserve the entire admin artwork, even when its aspect ratio differs from the screen. */
+.pw-intro{position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;isolation:isolate;color:#fff;overflow:hidden}
+.pw-intro>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
+.pw-intro-copy{max-width:min(92vw,720px);max-height:75dvh;overflow:auto;overflow-wrap:anywhere;padding:24px;line-height:1.35;color:white;text-shadow:0 2px 12px #0007}
+.pw-intro-copy:empty{display:none}
+.pw-intro-picture .pw-intro-copy{align-self:end;margin-bottom:max(5vh,env(safe-area-inset-bottom));background:#080a14a6;border-radius:20px}
+.pw-intro-copy span{display:inline-block;background:#151515d9;color:white;border:1px solid var(--pw-accent);padding:6px 15px;border-radius:30px;font-weight:600}
+.pw-intro-copy h1{font-size:clamp(32px,6vw,72px);letter-spacing:-.045em;line-height:1.05;margin:12px 0;color:inherit}
+.pw-intro-copy p{font-size:clamp(16px,2vw,22px);margin:12px 0 0}
+.pw-intro-skip{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));min-height:44px;min-width:68px;border:1px solid #ffffff55;border-radius:28px;color:#fff;background:#101018bf;font-size:15px;font-weight:600;cursor:pointer}
+.pw-intro-progress{position:absolute;inset:auto 0 0;height:4px;transform-origin:left;background:var(--pw-accent);transform:scaleX(0)}
+.pw-countdown{animation:pw-countdown linear forwards}
+@keyframes pw-countdown{to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.pw-countdown{animation:none}}

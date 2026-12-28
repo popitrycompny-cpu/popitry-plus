@@ -2,7 +2,7 @@
 /* The supplied HTML and stylesheet are the UI; this file replaces only the local demo data layer. */
 const API='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 const MERCURY='https://popitry-mercur-admin.pages.dev';
-const SELLER='https://popitry-seller-web.pages.dev/';
+const previewOrigins=new Set([MERCURY,'https://popitry-yonetim.popitrycompny.workers.dev']);
 const preview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='mercury';
 const $=id=>document.getElementById(id);
 const fmt=n=>'₺'+Number(n||0).toLocaleString('tr-TR',{maximumFractionDigits:2});
@@ -24,7 +24,7 @@ function P5(id){return state.products.find(p=>p.id===Number(id))}
 function productFromServer(id){return state.products.find(p=>p.realId===id)}
 function toast(message){$('toast').textContent=String(message);$('toast').classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(()=>$('toast').classList.remove('show'),4000)}
 let afterAuth=null,maintenanceNotice=null;
-function clearSession(){token='';Object.keys(privateRead).forEach(k=>privateRead[k]=false);Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});coupon='';quote=null;resetAllChats()}
+function clearSession(){window.PopitrySellerWorkspace?.leave();token='';Object.keys(privateRead).forEach(k=>privateRead[k]=false);Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});coupon='';quote=null;resetAllChats()}
 async function request(path,method='GET',body){
  if(preview&&method!=='GET')throw Error('Önizlemede veri değiştirilemez.');
  if(maintenanceNotice&&method!=='GET')throw Error(maintenanceNotice.message);
@@ -125,9 +125,60 @@ function mapSettings(data){
  applyBrandSettings(settings,h);
  applyMerchantTheme(t,settings.design,preview&&previewPatch?.theme?previewPatch.theme:{});
 }
-async function catalog(force=false){
+
+// Public settings are authoritative on each full page load. Do not replay the intro on in-app navigation.
+function introSettings(value) {
+ if(!value || value.enabled!==true)return null;
+ const copy=(key,n)=>typeof value[key]==='string'?value[key].trim().slice(0,n):'';
+ const color=(key,fallback)=>/^#[a-f0-9]{6}$/i.test(value[key])?value[key]:fallback;
+ const seconds=Number(value.durationSeconds);
+ return {image:safeHttpsUrl(value.image),title:copy('title',200),subtitle:copy('subtitle',300),badge:copy('badge',120),
+   start:color('backgroundColor','#0A0A14'),end:color('gradientColor','#1E1B4B'),accent:color('accentColor','#A855F7'),
+   duration:1000*Math.min(15,Math.max(1,Number.isFinite(seconds)?seconds:3))};
+}
+function playIntro(value) {
+ const intro=introSettings(value),host=$('nojs');
+ if(!host||!intro||preview||maintenanceNotice)return Promise.resolve();
+ return new Promise(resolve=>{
+   const layer=document.createElement('div');layer.className='pw-intro';
+   layer.setAttribute('role','region');layer.setAttribute('aria-label','Mağaza açılışı');
+   layer.style.background='linear-gradient(145deg,'+intro.start+','+intro.end+')';
+   layer.style.setProperty('--pw-accent',intro.accent);
+   const image=document.createElement('img'),copy=document.createElement('div');
+   image.alt=intro.title||'Popitry';image.referrerPolicy='no-referrer';image.hidden=true;
+   copy.className='pw-intro-copy';
+   function add(tag,text){if(text){const e=document.createElement(tag);e.textContent=text;copy.append(e)}}
+   add('span',intro.badge);add('h1',intro.title);add('p',intro.subtitle);
+   const skip=document.createElement('button');skip.type='button';skip.textContent='Geç';skip.className='pw-intro-skip';
+   const timer=document.createElement('div');timer.className='pw-intro-progress';timer.setAttribute('aria-hidden','true');
+   layer.append(image,copy,skip,timer);host.replaceChildren(layer);
+   let ended=false,started=false,delay,end;
+   const onKey=e=>{if(e.key==='Escape')finish()};
+   function finish(){
+     if(ended)return;ended=true;clearTimeout(delay);clearTimeout(end);
+     document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
+     if(host.contains(layer))host.textContent='Mağaza yükleniyor…';
+     resolve();
+   }
+   skip.onclick=finish;document.addEventListener('keydown',onKey);
+   function start(loaded) {
+     if(started||ended)return;started=true;clearTimeout(delay);
+     image.hidden=!loaded;
+     if(!loaded&&!intro.title)add('h1',String(state.settings.siteName||'Popitry').slice(0,120));
+     layer.classList.toggle('pw-intro-picture',loaded);
+     timer.style.animationDuration=intro.duration+'ms';timer.classList.add('pw-countdown');
+     end=setTimeout(finish,intro.duration);
+   }
+   if(!intro.image){start(false);return}
+   delay=setTimeout(()=>start(false),3000);
+   image.onload=()=>start(true);image.onerror=()=>start(false);image.src=intro.image;
+ });
+}
+let firstPaint=Promise.resolve();
+async function catalog(force=false,opening=false){
  if(!force&&Date.now()-catalogAt<60000)return;
  const settings=await request('settings/public');mapSettings(settings.data||{});
+ if(opening)firstPaint=playIntro(state.settings.splashScreen);
  const [items,cats,stores,banners,trending,recommendations]=await Promise.all([
  request('products/public?limit=100&page=1'),request('categories/home'),request('stores/public'),request('banners/active'),request('products/trending?limit=30').catch(()=>null),request('products/recommendations?limit=6').catch(()=>null)]);
  let all=validArray(items),page=1;
@@ -169,6 +220,7 @@ function bindDiscoveryHistory(){
  });
 }
 function showView(view){
+ if(view!=='profile'&&location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);
  if(view!=='search'&&$('searchFilters')?.open)toggleSearchFilters(false);if(view!=='reels')pauseReelMedia();if(view!=='profile'&&window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();
  const el=$('view-'+view);if(!el)return;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===el));currentView=view;document.body.classList.toggle('source-overlay',view==='ai'||view==='reels');$('ai2').classList.toggle('open',view==='ai');$('rx').classList.toggle('open',view==='reels');$('buybar').classList.toggle('on',view==='detail');if((view!=='detail'&&location.hash.startsWith('#product/'))||(view!=='store'&&location.hash.startsWith('#store/'))||(view!=='search'&&location.hash==='#search')||(view!=='reels'&&location.hash==='#sana-ozel'))history.replaceState(null,'',location.pathname+location.search);
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -520,7 +572,7 @@ function filterStoreProds(mode,button){
  if(mode==='sale')list=list.filter(p=>p.old>p.price);if(mode==='top')list.sort((a,b)=>b.rating-a.rating);const sort=$('storeSort')?.value;if(sort==='low')list.sort((a,b)=>a.price-b.price);if(sort==='high')list.sort((a,b)=>b.price-a.price);
  const grid=$('storeProducts');grid.innerHTML=list.map(p=>cardHTML(p)).join('')||empty('Ürün bulunamadı.');
 }
-function openSeller(){window.open(SELLER,'_blank','noopener,noreferrer')}
+function openSeller(){go('profile');setAccTab('seller')}
 function isFollowing(storeId){return state.follows.some(f=>f.storeId===storeId)}
 function updateFollowUI(){
  const id=state.store?.id;
@@ -640,7 +692,7 @@ async function confirmCheckout(){if(!requireAuth(null))return;await task(async()
   try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
  }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
  })}
-function setAccTab(tab){if(tab==='seller'){PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'));return}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
+function setAccTab(tab){if(tab==='seller'){PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'),state.settings.commerce?.sellerRegistrationEnabled!==false);if(!preview&&location.hash!=='#magazam')history.replaceState(null,'','#magazam');return}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function renderAccount(){
  const d=state,u=d.user;
@@ -1073,9 +1125,27 @@ function readPreview(data){
  if(['Inter','Poppins','Roboto','Arial','System','system-ui'].includes(raw.fontFamily))theme.fontFamily=raw.fontFamily;
  return {homeHeader:header,theme};
 }
-if(preview){window.addEventListener('message',e=>{if(e.origin!==MERCURY||e.source!==window.parent)return;const patch=readPreview(e.data);if(!patch)return;previewPatch=patch;if(catalogAt){try{mapSettings(baseSettings);renderPublic();showView('home')}catch(err){toast(err.message)}}});window.parent.postMessage({type:'popitry-preview-ready'},MERCURY)}
+if(preview){window.addEventListener('message',e=>{if(!previewOrigins.has(e.origin)||e.source!==window.parent)return;const patch=readPreview(e.data);if(!patch)return;previewPatch=patch;if(catalogAt){try{mapSettings(baseSettings);renderPublic();showView('home')}catch(err){toast(err.message)}}});for(const origin of previewOrigins)window.parent.postMessage({type:'popitry-preview-ready'},origin)}
 (async function boot(){
- try{const directLink=location.hash,directState=history.state;setupOriginalViews();await catalog(true);renderPublic();renderAccount();renderNotifs();showView('home');$('nojs').remove();document.body.classList.remove('static');const link=directLink.match(/^#product\/(.+)$/);if(link){let realId;try{realId=decodeURIComponent(link[1])}catch{realId=''}const p=productFromServer(realId);if(p)openDetail(p.id);else toast('Ürün satışta değil.')} if(directLink==='#search'){if(directState?.popitrySearch)history.replaceState(directState,'',directLink);restoreSearch(directState?.query||'',directState)}if(directLink==='#sana-ozel'){if(directState?.popitryReels)history.replaceState(directState,'',directLink);restoreReels(directState)}const storeLink=directLink.match(/^#store\/(.+)$/);if(storeLink){let ref;try{ref=decodeURIComponent(storeLink[1])}catch{}const i=state.stores.findIndex(s=>s.slug===ref||s.id===ref);if(i>=0)selectStore(i);else toast('Yayımlanmış mağaza bulunamadı.')} }
- catch(err){if(maintenanceNotice)return;const loading=$('nojs');if(loading){loading.textContent=err.message||'Mağaza yüklenemedi.';const retry=document.createElement('button');retry.className='btn-primary';retry.textContent='Tekrar dene';retry.onclick=()=>location.reload();loading.append(retry)}}
+ try{const directLink=location.hash,directState=history.state;setupOriginalViews();await catalog(true,true);renderPublic();renderAccount();renderNotifs();showView('home');await firstPaint;$('nojs').remove();document.body.classList.remove('static');if(directLink==='#magazam')openSeller();const link=directLink.match(/^#product\/(.+)$/);if(link){let realId;try{realId=decodeURIComponent(link[1])}catch{realId=''}const p=productFromServer(realId);if(p)openDetail(p.id);else toast('Ürün satışta değil.')} if(directLink==='#search'){if(directState?.popitrySearch)history.replaceState(directState,'',directLink);restoreSearch(directState?.query||'',directState)}if(directLink==='#sana-ozel'){if(directState?.popitryReels)history.replaceState(directState,'',directLink);restoreReels(directState)}const storeLink=directLink.match(/^#store\/(.+)$/);if(storeLink){let ref;try{ref=decodeURIComponent(storeLink[1])}catch{}const i=state.stores.findIndex(s=>s.slug===ref||s.id===ref);if(i>=0)selectStore(i);else toast('Yayımlanmış mağaza bulunamadı.')} }
+ catch(err){if(maintenanceNotice)return;await firstPaint;const loading=$('nojs');if(loading){loading.textContent=err.message||'Mağaza yüklenemedi.';const retry=document.createElement('button');retry.className='btn-primary';retry.textContent='Tekrar dene';retry.onclick=()=>location.reload();loading.append(retry)}}
 })();
 
+
+// Re-read published settings when the customer returns from the admin, without interrupting checkout.
+let refreshingHome=false;
+async function refreshPublishedHome(){
+ if(preview||!catalogAt||refreshingHome||document.hidden||document.body.classList.contains('static')||currentView!=='home'||busy||document.querySelector('dialog[open]'))return;
+ refreshingHome=true;
+ try{
+   const response=await request('settings/public');
+   if(response.data && JSON.stringify(response.data)!==JSON.stringify(baseSettings)){
+     mapSettings(response.data);
+     if(!maintenanceNotice&&currentView==='home')renderPublic();
+   }
+ }catch{ /* Keep the last published display during connectivity problems. */ }
+ finally{refreshingHome=false}
+}
+document.addEventListener('visibilitychange',refreshPublishedHome);
+window.addEventListener('hashchange',()=>{if(location.hash==='#magazam'&&!document.body.classList.contains('static')&&currentView!=='reels')openSeller()});
+if(!preview)setInterval(refreshPublishedHome,60000);
