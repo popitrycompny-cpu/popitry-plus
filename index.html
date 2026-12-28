@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./integration.css?v=f2715ea41110"><link rel="stylesheet" href="./seller-workspace.css?v=f23cae58d949"></head>
+<link rel="stylesheet" href="./integration.css?v=f5be30f5ee45"><link rel="stylesheet" href="./seller-workspace.css?v=f23cae58d949"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2850,8 +2850,10 @@
   <section id="view-detail" class="view">
     <div class="detail-breadcrumb"><button type="button" onclick="backFromDetail()">← Geri</button><span>Keşfet</span><span aria-hidden="true">›</span><button type="button" id="detBreadcrumbCategory" onclick="openDetailCategory()">Kategori</button><span aria-hidden="true">›</span><span id="detBreadcrumbTitle">Ürün</span></div><div class="detail-hero">
       <div class="surface detail-gallery">
-        <div class="gallery-big"><span id="detGalleryCount" class="detail-gallery-count" hidden></span><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">⛶ Büyüt</button><button type="button" id="detGalleryPrev" class="gallery-arrow prev" aria-label="Önceki görsel" onclick="selectGallery(Math.max(0,galleryIndex-1))" hidden>‹</button><button type="button" id="detGalleryNext" class="gallery-arrow next" aria-label="Sonraki görsel" onclick="selectGallery(galleryIndex+1)" hidden>›</button></div>
-        <div id="detGalleryNav" class="detail-thumbs" hidden></div><div class="detail-media-capabilities" aria-label="3D ve kamera özellikleri"><button type="button" id="det360Btn" class="btn-secondary btn-sm" onclick="openSpinViewer()" disabled>360° Görünüm</button><a id="detArLink" class="btn-secondary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><small id="detMediaStatus">Bu ürün için doğrulanmış 360° veya AR medyası bulunmuyor.</small></div><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Ürün videosunu aç</a>
+        <div id="detGalleryNav" class="detail-thumbs" hidden aria-label="Ürün fotoğrafları"></div>
+        <div class="gallery-big"><span id="detGalleryCount" class="detail-gallery-count" hidden></span><span id="detGalleryBadge" class="detail-gallery-badge" hidden></span><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detGalleryPrev" class="gallery-arrow prev" aria-label="Önceki görsel" onclick="selectGallery(Math.max(0,galleryIndex-1))" hidden>‹</button><button type="button" id="detGalleryNext" class="gallery-arrow next" aria-label="Sonraki görsel" onclick="selectGallery(galleryIndex+1)" hidden>›</button></div>
+        <div id="detGalleryDots" class="detail-gallery-dots" aria-label="Fotoğraf sırası" hidden></div>
+        <div class="detail-media-capabilities" aria-label="Ürün medya özellikleri"><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Video</a><button type="button" id="det360Btn" class="btn-secondary btn-sm" onclick="openSpinViewer()" disabled>360°</button><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><a id="detArLink" class="btn-secondary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><small id="detMediaStatus">Bu ürün için doğrulanmış 360° veya AR medyası bulunmuyor.</small></div>
       </div>
       <div class="surface detail-summary">
         <div class="detail-facts">
@@ -2896,6 +2898,7 @@
     <div class="split equal" style="margin-bottom:16px;">
       <div class="surface" id="detailReviewsSection">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Değerlendirmeler</h3><span class="chip" id="revCount">0</span></div>
+        <div class="detail-review-summary" id="detReviewSummary" hidden></div>
         <div id="reviewList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
         <div style="display:flex;gap:6px;margin-bottom:8px;" id="revStars">
           <button type="button" class="chip active" onclick="setRevStar(5,this)">5 ★</button>
@@ -3151,5 +3154,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=2b4b6badbddb"></script><script src="./storefront-runtime.js?v=fe8be2797e90"></script></body>
+<script src="./seller-workspace.js?v=2b4b6badbddb"></script><script src="./storefront-runtime.js?v=0e0ad78c7656"></script></body>
 </html>

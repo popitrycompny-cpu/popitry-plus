@@ -305,15 +305,34 @@ function closeCompareModal() { document.getElementById("compareModal").classList
   document.getElementById("favCountLabel").textContent = `${list.length} Ürün`;
   document.getElementById("favTotalValue").textContent = `Toplam ${fmt(list.reduce((s, p) => s + p.price, 0))}`;
   document.getElementById("favProducts").innerHTML = list.length ? list.map(p => cardHTML(p)).join("") : `<div style="color:var(--muted);padding:16px;">Henüz favori eklemediniz.</div>`;
-}function renderReviews() {
-  const list = PopitryDB.data.reviews[activeDetailId] || [];
-  document.getElementById("revCount").textContent = `${list.length} Yorum`;
-  document.getElementById("reviewList").innerHTML = list.length ? list.map(r => `
+}function detailReviewStats(list){
+ const counts=[0,0,0,0,0];
+ for(const row of Array.isArray(list)?list:[]){
+  const value=row?.stars;if(typeof value!=='number'&&typeof value!=='string')continue;
+  const score=Number(value);if(Number.isInteger(score)&&score>=1&&score<=5)counts[score-1]++;
+ }
+ const total=counts.reduce((sum,count)=>sum+count,0),mean=total?counts.reduce((sum,count,index)=>sum+count*(index+1),0)/total:null;
+ return {counts,total,mean};
+}
+function renderReviews() {
+ const disabled=state.settings?.commerce?.reviewsEnabled===false;
+ const available=Object.hasOwn(state.reviews,activeDetailId);
+ const rows=state.reviews[activeDetailId];
+ const list=Array.isArray(rows)?rows:[];
+ const stats=detailReviewStats(list);
+ const status=disabled?'disabled':!available?'loading':!Array.isArray(rows)?'unavailable':'loaded';
+ const count=document.getElementById("revCount"),summary=document.getElementById("detReviewSummary");
+ count.textContent=status==='loaded'?list.length+' yorum':'—';
+ if(summary){
+  summary.hidden=status!=='loaded'||!stats.total;
+  summary.innerHTML=summary.hidden?'':`<div class="detail-review-score"><strong>${stats.mean.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})}<small>/ 5</small></strong><span>Gösterilen ${stats.total} puanlama</span></div><div class="detail-review-dist">${[5,4,3,2,1].map(score=>`<div><span>${score} ★</span><progress aria-label="${score} yıldız: ${stats.counts[score-1]} puanlama" max="${stats.total}" value="${stats.counts[score-1]}"></progress><span>${stats.counts[score-1]}</span></div>`).join('')}</div>`;
+ }
+ document.getElementById("reviewList").innerHTML=status==='disabled'?empty('Ürün değerlendirmeleri şu anda kapalı.'):status==='loading'?empty('Yorumlar yükleniyor…'):status==='unavailable'?empty('Yorumlar alınamadı.'):list.length?list.map(r=>`
     <div style="background:var(--bg);padding:10px 12px;border-radius:12px;font-size:12.5px;">
-      <div style="display:flex;justify-content:space-between;"><strong>${escHTML(r.user)}</strong><span style="color:#ff9f0a;font-weight:600;">${"★".repeat(Math.max(0,Math.min(5,Number(r.stars)||0)))}</span></div>
+      <div style="display:flex;justify-content:space-between;"><strong>${escHTML(r.user)}</strong><span style="color:#ff9f0a;font-weight:600;">${"★".repeat(detailReviewStats([r]).total?Number(r.stars):0)}</span></div>
       <div style="color:var(--ink-2);margin-top:3px;">${escHTML(r.text)}</div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">${escHTML(r.date)}</div>
-    </div>`).join("") : state.settings?.commerce?.reviewsEnabled===false ? empty("Ürün değerlendirmeleri şu anda kapalı.") : `<div style="font-size:12.5px;color:var(--muted);">Henüz yorum yok. </div>`;
+    </div>`).join(""):empty('Henüz yorum yok.');
 }
 function setRevStar(n, btn) { revStar = n; document.querySelectorAll("#revStars .chip").forEach(b => b.classList.remove("active")); btn.classList.add("active"); }function filterOnlySale(flag, btn) { onlySale = flag; btn.parentNode.querySelectorAll(".chip").forEach(b => b.classList.remove("active")); btn.classList.add("active"); renderCatProducts(); }function filterDeals(mode, btn) {
   currentDealFilter = mode;
@@ -692,15 +711,56 @@ async function confirmCheckout(){if(!requireAuth(null))return;await task(async()
   try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
  }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
  })}
-function setAccTab(tab){if(tab==='seller'){PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'),state.settings.commerce?.sellerRegistrationEnabled!==false);if(!preview&&location.hash!=='#magazam')history.replaceState(null,'','#magazam');return}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
+function setAccTab(tab){if(tab==='seller'){if(preview||window.parent!==window||location.origin!=='https://popitry-plus.popitrycompny.workers.dev'){toast('Görsel önizlemede satıcı paneli açılmaz.');return;}if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);location.assign('https://popitry-seller-web.pages.dev/?mode=seller');return;}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();if(location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
+function accountAuthPayload(kind,raw){
+ const data=raw||{},email=String(data.email||'').trim().toLowerCase(),password=String(data.password||'');
+ const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&email.length<=254;
+ if(kind==='reset'){
+  const token=String(data.token||'').trim(),newPassword=String(data.newPassword||'');
+  if(token.length<20||token.length>256||newPassword.length<8||newPassword.length>256||newPassword!==String(data.confirmPassword||''))throw Error('Kod ve yeni şifreyi kontrol edin; şifreler aynı olmalı.');
+  return {token,newPassword};
+ }
+ if(!validEmail)throw Error('Geçerli bir e-posta adresi girin.');
+ if(kind==='forgot')return {email};
+ if(kind==='login'){if(!password||password.length>256)throw Error('Şifreni kontrol et.');return {email,password};}
+ if(kind==='register'){
+  const name=String(data.name||'').trim();
+  if(name.length<2||name.length>120||password.length<8||password.length>256||password!==String(data.confirmPassword||''))throw Error('Adını ve şifreni kontrol et. Şifreler aynı ve en az 8 karakter olmalı.');
+  return {name,email,password};
+ }
+ throw Error('Geçersiz hesap işlemi.');
+}
+function authField(name,label,type='text',extra=''){
+ const secret=type==='password';
+ return '<div class="pw-auth-field"><label for="pw-auth-'+name+'">'+escHTML(label)+'</label><span class="pw-auth-input-wrap">'+accountInput(name,label,type,'',extra+' id="pw-auth-'+name+'" aria-label="'+escHTML(label)+'"')+(secret?'<button class="pw-auth-toggle" type="button" aria-pressed="false" aria-label="'+escHTML(label)+' göster" onclick="toggleAccountPassword(this)">Göster</button>':'')+'</span></div>';
+}
+function toggleAccountPassword(button){
+ const field=button.closest('.pw-auth-input-wrap')?.querySelector('input');
+ if(!field)return;
+ const visible=field.type==='password';
+ field.type=visible?'text':'password';button.setAttribute('aria-pressed',String(visible));button.textContent=visible?'Gizle':'Göster';button.setAttribute('aria-label',field.getAttribute('aria-label')+(visible?' gizle':' göster'));
+}
+function accountAuthMarkup(kind='login'){
+ const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset',login=!register&&!forgot&&!reset;
+ const heading=login?'Alışverişe devam etmek için giriş yap.':register?'Hesabını oluştur ve hemen başlayalım.':forgot?'Şifreni sıfırlamak için e-posta adresini gir.':'E-postana ulaşan kodla yeni şifreni belirle.';
+ const email=authField('email','E-posta adresi','email','required maxlength="254" autocomplete="username"');
+ const pass=authField('password','Şifre','password','required maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'" '+(register?'minlength="8"':''));
+ const confirm=authField('confirmPassword','Şifreyi tekrar gir','password','required minlength="8" maxlength="256" autocomplete="new-password"');
+ const choices='<div class="pw-auth-types" aria-label="Hesap türünü seç"><div class="pw-auth-type is-selected"><strong>Kullanıcı ol</strong><p>Ürün satın al, favorilerini kaydet ve siparişlerini takip et.</p><span class="pw-auth-selected">Seçili</span></div>'+(state.settings.commerce?.sellerRegistrationEnabled===false?'<div class="pw-auth-type"><strong>Satıcı ol</strong><p>Yeni satıcı kayıtları şu anda kapalı.</p></div>':'<button class="pw-auth-type" type="button" onclick="openSeller()"><strong>Satıcı ol</strong><p>Mevcut satıcı panelinde mağazanı aç.</p><span>Satıcı paneline geç</span></button>')+'</div>';
+ return '<section class="pw-auth" aria-label="'+(register?'Kayıt ol':login?'Giriş yap':'Şifre sıfırlama')+'"><header class="pw-auth-head">'+(!login?'<button type="button" class="pw-auth-back" onclick="renderAccount()">Girişe dön</button>':'')+'<h2>popitry</h2><p>'+heading+'</p></header>'+
+ (login?'<div class="pw-auth-methods" aria-label="Giriş yöntemi"><span>E-posta</span><button type="button" disabled>Telefon</button></div><p class="pw-auth-muted">Telefon ile giriş henüz kullanılamıyor.</p><form id="accountLogin">'+email+pass+'<button type="button" class="pw-auth-link pw-auth-forgot" onclick="showAuth(\'forgot\')">Şifremi unuttum?</button><button class="pw-auth-primary" type="submit">Giriş yap</button></form><div class="pw-auth-divider">veya</div><button class="pw-auth-social" type="button" disabled>Apple ile giriş · Henüz kullanılamıyor</button><p class="pw-auth-footer">Hesabın yok mu? <button class="pw-auth-link" type="button" onclick="showAuth(\'register\')">Hemen kayıt ol</button></p>':
+ '<form id="authSpecial" data-kind="'+(register?'register':forgot?'forgot':'reset')+'">'+(register?'<h3>Hesap türünü seç</h3>'+choices+'<h3>Bilgilerini gir</h3>'+authField('name','Ad soyad','text','required minlength="2" maxlength="120" autocomplete="name"')+email+pass+confirm:forgot?email:authField('token','Sıfırlama kodu','text','required minlength="20" maxlength="256" autocomplete="one-time-code"')+authField('newPassword','Yeni şifre','password','required minlength="8" maxlength="256" autocomplete="new-password"')+confirm)+'<button class="pw-auth-primary" type="submit">'+(register?'Devam et':forgot?'Sıfırlama kodu iste':'Şifreni yenile')+'</button></form><p class="pw-auth-footer">'+(register?'Zaten hesabın var mı? ':'')+'<button class="pw-auth-link" type="button" onclick="renderAccount()">Giriş yap</button></p>')+
+ '<div class="pw-auth-brand-footer">popitry company</div></section>';
+}
+
 function renderAccount(){
  const d=state,u=d.user;
  for(const [key,value] of [['sourceProfileInitial',(u?.name||'P').slice(0,2).toUpperCase()],['sourceProfileName',u?.name||'Misafir'],['sourceProfileEmail',u?.email||''],['sourceOrderCount',u&&privateRead.orders?d.orders.length:'—'],['sourceFavCount',u&&privateRead.favorites?d.favorites.length:'—']])$(key).textContent=value;
  for(const [id,value] of [['accDisplayName',u?.name||'Misafir Kullanıcı'],['accDisplayEmail',u?.email||''],['accAvatar',(u?.name||'Misafir').slice(0,2).toUpperCase()],['accOrderCount',u&&privateRead.orders?d.orders.length:'—'],['accAddrCount',u&&privateRead.addresses?d.addresses.length:'—'],['accCardCount','—'],['accAlertCount',u&&privateRead.alerts?d.alerts.length:'—'],['accFavCount',u&&privateRead.favorites?d.favorites.length:'—'],['statOrders',u&&privateRead.orders?d.orders.length:'—'],['statFavs',u&&privateRead.favorites?d.favorites.length:'—'],['statPoints',u&&d.wallet?d.wallet.loyaltyPoints:'—'],['statAlerts',u&&privateRead.alerts?d.alerts.length:'—']]){if($(id))$(id).textContent=value}
  const box=$('accContent');
  if(!u){
-  box.innerHTML=`<div class="ios-group-title">Hesabıma giriş</div><div class="surface"><form id="accountLogin"><div class="field-grid" style="margin-bottom:10px">${accountInput('email','E-posta','email','','required autocomplete="username"')}${accountInput('password','Şifre','password','','required autocomplete="current-password"')}</div><button class="btn-primary" type="submit">Giriş Yap</button></form><div style="display:flex;gap:8px;margin-top:12px"><button class="btn-secondary btn-sm" onclick="showAuth('register')">Üye ol</button><button class="btn-secondary btn-sm" onclick="showAuth('forgot')">Şifremi Unuttum</button></div></div>`;return
+  box.innerHTML=accountAuthMarkup('login');return
  }
  if(activeAccTab==='overview'){
   const w=privateRead.wallet?d.wallet:null,activeOrd=d.orders.find(o=>['pending','confirmed','processing','shipped'].includes(o.status));
@@ -736,8 +796,7 @@ function orderSupport(index){
 }
 function showAuth(kind){
  const box=$('accContent');
- const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset';
- box.innerHTML=`<div class="ios-group-title">${register?'Üyelik':forgot?'Şifre sıfırlama':reset?'Yeni şifre':'Giriş yap'}</div><div class="surface"><form id="authSpecial" data-kind="${kind}"><div class="field-grid">${register?accountInput('name','Ad soyad','text','','required minlength="2"'):''}${!reset?accountInput('email','E-posta','email','','required'):accountInput('token','Sıfırlama kodu','text','','required')}${register?accountInput('password','Şifre','password','','required minlength="8"'):reset?accountInput('newPassword','Yeni şifre','password','','required minlength="8"'):''}</div><button class="btn-primary btn-sm">Gönder</button></form><button class="btn-secondary btn-sm" onclick="renderAccount()">Girişe dön</button></div>`;
+ if(box)box.innerHTML=accountAuthMarkup(['register','forgot','reset'].includes(kind)?kind:'login');
 }
 async function logout(){await task(async()=>{try{await request('auth/logout','POST')}finally{clearSession();afterAuth=null;renderPublic();renderAccount();toast('Çıkış yapıldı.')}})}
 function setDefaultAddr(index){const a=state.addresses[index];if(!a)return;task(async()=>{await request('addresses/'+encodeURIComponent(a.id),'PUT',{isDefault:true});await syncAddresses();renderAccount()})}
@@ -748,8 +807,8 @@ document.addEventListener('submit',event=>{
  event.preventDefault();const data=Object.fromEntries(new FormData(f));
  if(f.id==='aif'){const input=$('aiq');ask(input.value.trim());input.value='';return}
  task(async()=>{
-  if(f.id==='accountLogin')return invokeAuth('login',data);
-  if(f.id==='authSpecial'){const kind=f.dataset.kind;if(kind==='register')return invokeAuth('register',data);if(kind==='forgot'){await request('auth/forgot-password','POST',data);toast('Şifre sıfırlama talebi alındı.');showAuth('reset');return}await request('auth/reset-password','POST',data);toast('Şifre yenilendi.');renderAccount();return}
+  if(f.id==='accountLogin')return invokeAuth('login',accountAuthPayload('login',data));
+  if(f.id==='authSpecial'){const kind=f.dataset.kind;if(kind==='register')return invokeAuth('register',accountAuthPayload(kind,data));if(kind==='forgot'){await request('auth/forgot-password','POST',accountAuthPayload(kind,data));toast('Hesap uygunsa ve e-posta hizmeti çalışıyorsa kod gönderilir. Gelen kutunu kontrol et.');showAuth('reset');return}if(kind==='reset'){await request('auth/reset-password','POST',accountAuthPayload(kind,data));toast('Şifre yenilendi.');renderAccount();return}throw Error('Geçersiz hesap işlemi.')}
   if(!token)throw Error('Giriş yapman gerekiyor.');
   if(f.id==='profileForm'){const r=await request('auth/profile','PUT',{name:data.name,phone:data.phone});if(r.user?.id!==state.user.id)throw Error('Profil yanıtı doğrulanamadı.');state.user=r.user;renderAccount();toast('Profil kaydedildi.')}
   if(f.id==='passwordForm'){await request('auth/profile/password','PUT',data);clearSession();renderPublic();renderAccount();toast('Şifre değiştirildi; tekrar giriş yap.')}
@@ -810,9 +869,10 @@ async function loadDetailData(id){
  const [reviews,questions,history]=await Promise.allSettled([request('reviews/product/'+encodeURIComponent(p.realId)),request('questions/product/'+encodeURIComponent(p.realId)),request('price-history/'+encodeURIComponent(p.realId))]);
  if(detailReadEpoch.get(id)!==version)return;
  if(history.status==='fulfilled'&&history.value.source==='recorded_price_observations'&&history.value.currency==='TRY'&&history.value.productId===p.realId&&Array.isArray(history.value.points)&&history.value.points.every(x=>Number.isFinite(Number(x.price))&&Number.isFinite(new Date(x.observedAt).getTime())))state.priceHistory[id]=history.value;else state.priceHistory[id]={unavailable:true};
- if(reviews.status==='fulfilled'){const rows=Array.isArray(reviews.value)?reviews.value:reviews.value.data||[];state.reviews[id]=rows.map(r=>({user:r.user_name||r.userName||'Kullanıcı',stars:r.rating,text:r.comment||r.title,date:r.createdAt?new Date(r.createdAt).toLocaleDateString('tr-TR'):''}))}
+ const reviewRows=reviews.status==='fulfilled'?(Array.isArray(reviews.value)?reviews.value:reviews.value?.data):null;
+ state.reviews[id]=Array.isArray(reviewRows)?reviewRows.filter(r=>r&&typeof r==='object'&&!Array.isArray(r)).map(r=>({user:r.user_name||r.userName||'Kullanıcı',stars:r.rating,text:r.comment||r.title,date:r.createdAt?new Date(r.createdAt).toLocaleDateString('tr-TR'):''})):null;
  if(questions.status==='fulfilled')state.qa[id]=questions.value.questions||questions.value.data||[];
- if(activeDetailId===id){renderReviews();renderQA();renderPriceHistory(id);syncAlertButton();if(reviews.status==='rejected')$('reviewList').textContent='Yorumlar alınamadı.';if(questions.status==='rejected')$('qaList').textContent='Sorular alınamadı.'}
+ if(activeDetailId===id){renderReviews();renderQA();renderPriceHistory(id);syncAlertButton();if(questions.status==='rejected')$('qaList').textContent='Sorular alınamadı.'}
 }
 async function askQuestion(){const q=$('qaInput').value.trim(),p=P5(activeDetailId);if(!p||q.length<5)return toast('En az 5 karakterlik soru yaz.');if(!requireAuth(()=>{openDetail(p.id);$('qaInput').value=q;askQuestion()}))return;await task(async()=>{await request('questions','POST',{productId:p.realId,question:q});$('qaInput').value='';await loadDetailData(p.id);toast('Soru satıcıya iletildi.')})}
 async function submitReview(){const txt=$('revInput').value.trim(),p=P5(activeDetailId);if(!txt||!p)return;if(!requireAuth(()=>{openDetail(p.id);$('revInput').value=txt;submitReview()}))return;
@@ -833,7 +893,7 @@ function openDetail(id){
  $('detColorName').textContent=variantFor(p)?[variantFor(p).color,variantFor(p).size].filter(Boolean).join(' · ')||'Varsayılan':'Varsayılan';
  const swatches=document.querySelector('#view-detail .swatches')||$('detColorName').parentElement?.nextElementSibling;
  if(swatches){swatches.innerHTML=p.variants.length?`<select class="field-input" aria-label="Ürün seçeneği" onchange="selectVariant(this.value)">${p.variants.map((v,i)=>`<option value="${i}"${i===selectedVariant?' selected':''}${Number(v.stock)<=0?' disabled':''}>${escHTML([v.color,v.size].filter(Boolean).join(' · ')||'Varsayılan')} · ${fmt(v.price??p.price)} · ${Number(v.stock)} stok</option>`).join('')}</select>`:''}
- $('detAddBtn').onclick=addDetailToCart;$('detFavBtn').onclick=()=>toggleFav(p.id);$('detFavBtn').setAttribute('aria-pressed',String(state.favorites.includes(p.id)));syncAlertButton();if(token&&!privateRead.alerts)syncAlerts().catch(()=>{});renderSpecs(id);renderReviews();renderQA();if(!Object.hasOwn(state.reviews,id))$('reviewList').textContent='Yorumlar yükleniyor…';if(!Object.hasOwn(state.qa,id))$('qaList').textContent='Sorular yükleniyor…';
+ $('detAddBtn').onclick=addDetailToCart;$('detFavBtn').onclick=()=>toggleFav(p.id);$('detFavBtn').setAttribute('aria-pressed',String(state.favorites.includes(p.id)));syncAlertButton();if(token&&!privateRead.alerts)syncAlerts().catch(()=>{});renderSpecs(id);renderReviews();renderQA();if(!Object.hasOwn(state.qa,id))$('qaList').textContent='Sorular yükleniyor…';
  const sim=state.products.filter(x=>x.id!==id&&(x.cat===p.cat||x.storeId===p.storeId));$('relatedProducts').innerHTML=sim.slice(0,8).map(x=>cardHTML(x)).join('')||empty('Benzer ürün bulunamadı.');
  renderSourceDetailExtras(p,sim);renderChat(p.realId);
  showView('detail');const marker=history.state?.popitrySearchDetail||history.state?.popitryReelDetail?{...history.state,productId:p.realId}:null;history.replaceState(marker,'','#product/'+encodeURIComponent(p.realId));drawBar();loadDetailData(p.id).catch(()=>{});
@@ -1052,8 +1112,13 @@ function searchCatalogPrompt(products,input){
 }
 let galleryIndex=0;
 function renderGallery(p){
- galleryIndex=0;const images=p.images||[];$('detGalleryNav').innerHTML=images.map((src,i)=>`<button type="button" aria-label="Görsel ${i+1}" data-image-index="${i}" onclick="selectGallery(${i})"><img alt="" src="${escHTML(src)}"></button>`).join('');
- $('detGalleryNav').hidden=images.length<2;$('detZoom').hidden=!images.length;$('detVideo').hidden=!p.video;$('detVideo').href=p.video||'#'; selectGallery(0)
+ const images=p.images||[];galleryIndex=0;const many=images.length>1;$('detGalleryNav').closest('.detail-gallery').dataset.many=String(many);
+ $('detGalleryNav').innerHTML=images.map((src,i)=>`<button type="button" aria-label="Görsel ${i+1}" data-image-index="${i}" onclick="selectGallery(${i})"><img alt="" src="${escHTML(src)}" loading="lazy"></button>`).join('');
+ $('detGalleryDots').innerHTML=images.map((_,i)=>`<button type="button" aria-label="${i+1}. fotoğrafı göster" data-image-index="${i}" onclick="selectGallery(${i})"><span aria-hidden="true"></span></button>`).join('');
+ $('detGalleryNav').hidden=!many;$('detGalleryDots').hidden=!many;$('detZoom').hidden=!images.length;$('detVideo').hidden=!p.video;if(p.video)$('detVideo').href=p.video;else $('detVideo').removeAttribute('href');
+ const discount=Number.isFinite(p.old)&&Number.isFinite(p.price)&&p.old>0&&p.price>=0&&p.price<p.old?Math.round((p.old-p.price)/p.old*100):0;
+ $('detGalleryBadge').hidden=discount<=0;$('detGalleryBadge').textContent=discount>0?'%'+discount+' indirim':'';
+ selectGallery(0)
 }
 function selectGallery(index){
  const p=P5(activeDetailId),images=p?.images||[];galleryIndex=Math.max(0,Math.min(index,images.length-1));const img=$('detImg');img.hidden=!images.length;img.alt=p?.title||'Ürün';if(images.length)img.src=images[galleryIndex];else img.removeAttribute('src');
