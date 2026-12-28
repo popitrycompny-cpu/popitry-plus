@@ -177,7 +177,7 @@ function playIntro(value) {
 let firstPaint=Promise.resolve();
 async function catalog(force=false,opening=false){
  if(!force&&Date.now()-catalogAt<60000)return;
- const settings=await request('settings/public');mapSettings(settings.data||{});
+ const settings=await request('settings/public');if(!settings.data||typeof settings.data!=='object'||Array.isArray(settings.data))throw Error('Ayarlar doğrulanamadı.');mapSettings(settings.data);if(catalogAt&&!preview)markPublishedHomeSettings(false);
  if(opening)firstPaint=playIntro(state.settings.splashScreen);
  const [items,cats,stores,banners,trending,recommendations]=await Promise.all([
  request('products/public?limit=100&page=1'),request('categories/home'),request('stores/public'),request('banners/active'),request('products/trending?limit=30').catch(()=>null),request('products/recommendations?limit=6').catch(()=>null)]);
@@ -233,7 +233,7 @@ function go(view){
  aiClose();rxClose();
  if(view==='reels'||view==='foryou'){enterReels();return}
  if(view==='find'||view==='search'){runSmartSearch($('searchInput').value);return}
- if(view==='home'){showView('home');task(async()=>{await catalog();renderPublic()});return}
+ if(view==='home'){showView('home');const previousCatalogAt=catalogAt;task(async()=>{if(publishedHomeRequest)await publishedHomeRequest;await catalog();renderPublic()}).then(()=>{if(catalogAt===previousCatalogAt)return refreshPublishedHome()});return}
  if(view==='cart'){showView(view);renderCart();if(token)task(async()=>{await syncCart();await renderCart()});return}
  if(view==='favorites'){showView(view);renderFavorites();if(token)task(async()=>{await syncFavorites();renderFavorites()});return}
  if(view==='profile'){showView(view);renderAccount();if(token)task(async()=>{await refreshPrivate();renderAccount()});return}
@@ -1133,19 +1133,33 @@ if(preview){window.addEventListener('message',e=>{if(!previewOrigins.has(e.origi
 
 
 // Re-read published settings when the customer returns from the admin, without interrupting checkout.
-let refreshingHome=false;
-async function refreshPublishedHome(){
- if(preview||!catalogAt||refreshingHome||document.hidden||document.body.classList.contains('static')||currentView!=='home'||busy||document.querySelector('dialog[open]'))return;
- refreshingHome=true;
- try{
+let publishedHomeRequest=null,lastPublishedHomeAttempt=-Infinity;
+function markPublishedHomeSettings(stale){
+ document.body.dataset.publishedSettingsStatus=stale?'stale':'current';
+ let status=$('mercurySettingsStatus');
+ if(stale&&!status){status=document.createElement('small');status.id='mercurySettingsStatus';status.setAttribute('role','status');status.textContent='Son doğrulanan görünüm gösteriliyor; yeni ayarlar kontrol edilecek.';$('mercuryAnnouncement')?.after(status)}
+ if(status)status.hidden=!stale;
+}
+function refreshPublishedHome(){
+ if(publishedHomeRequest)return publishedHomeRequest;
+ if(preview||!catalogAt||document.hidden||document.body.classList.contains('static')||currentView!=='home'||busy||document.querySelector('dialog[open]'))return;
+ if(Date.now()-lastPublishedHomeAttempt<5000)return;
+ lastPublishedHomeAttempt=Date.now();
+ publishedHomeRequest=(async()=>{
+  try{
    const response=await request('settings/public');
-   if(response.data && JSON.stringify(response.data)!==JSON.stringify(baseSettings)){
-     mapSettings(response.data);
-     if(!maintenanceNotice&&currentView==='home')renderPublic();
+   if(!response.data||typeof response.data!=='object'||Array.isArray(response.data))throw Error('Ayarlar doğrulanamadı.');
+   if(JSON.stringify(response.data)!==JSON.stringify(baseSettings)){
+    mapSettings(response.data);
+    if(!maintenanceNotice&&currentView==='home')renderPublic();
    }
- }catch{ /* Keep the last published display during connectivity problems. */ }
- finally{refreshingHome=false}
+   markPublishedHomeSettings(false);
+  }catch{if(!maintenanceNotice)markPublishedHomeSettings(true)}
+  finally{publishedHomeRequest=null}
+ })();
+ return publishedHomeRequest;
 }
 document.addEventListener('visibilitychange',refreshPublishedHome);
+window.addEventListener('focus',refreshPublishedHome);
 window.addEventListener('hashchange',()=>{if(location.hash==='#magazam'&&!document.body.classList.contains('static')&&currentView!=='reels')openSeller()});
 if(!preview)setInterval(refreshPublishedHome,60000);
