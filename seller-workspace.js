@@ -144,10 +144,51 @@ function createClient({base,transport=globalThis.fetch,allowWrites=false,allowRe
  }
  return {login,loginAndSnapshot,registerSeller,logout,snapshot,createProduct,hasSession:()=>Boolean(token),writesEnabled,registrationEnabled};
 }
+function mountFullSellerPanel(doc,{location=globalThis.location,win=globalThis.window}={}){
+ const sellerUrl='https://popitry-seller-web.pages.dev/?mode=seller';
+ const pane=doc.getElementById('pw-seller-workspace'),userPane=doc.getElementById('pw-account-user-pane'),buyerTab=doc.getElementById('pw-account-user-tab'),sellerTab=doc.getElementById('pw-account-seller-tab'),profileHead=doc.getElementById('ph');
+ if(!pane||!userPane||!buyerTab||!sellerTab||!profileHead)throw Error('Hesap düzeni bulunamadı.');
+ const node=(tag,label,klass)=>{const e=doc.createElement(tag);if(label!==undefined)e.textContent=label;if(klass)e.className=klass;return e;};
+ function showMode(seller){pane.hidden=!seller;userPane.hidden=seller;profileHead.classList.toggle('pw-seller-mode',seller);buyerTab.classList.toggle('on',!seller);sellerTab.classList.toggle('on',seller);buyerTab.setAttribute('aria-selected',String(!seller));sellerTab.setAttribute('aria-selected',String(seller));buyerTab.tabIndex=seller?-1:0;sellerTab.tabIndex=seller?0:-1;}
+ let frame=null, timeout=null;
+ function open(){
+  if(!pane.hidden)return;
+  pane.replaceChildren();
+  pane.classList.add('pw-full-seller');
+  const head=node('div',undefined,'pw-full-seller-bar'),title=node('h2','Mağazam');title.id='pw-seller-title';title.tabIndex=-1;
+  pane.setAttribute('aria-labelledby',title.id);
+  head.append(title);
+  pane.append(head);
+  const live=location.origin==='https://popitry-plus.popitrycompny.workers.dev'&&new URLSearchParams(location.search).get('preview')!=='mercury';
+  if(!live){
+   pane.append(node('p','Görsel önizleme: satıcı paneli ve oturum işlemleri kapalıdır.'));
+  }else{
+   const fallback=node('a','Panel açılmıyorsa tam ekranda aç','pw-seller-link');
+   fallback.href=sellerUrl;fallback.target='_self';fallback.rel='noreferrer';fallback.referrerPolicy='no-referrer';
+   fallback.addEventListener('click',()=>{if(location.hash==='#magazam')win.history.replaceState(null,'',location.pathname+location.search);});
+   head.append(fallback);
+   const notice=node('p','Giriş ve kayıt mevcut satıcı uygulamasında yapılır.','pw-full-seller-notice');notice.setAttribute('role','status');pane.append(notice);
+   const retry=node('button','Yeniden yükle','pw-full-seller-retry');retry.type='button';retry.hidden=true;head.append(retry);
+   function attachFrame(){
+    if(frame){frame.remove();frame=null;}if(timeout!==null){win.clearTimeout(timeout);timeout=null;}
+    const current=node('iframe',undefined,'pw-full-seller-frame');frame=current;current.title='Popitry Satıcı Paneli';current.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');current.setAttribute('referrerpolicy','no-referrer');current.src=sellerUrl;
+    retry.hidden=false;notice.textContent='Giriş ve kayıt mevcut satıcı uygulamasında yapılır.';
+    timeout=win.setTimeout(()=>{if(frame===current){notice.textContent='Panel yüklenmiyorsa yeniden yükle veya tam ekranda aç.';}},15000);
+    current.addEventListener('load',()=>{if(frame===current){win.clearTimeout(timeout);timeout=null;}});
+    current.addEventListener('error',()=>{if(frame===current){win.clearTimeout(timeout);timeout=null;notice.textContent='Panel yüklenemedi. Yeniden yükle veya tam ekranda aç.';}});
+    pane.append(current);
+   }
+   retry.addEventListener('click',attachFrame);attachFrame();
+  }
+  showMode(true);title.focus();win.scrollTo({top:0,behavior:'instant'});
+ }
+ function leave(){if(pane.hidden)return;if(timeout!==null){win.clearTimeout(timeout);timeout=null;}frame?.remove();frame=null;pane.replaceChildren();pane.classList.remove('pw-full-seller');showMode(false);}
+ return {active:()=>!pane.hidden,open,leave};
+}
 let mounted=null;
 function open(existingBuyer=false,registration=true){
  if(typeof document==='undefined')return;
- if(!mounted)mounted=mount(document);
+ if(!mounted)mounted=mountFullSellerPanel(document);
  mounted.open(existingBuyer,registration);
 }
 function leave(){if(mounted)mounted.leave();}
@@ -229,5 +270,5 @@ function mount(doc){
   leave(){if(!active())return;version++;busy=false;main.replaceChildren();say('');showMode(false);void client.logout().catch(()=>{});}
  };
 }
-return {createClient,validateProduct,open,leave,mode,production,staging};
+return {createClient,validateProduct,mountFullSellerPanel,open,leave,mode,production,staging};
 });

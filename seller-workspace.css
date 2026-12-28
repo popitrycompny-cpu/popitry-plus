@@ -49,3 +49,14 @@
 .pw-seller button:focus-visible,.pw-seller input:focus-visible{outline:2px solid #3678eb;outline-offset:2px}
 .pw-seller .pw-seller-grid .pw-seller-card{min-width:0}
 @media(max-width:600px){.pw-seller .pw-seller-section p{margin-bottom:12px}.pw-seller .pw-seller-signin-layout{gap:10px;margin-top:12px}.pw-seller .pw-seller-login,.pw-seller .pw-seller-section{padding:14px}.pw-seller .pw-seller-head h2{margin-bottom:0}.pw-seller{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
+
+/* Full existing seller app, not a duplicate seller dashboard. */
+.pw-seller.pw-full-seller { display:flex;flex-direction:column;gap:10px;padding:10px;min-height:0;max-width:none; }
+.pw-full-seller .pw-full-seller-bar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pw-full-seller .pw-full-seller-bar h2 {margin:0}
+.pw-full-seller .pw-full-seller-bar a {margin:0;font-size:.85rem}
+.pw-full-seller .pw-full-seller-notice {margin:0;font-size:.82rem}
+.pw-full-seller .pw-full-seller-retry {font-size:.82rem;padding:5px 9px;min-height:36px}
+.pw-full-seller .pw-full-seller-retry[hidden] {display:none!important}
+.pw-full-seller-frame {display:block;width:100%;min-width:0;border:0;border-radius:12px;background:var(--bg-muted,#111);height:max(420px,calc(100vh - 180px));height:max(420px,calc(100dvh - 180px))}
+@media(max-width:900px){.pw-seller.pw-full-seller{padding:3px;gap:6px;border-radius:10px}.pw-full-seller-frame{border-radius:8px;height:max(380px,calc(100vh - 215px));height:max(380px,calc(100dvh - 215px))}.pw-full-seller .pw-full-seller-bar{padding:4px}.pw-full-seller .pw-full-seller-notice{padding:0 4px}}
