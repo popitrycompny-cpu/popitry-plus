@@ -815,13 +815,14 @@ function selectGallery(index){
 let galleryReturnFocus=null,galleryBackPending=false;
 function updateGalleryZoom(){const p=P5(activeDetailId),images=p?.images||[];if(!images.length)return;const img=$('galleryZoomImg');img.src=images[galleryIndex];img.alt=p.title;$('galleryZoomTitle').textContent=p.title;$('galleryZoomCount').textContent=(galleryIndex+1)+' / '+images.length;$('galleryPrev').disabled=galleryIndex===0;$('galleryNext').disabled=galleryIndex>=images.length-1;$('galleryPrev').hidden=images.length<2;$('galleryNext').hidden=images.length<2}
 function openGallery(){const p=P5(activeDetailId),src=p?.images?.[galleryIndex],dialog=$('galleryZoom');if(!src||dialog.open||galleryBackPending)return;galleryReturnFocus=document.activeElement;updateGalleryZoom();history.pushState({...history.state,popitryGallery:true},'');document.body.classList.add('gallery-open');dialog.showModal();$('galleryCloseBtn').focus({preventScroll:true})}
-function closeGallery(){const dialog=$('galleryZoom');if(!dialog.open)return;dialog.close();if(history.state?.popitryGallery&&!galleryBackPending){galleryBackPending=true;history.back()}}
+function finishGallery(){document.body.classList.remove('gallery-open');galleryReturnFocus?.focus({preventScroll:true});galleryReturnFocus=null}
+function closeGallery(){const dialog=$('galleryZoom');if(!dialog.open)return;dialog.close();finishGallery();if(history.state?.popitryGallery&&!galleryBackPending){galleryBackPending=true;history.back()}}
 function stepGallery(dir){selectGallery(galleryIndex+dir);updateGalleryZoom()}
 function bindGallery(){
  const dialog=$('galleryZoom');dialog.addEventListener('cancel',e=>{e.preventDefault();closeGallery()});
- dialog.addEventListener('close',()=>{document.body.classList.remove('gallery-open');galleryReturnFocus?.focus({preventScroll:true});galleryReturnFocus=null});
+ dialog.addEventListener('close',finishGallery);
  dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepGallery(e.key==='ArrowRight'?1:-1)}});
- window.addEventListener('popstate',()=>{galleryBackPending=false;if(dialog.open&&!history.state?.popitryGallery)dialog.close()});
+ window.addEventListener('popstate',()=>{galleryBackPending=false;if(dialog.open&&!history.state?.popitryGallery){dialog.close();finishGallery()}});
 }
 function setupOriginalViews(){
  bindGallery();
