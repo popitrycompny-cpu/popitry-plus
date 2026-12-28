@@ -11,7 +11,7 @@ test('Latest authorized reference stylesheet and sanitized inline SVGs retain ch
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
  const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
- assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="v11-search-hero"'));assert.equal((html.match(/<script\b/g)||[]).length,2);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
+ assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="search-first-header"'));assert.ok(!html.includes('id="spotModal"'));assert.equal((html.match(/id="searchInput"/g)||[]).length,1);assert.equal((html.match(/<script\b/g)||[]).length,2);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
@@ -305,3 +305,17 @@ test('Media contract refuses ordinary product photos and unverified or duplicate
 test('Product AI uses canonical real product ID and preserves selected product route on back',()=>{
  assert.match(script,/aiOverlayContext=p.realId/);assert.match(script,/popitryProductAi/);assert.match(script,/body:JSON.stringify\(\{message,productId,history\}\)/);assert.match(script,/restoreProductAi/);assert.match(html,/id="detAskAi"[^>]*onclick="openProductAi\(activeDetailId\)"/);
 });
+
+test('Discovery navigation uses one actual Search page, native filter sheet and explicit history markers',()=>{
+ assert.match(script,/homeSearch'\)\.addEventListener\('focus'/);
+ assert.match(script,/function openSpotlight\(\)\{runSmartSearch/);
+ assert.match(script,/popitrySearchDetail/);assert.match(script,/popitrySearchStore/);assert.match(script,/popitryReelDetail/);assert.match(script,/bindDiscoveryHistory/);
+ assert.match(html,/<dialog id="searchFilters"/);assert.doesNotMatch(html,/id="spotModal"|id="spotInput"/);
+});
+test('Reel only accepts an explicit safe HTTPS supported video URL and actual save/share routes',()=>{
+ const supported=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});
+ assert.equal(supported('https://media.example.invalid/actual.mp4'),'https://media.example.invalid/actual.mp4');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
+ assert.match(script,/video=supportedReelVideo\(p.video\)/);assert.match(script,/action==='share'\)shareProduct\(id\)/);assert.match(script,/action==='save'\)toggleFav\(id\)/);assert.doesNotMatch(script,/reelLikeCount|fakeLikes|demoReel/);
+});
+
+ test("Search uses one product results grid for every query, with no single-result template or layout switch",()=>{assert.doesNotMatch(html,/class="search-layout-switch"/);assert.doesNotMatch(script,/dataset\.single|function setSearchLayout|searchQuick[^\n]+hidden/);assert.match(html,/id="searchResults" data-layout="grid"/);assert.match(script,/dataset\.layout='grid'/)});
