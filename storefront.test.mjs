@@ -223,7 +223,8 @@ test('Favorites and reviews distinguish an explicit disabled flag from an ordina
  privateRead.favorites=true;state.favorites=[];state.settings.commerce.wishlistEnabled=true;run.renderFavorites();assert.match(get('favProducts').innerHTML,/Henüz favori/);
  run.renderReviews();assert.match(get('reviewList').innerHTML,/Henüz yorum yok/);
  state.settings.commerce.reviewsEnabled=false;run.renderReviews();assert.match(get('reviewList').innerHTML,/değerlendirmeleri şu anda kapalı/);
- state.reviews[1]=[{user:'recorded',stars:5,text:'actual',date:''}];run.renderReviews();assert.match(get('reviewList').innerHTML,/actual/);
+ state.reviews[1]=[{user:'recorded',stars:5,text:'actual',date:''}];run.renderReviews();assert.match(get('reviewList').innerHTML,/değerlendirmeleri şu anda kapalı/);assert.doesNotMatch(get('reviewList').innerHTML,/actual/);
+ state.settings.commerce.reviewsEnabled=true;run.renderReviews();assert.match(get('reviewList').innerHTML,/actual/);
 });
 test('Notification rendering differentiates guest, unavailable, fresh empty and stale records',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},innerHTML:''});return nodes.get(id)};
@@ -369,4 +370,74 @@ test('Published settings refresh on Home navigation after the real task releases
  fixture.advance(5001);fixture.fail(false);await fixture.focus();assert.equal(fixture.stats().status,'current');assert.equal(fixture.stats().hidden,true);
  for(const set of [v=>fixture.busy(v),v=>fixture.dialog(v),v=>fixture.hidden(v),v=>fixture.view(v?'cart':'home')]){fixture.advance(5001);set(true);await fixture.refresh();assert.equal(fixture.stats().count,3);set(false)}
  await fixture.focus();assert.equal(fixture.stats().count,4);
+});
+
+test('Reference auth validates real customer payloads and never exposes unconfigured login as working',()=>{
+ const a=script.indexOf('function accountAuthPayload('),b=script.indexOf('function renderAccount()',a);assert.ok(a>=0&&b>a);
+ const pre=script.split('\n').find(x=>x.startsWith('const escHTML='))+'\n'+script.split('\n').find(x=>x.startsWith('function accountInput('));
+ const api=new Function('state',pre+script.slice(a,b)+';return {accountAuthPayload,accountAuthMarkup,toggleAccountPassword};')({settings:{commerce:{}}});
+ const {accountAuthPayload:p,accountAuthMarkup:markup}=api;
+ assert.deepEqual(p('login',{email:' Test@Example.invalid ',password:' secret ',role:'seller'}),{email:'test@example.invalid',password:' secret '});
+ assert.throws(()=>p('login',{email:'bad',password:'x'}));assert.throws(()=>p('register',{email:'a@example.invalid',name:'Test User',password:'12345678',confirmPassword:'not same'}));
+ assert.deepEqual(p('register',{email:'test@example.invalid',name:' Test User ',password:'12345678',confirmPassword:'12345678',role:'seller'}),{name:'Test User',email:'test@example.invalid',password:'12345678'});
+ assert.deepEqual(p('forgot',{email:'test@example.invalid',anything:true}),{email:'test@example.invalid'});
+ assert.throws(()=>p('reset',{token:'short',newPassword:'12345678',confirmPassword:'12345678'}));
+ assert.deepEqual(p('reset',{token:'a'.repeat(24),newPassword:'12345678',confirmPassword:'12345678'}),{token:'a'.repeat(24),newPassword:'12345678'});
+ assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('register'),/onclick="openSeller\(\)"/);
+ assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage|Beni hatırla/);
+});
+test('Mağazam opens the existing canonical seller panel without credentials, preview redirects or a Back loop',()=>{
+ const line=script.split('\n').find(x=>x.startsWith('function setAccTab('));
+ const branch=line.slice(line.indexOf("if(tab==='seller')"),line.indexOf('if(window.PopitrySellerWorkspace)'));
+ const run=(origin,hash,preview,iframe)=>{
+  let calls=[],toasts=[];const location={origin,hash,pathname:'/',search:'?untrusted=1',assign:x=>calls.push(x)};
+  const history={replaceState:(...x)=>{calls.push(x[2]);location.hash=''}};
+  const window={};window.parent=iframe?{}:window;
+  new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')});
+  return {calls,toasts};
+ };
+ const canonical='https://popitry-plus.popitrycompny.workers.dev';
+ assert.deepEqual(run(canonical,'#magazam',false,false).calls,['/?untrusted=1','https://popitry-seller-web.pages.dev/?mode=seller']);
+ assert.deepEqual(run(canonical,'',false,false).calls,['https://popitry-seller-web.pages.dev/?mode=seller']);
+ for(const [o,p,i] of [[canonical,true,false],[canonical,false,true],['https://evil.invalid',false,false],['http://popitry-plus.popitrycompny.workers.dev',false,false]])assert.equal(run(o,'#magazam',p,i).calls.length,0);
+});
+
+
+test('Product gallery uses real photo count, safe capability links and actual discount only',()=>{
+ const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
+ assert.ok(html.includes('id="detGalleryDots"'));assert.ok(html.includes('id="detGalleryBadge"'));
+ assert.match(css,/detail-gallery\[data-many="true"\]/);assert.match(css,/grid-template-areas:"thumbs photo actions"/);
+ const excerpt=script.slice(script.indexOf('let galleryIndex=0;'),script.indexOf('let spinIndex=0,'));
+ const fixture=new Function(excerpt+`
+ return product=>{
+  const nodes={};const gallery={dataset:{}};
+  for(const id of ['detGalleryNav','detGalleryDots','detZoom','detVideo','detGalleryBadge','detImg','detailNoImage','detGalleryCount','detGalleryPrev','detGalleryNext'])nodes[id]={hidden:false,innerHTML:'',textContent:'',dataset:{},closest:()=>gallery,removeAttribute:k=>delete nodes[id][k]};
+  $=id=>nodes[id];P5=()=>product;document={querySelectorAll:()=>[0,1].map(index=>({dataset:{imageIndex:String(index)},classList:{toggle(){}},setAttribute(){}}))};activeDetailId=1;escHTML=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;');
+  renderGallery(product);const initial={many:gallery.dataset.many,hiddenDots:nodes.detGalleryDots.hidden,hiddenThumbs:nodes.detGalleryNav.hidden,discount:nodes.detGalleryBadge.textContent,video:nodes.detVideo.href,src:nodes.detImg.src,hiddenZoom:nodes.detZoom.hidden};
+  selectGallery(20);return {initial,src:nodes.detImg.src,count:nodes.detGalleryCount.textContent};
+ }; var $,P5,document,activeDetailId,escHTML;
+ `)();
+ const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://example.invalid/product-video.mp4'};
+ const r=fixture(product),no=fixture({images:[],title:'No media',old:100,price:100}),single=fixture({images:[product.images[0]],title:'Single photo',old:99,price:99});
+ assert.deepEqual(r.initial,{many:'true',hiddenDots:false,hiddenThumbs:false,discount:'%25 indirim',video:product.video,src:product.images[0],hiddenZoom:false});
+ assert.equal(r.src,product.images[1]);assert.equal(r.count,'2 / 2');
+ assert.equal(no.initial.hiddenZoom,true);assert.equal(no.initial.video,undefined);assert.equal(no.initial.hiddenDots,true);assert.equal(no.initial.discount,'');assert.equal(single.initial.many,'false');assert.equal(single.initial.hiddenDots,true);assert.equal(single.initial.hiddenThumbs,true);
+});
+
+
+test('Review distribution reports fetched ratings only and distinguishes empty, loading, unavailable and disabled states',()=>{
+ const nodes=Object.fromEntries(['revCount','detReviewSummary','reviewList'].map(id=>[id,{hidden:false,innerHTML:'',textContent:''}]));
+ const ctx={state:{reviews:{},settings:{commerce:{}}},activeDetailId:7,document:{getElementById:id=>nodes[id]},empty:s=>s,escHTML:s=>String(s??'')};
+ vm.createContext(ctx);vm.runInContext(script.slice(script.indexOf('function detailReviewStats('),script.indexOf('function setRevStar(')),ctx);
+ const rating=(stars)=>({stars,user:'Müşteri',text:'Gerçek yorum',date:''});
+ const render=()=>vm.runInContext('renderReviews()',ctx);
+ const valid=JSON.parse(JSON.stringify(vm.runInContext('detailReviewStats([{stars:5},{stars:5},{stars:"3"},{stars:1},{stars:0},{stars:6},{stars:2.5},{stars:true},{stars:null},{stars:"bad"}])',ctx)));
+ assert.deepEqual(valid,{counts:[1,0,1,0,2],total:4,mean:3.5});
+ render();assert.equal(nodes.revCount.textContent,'—');assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/yükleniyor/);
+ ctx.state.reviews[7]=[rating(5),rating(3),rating(1),rating(6)];render();assert.equal(nodes.revCount.textContent,'4 yorum');assert.equal(nodes.detReviewSummary.hidden,false);assert.match(nodes.detReviewSummary.innerHTML,/Gösterilen 3 puanlama/);assert.match(nodes.detReviewSummary.innerHTML,/max="3" value="1"/);
+ ctx.state.reviews[7]=[];render();assert.equal(nodes.revCount.textContent,'0 yorum');assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/Henüz yorum yok/);
+ ctx.state.reviews[7]=null;render();assert.equal(nodes.revCount.textContent,'—');assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/alınamadı/);
+ ctx.state.reviews[7]=[rating(5)];ctx.state.settings.commerce.reviewsEnabled=false;render();assert.equal(nodes.detReviewSummary.hidden,true);assert.match(nodes.reviewList.innerHTML,/kapalı/);
+ assert.ok(html.includes('id="detReviewSummary" hidden'));
 });
