@@ -1449,12 +1449,12 @@
           <span class="status-pill info" id="aiMatchBadge"></span>
         </div>
         <div class="prod-grid-3" id="aiBoard"></div>
-        <div class="ai-card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;margin-top:14px;gap:12px;flex-wrap:wrap;">
-          <div style="font-size:12.5px;"><strong>Fiyat Analizi:</strong> <span id="aiSaveLabel"></span></div>
+        <div id="aiPriceSummary" class="ai-card" hidden style="justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;margin-top:14px;gap:12px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;"><strong>Liste fiyatına göre indirim:</strong> <span id="aiSaveLabel"></span></div>
           <svg viewBox="0 0 150 28" width="120" height="22" fill="none"><path d="M2 22 C24 20, 38 14, 58 16 C80 18, 96 10, 118 12 C132 14, 140 7, 148 5" stroke="#248a3d" stroke-width="2.2" stroke-linecap="round"/><circle cx="148" cy="5" r="3.5" fill="#248a3d"/></svg>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline);">
-          <div><div style="font-size:11px;color:var(--muted);">Toplam</div><div style="font-size:21px;font-weight:650;" id="aiTotal">—</div></div>
+        <div id="aiSelectionTotal" hidden style="justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline);gap:8px;flex-wrap:wrap;">
+          <div><div style="font-size:11px;color:var(--muted);">Seçki toplamı</div><div style="font-size:21px;font-weight:650;" id="aiTotal">—</div></div>
           <button class="btn-primary" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button>
         </div>
       </div>

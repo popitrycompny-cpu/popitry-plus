@@ -112,3 +112,8 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
 #detShipping{margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:12px;line-height:1.5}
 #detShipping strong{display:block;margin-bottom:3px}
 #detShipping span{display:block;color:var(--muted)}
+
+/* A decorative trend line is not observed pricing data. Preserve the source asset, never display it. */
+#aiPriceSummary svg{display:none!important}
+#aiPriceSummary:not([hidden]),#aiSelectionTotal:not([hidden]){display:flex}
+#aiPriceSummary[hidden],#aiSelectionTotal[hidden],#aiMatchBadge[hidden]{display:none!important}

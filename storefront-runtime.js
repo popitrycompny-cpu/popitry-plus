@@ -729,9 +729,9 @@ function sendAiPrompt(q){go('ai');return ask(q)}
 function loginForChat(productId){const input=productId?$('detAiInput'):$('aiInput'),draft=input?.value||'';const p=productId?productFromServer(productId):null;requireAuth(()=>{if(p){openDetail(p.id);$('detAiInput').value=draft;$('detAiInput').focus()}else{go('ai');$('aiInput').value=draft}})}
 
 function renderAiBoard(items){
- aiSelection=items.map(p=>p.id);$('aiBundle').disabled=!items.some(p=>p.stock>0&&!p.variants.length);$('aiBoard').innerHTML=items.map(p=>cardHTML(p)).join('')||empty('Eşleşen ürün bulunamadı.');
- $('aiMatchBadge').textContent=items.length?items.length+' ürün':'—';$('aiSaveLabel').textContent=fmt(items.reduce((n,p)=>n+Math.max(0,p.old-p.price),0));$('aiTotal').textContent=fmt(items.reduce((n,p)=>n+p.price,0));
- const graph=$('aiSaveLabel').parentElement.nextElementSibling;if(graph)graph.hidden=true;
+ aiSelection=items.map(p=>p.id);const direct=items.filter(p=>p.stock>0&&!p.variants.length),bundle=$('aiBundle');bundle.disabled=!direct.length;bundle.textContent=direct.length===items.length?'Tümünü Sepete Ekle':direct.length?'Seçeneksizleri Sepete Ekle':'Ürünlerde Seçenek Seç';$('aiBoard').innerHTML=items.map(p=>cardHTML(p)).join('')||empty('Önerilen ürünler burada görünecek.');
+ $('aiMatchBadge').hidden=!items.length;$('aiMatchBadge').textContent=items.length+' ürün';$('aiSaveLabel').textContent=fmt(items.reduce((n,p)=>n+Math.max(0,p.old-p.price),0));$('aiTotal').textContent=fmt(items.reduce((n,p)=>n+p.price,0));
+ $('aiPriceSummary').hidden=!items.length;$('aiSelectionTotal').hidden=!items.length;
 }
 function parseCatalogBudget(q){
  // Accept Turkish grouping and decimal comma only; a bare model number is not a budget.
