@@ -33,7 +33,7 @@ test('native, labelled checkout dialog never solicits raw card information or st
  assert.match(sheet,/Kart numarası ile ödeme/);
  assert.match(sheet,/Apple Pay \/ dijital cüzdan/);
  assert.match(sheet,/Kartı yaklaştır/);
- assert.doesNotMatch(sheet,/<input\b|autocomplete="cc-|<form\b|https:\/\//i);
+ assert.doesNotMatch(sheet,/<input\b|autocomplete="cc-|<form\b|<footer\b|https:\/\//i);
  assert.match(sheet,/şu anda|kullanılamıyor/i);
  assert.match(css,/#checkoutModal::backdrop/);
 });
