@@ -275,27 +275,40 @@ function renderHomeProducts(){
  $('homeMoodNote').textContent=Math.min(items.length,8)+' ürün';$('homeProducts').innerHTML=items.slice(0,8).map(p=>cardHTML(p)).join('')||empty('Bu koleksiyonda ürün bulunamadı.');
  homeFeed();
 }
+const SOURCE_HOME_WIDGETS=['mosaic-1','store','duo-1','orders','tall-1','coupons','rail','reels','mosaic-2','cart','duo-2','deals','tall-2'];
+function resolveHomeWidgetPlan(header,hasProducts,mood){
+ const allowed=new Set(SOURCE_HOME_WIDGETS);
+ if(Array.isArray(header.webWidgetOrder))return {mode:'configured',keys:[...new Set(header.webWidgetOrder.filter(key=>allowed.has(key)))]};
+ if(header.showFeaturedProducts===false||!hasProducts||mood!=='all')return {mode:'none',keys:[]};
+ return {mode:'source',keys:[...SOURCE_HOME_WIDGETS]};
+}
 function homeFeed(){
- // Same v8 source template, same ordering and dimensions: only real values replace seed records.
- const d=state;let k=0;const mix=d.products.map(p=>p.id);const next=()=>P5(mix[k++%mix.length]);
- const tall=()=>{const p=next();return p?`<div class="tall" onclick="openDetail(${p.id})"><img src="${p.img}" alt=""><div class="gl"><span>${escHTML(p.title)}<b>${fmt(p.price)}</b></span><button onclick="event.stopPropagation();addToCart(${p.id})">Ekle</button></div></div>`:`<div class="tall">${empty()}</div>`};
- const duo=()=>`<div class="duo">${cardHTML(next())}${cardHTML(next())}</div>`;
- const mos=()=>`<div class="mos">${[next(),next(),next()].filter(Boolean).map(p=>`<div onclick="openDetail(${p.id})"><img src="${p.img}" alt="${escHTML(p.title)}"><em>${fmt(p.price)}</em></div>`).join('')}</div>`;
- const row=()=>`<div class="rail">${[next(),next(),next(),next()].filter(Boolean).map(p=>cardHTML(p)).join('')}</div>`;
- const active=d.orders.find(x=>['pending','processing','confirmed','shipped'].includes(x.status));
+ // Restore the supplied v8 feed; no fabricated products, promotion codes or private records.
+ const d=state,header=d.settings.homeHeader||{};
+ const products=orderedCatalogSelection(d.products.filter(p=>p&&Number.isFinite(p.stock)&&p.stock>0&&Number.isFinite(p.price)&&p.price>=0),header.featuredProductIds,d.products.length,'realId');
+ const plan=resolveHomeWidgetPlan(header,products.length>0,homeMood); let k=0;
+ const next=()=>products[k++]||null;
+ const detailLabel=p=>escHTML(p.title);
+ const tall=()=>{const p=next();return p?`<article class="tall"><button class="feed-photo" onclick="openDetail(${p.id})" aria-label="${detailLabel(p)}"><img src="${p.img}" alt="${detailLabel(p)}"></button><div class="gl"><span>${detailLabel(p)}<b>${fmt(p.price)}</b></span><button onclick="addToCart(${p.id},this)" aria-label="${detailLabel(p)} sepete ekle">Ekle</button></div></article>`:''};
+ const duo=()=>{const items=[next(),next()].filter(Boolean);return items.length?`<div class="duo">${items.map(p=>cardHTML(p)).join('')}</div>`:''};
+ const mos=()=>{const items=[next(),next(),next()].filter(Boolean);return items.length?`<div class="mos" data-count="${items.length}">${items.map(p=>`<button class="feed-photo" onclick="openDetail(${p.id})" aria-label="${detailLabel(p)}"><img src="${p.img}" alt="${detailLabel(p)}"><span class="feed-caption">${detailLabel(p)}<b>${fmt(p.price)}</b></span></button>`).join('')}</div>`:''};
+ const row=()=>{const items=[next(),next(),next(),next()].filter(Boolean);return items.length?`<div class="rail">${items.map(p=>cardHTML(p)).join('')}</div>`:''};
+ const active=d.user&&privateRead.orders?d.orders.find(x=>['pending','processing','confirmed','shipped'].includes(x.status)):null;
  const t=d.cart.reduce((n,i)=>n+Number(i.quantity||0)*Number(i.price||0),0),count=d.cart.reduce((n,i)=>n+Number(i.quantity||0),0);
- const wide=(action,title,sub,style)=>`<button class="big" style="${style}" onclick="${action}">${escHTML(title)}<small>${escHTML(sub)}</small></button>`;
+ const wide=(action,title,sub,kind)=>`<button class="big feed-widget feed-${kind}" onclick="${action}"><span>${escHTML(title)}</span><small>${escHTML(sub)}</small><span class="feed-arrow" aria-hidden="true">→</span></button>`;
  const selected=d.store;const blocks={
- 'mosaic-1':mos(),'store':wide("go('store')",selected?.name||'Mağazalar',"Bugünün vitrini",""),
- 'duo-1':duo(),'orders':wide("go('profile');setAccTab('orders')",active?stateName(active.status):"Siparişlerin",active?active.items?.[0]?.name||"Siparişini takip et":d.user?'Geçmişine bak':'Giriş yap',"background:#0a63d8"),
- 'tall-1':tall(),'coupons':wide("go('cart')","Kuponlar","Geçerli kodu sepette uygula","background:linear-gradient(120deg,#ff7a18,#d92f6a)"),
- 'rail':row(),'reels':wide("go('reels')","Sana Özel","Kaydırarak keşfet","background:linear-gradient(120deg,#6e3ff3,#1f8fe0)"),
- 'mosaic-2':mos(),'cart':wide("go('cart')",d.user?"Sepetin "+fmt(t):"Sepetin",d.user?count+" ürün bekliyor":"Giriş yap","background:#12452b"),
- 'duo-2':duo(),'deals':wide("go('deals')","Fiyatı düşenler","İndirimdeki ürünler","background:#8d1420"),'tall-2':tall()};
- const order=state.settings.homeHeader?.webWidgetOrder;
- const keys=Array.isArray(order)?[...new Set(order.filter(x=>Object.hasOwn(blocks,x)))]:[];
- $('widgetSection').hidden=!keys.length;
- $('hf').innerHTML=keys.map(x=>blocks[x]).join('');
+ 'mosaic-1':mos,'store':()=>wide("go('store')",selected?.name||'Mağazalar',"Yayımlanmış mağazaları keşfet","store"),
+ 'duo-1':duo,'orders':()=>wide("go('profile');setAccTab('orders')",active?stateName(active.status):"Siparişlerin",active?active.items?.[0]?.name||"Siparişini takip et":d.user?'Geçmişine bak':'Giriş yap',"orders"),
+ 'tall-1':tall,'coupons':()=>wide("go('cart')","Kuponlar","Geçerli kodu sepette uygula","coupons"),
+ 'rail':row,'reels':()=>wide("go('reels')","Sana Özel","Katalogdan keşfet","reels"),
+ 'mosaic-2':mos,'cart':()=>wide("go('cart')",d.user&&privateRead.cart?"Sepetin "+fmt(t):"Sepetin",d.user&&privateRead.cart?count+" ürün bekliyor":d.user?'Sepetini kontrol et':'Giriş yap',"cart"),
+ 'duo-2':duo,'deals':()=>wide("go('deals')","Fırsatlar","İndirimdeki ürünler","deals"),'tall-2':tall};
+ const html=plan.keys.map(key=>blocks[key]()).filter(Boolean).join('');
+ const view=$('view-home'),section=$('widgetSection');
+ section.hidden=!html;section.dataset.mode=plan.mode;
+ view.classList.toggle('source-feed-ready',plan.mode==='source'&&!!html);
+ view.classList.toggle('source-feed-no-hero',plan.mode==='source'&&!!html&&header.showHero!==true);
+ $('hf').innerHTML=html;
 }
 function validHeroProductId(id){return typeof id==='string'&&(id===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id))}
 function sanitizeCatalogIds(value,limit){
@@ -783,11 +796,10 @@ function selectGallery(index){
 function openGallery(){const p=P5(activeDetailId),src=p?.images?.[galleryIndex];if(!src)return;$('galleryZoomImg').src=src;$('galleryZoomImg').alt=p.title;$('galleryZoom').showModal()}
 function setupOriginalViews(){
  const home=$('view-home'),grid=$('homeProducts'),mood=grid.previousElementSibling,heading=mood.previousElementSibling;
- // Keep the original hero, search, categories, mood and product structure. The
- // optional legacy widgets are appended after the reference content only when
- // Mercury explicitly saves a widget order.
+ // Restore the source mobile feed when Mercury has not configured an order.
+ // Explicit Mercury controls still take precedence.
  heading.id='featuredHeading';mood.id='featuredMood';$('homeCats').previousElementSibling.id='homeCatHeading';
- home.insertAdjacentHTML('beforeend','<div id="widgetSection" hidden><div class="sec-head"><h2>Mağaza vitrinleri</h2></div><div id="hf"></div></div>');
+ home.insertAdjacentHTML('beforeend','<div id="widgetSection" hidden><div class="sec-head"><h2>Keşfet</h2></div><div id="hf"></div></div>');
  const title=$('storeHeroTitle');title.setAttribute('role','button');title.tabIndex=0;title.title='Mağaza seç';title.onclick=openStorePicker;title.onkeydown=e=>{if(e.key==='Enter')openStorePicker()};
  $('view-detail').querySelector('.detail-hero').insertAdjacentHTML('afterend','<div id="dx" class="surface detail-description"></div>');
  bar=document.createElement('div');bar.id='barQuantity';$('detAddBtn').parentElement.before(bar);

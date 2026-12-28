@@ -15,15 +15,17 @@ test('Attached reference CSS and all 28 inline SVGs are exactly preserved',()=>{
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
-test('Legacy widgets remain optional and source layout is the default',()=>{
- assert.ok(script.includes("'mosaic-1':mos(),'store':wide"));
- assert.ok(script.includes("'duo-1':duo(),'orders':wide"));
- assert.ok(script.includes("'tall-1':tall(),'coupons':wide"));
- assert.ok(script.includes("'rail':row(),'reels':wide"));
- assert.ok(script.includes("'mosaic-2':mos(),'cart':wide"));
- assert.ok(script.includes("'duo-2':duo(),'deals':wide"));
- assert.ok(script.includes("'tall-2':tall()"));
- assert.match(script,/const keys=Array.isArray\(order\).*:\[\];/);assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+test('Previous live mixed feed is the default on mobile; explicit Mercury order wins',()=>{
+ const plan=vm.runInNewContext(script.slice(script.indexOf('const SOURCE_HOME_WIDGETS'),script.indexOf('function homeFeed'))+'\nresolveHomeWidgetPlan');
+ const json=x=>JSON.parse(JSON.stringify(x));
+ assert.equal(plan({},true,'all').mode,'source');
+ assert.equal(plan({},true,'all').keys.length,13);
+ assert.deepEqual(json(plan({webWidgetOrder:['cart','invalid','cart','mosaic-1']},true,'all')),{mode:'configured',keys:['cart','mosaic-1']});
+ assert.deepEqual(json(plan({webWidgetOrder:[]},true,'all')),{mode:'configured',keys:[]});
+ assert.equal(plan({showFeaturedProducts:false},true,'all').mode,'none');
+ assert.equal(plan({},false,'all').mode,'none');
+ assert.equal(plan({},true,'deal').mode,'none');
+ assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);

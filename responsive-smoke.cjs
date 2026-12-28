@@ -55,20 +55,31 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    throw Error('Unexpected API route '+method+' '+k);
   });
   const page=await ctx.newPage(),errors=[];const noOverflow=async label=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+' horizontal page overflow at '+width);page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('https://popitry.local.test/');await page.waitForSelector('#homeProducts .prod-card',{timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
-  assert.equal(await page.locator('#widgetSection').isVisible(),false,'the reference has no collage by default');
+  await page.goto('https://popitry.local.test/');await page.waitForSelector('#homeProducts .prod-card',{state:'attached',timeout:25000});await page.waitForFunction(()=>!document.body.classList.contains('static'));
+  const mobileFeed=width<=900&&!Array.isArray(settings.data.homeHeader?.webWidgetOrder)&&settings.data.homeHeader?.showFeaturedProducts!==false;
+  assert.equal(await page.locator('#widgetSection').isVisible(),mobileFeed,'restored mobile discovery feed');
   const shape=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,home:Math.round(document.querySelector('#view-home').getBoundingClientRect().width),app:Math.round(document.querySelector('.app').getBoundingClientRect().width),hero:document.querySelector('.hero-bento').getBoundingClientRect().top,search:document.querySelector('.cmd-wrap').getBoundingClientRect().top}));
-  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1240&&shape.app>=Math.min(width,1240)-2,'reference desktop cap');assert.ok(shape.hero<shape.search,'source puts hero before search');
-  assert.ok(await page.locator('.hero-flagship .hero-photo-frame').isVisible());assert.ok(await page.locator('.hero-deal-card').isVisible());
-  assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible(),'real catalogue visible');
-  if(width===1440){
-   const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
-   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'18px',custom:false},'production default must remain the reference appearance');
+  assert.ok(shape.scroll<=width+2,'horizontal page overflow');assert.ok(shape.app<=1320&&shape.app>=Math.min(width,1320)-2,'restored desktop cap');
+  if(mobileFeed){
+   assert.ok(await page.locator('#hf .feed-photo').first().isVisible());
+   assert.ok(await page.locator('#hf .feed-widget').count()>0);
+   assert.equal(await page.locator('#homeProducts').isVisible(),false);
+   if(settings.data.homeHeader?.showHero!==true)assert.equal(await page.locator('.hero-bento').isVisible(),false);
+  }else{
+   assert.ok(shape.hero<shape.search,'source puts hero before search');
+   assert.ok(await page.locator('.hero-flagship .hero-photo-frame').isVisible());
+   assert.ok(await page.locator('.hero-deal-card').isVisible());
+   assert.ok(await page.locator('#homeProducts .prod-card').first().isVisible());
   }
-assert.equal(await page.locator('.main-nav').isVisible(),width>820);
-  assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),true,'reference always-visible liquid glass dock');
+  if(width===1440){
+   const heroBox=await page.locator('.hero-flagship').boundingBox(),productsBox=await page.locator('#homeProducts').boundingBox();assert.ok(heroBox.height<=290,'compact desktop hero');assert.ok(productsBox.y<=780,'desktop featured cards start above the fold');
+   const baseAppearance=await page.evaluate(()=>{const button=document.querySelector('#homeProducts .btn-primary'),card=document.querySelector('#homeProducts .prod-card');return {button:getComputedStyle(button).backgroundColor,buttonRadius:getComputedStyle(button).borderRadius,cardRadius:getComputedStyle(card).borderRadius,custom:document.body.hasAttribute('data-mercury-theme-primary')}});
+   assert.deepEqual(baseAppearance,{button:'rgb(29, 29, 31)',buttonRadius:'999px',cardRadius:'20px',custom:false},'production restored live appearance');
+  }
+  assert.equal(await page.locator('.main-nav').isVisible(),width>820);
+  assert.equal(await page.locator('.bottom-dock-wrap').isVisible(),true,'original five-button dock');
   if(width<=640){
-   const sizes=await page.evaluate(()=>({dock:document.querySelector('.dock-pill').getBoundingClientRect().height,hero:document.querySelector('.hero-flagship').getBoundingClientRect().height,nav:[...document.querySelectorAll('.dock-item')].map(el=>el.getBoundingClientRect().height)}));assert.ok(sizes.dock<=55&&sizes.nav.every(h=>h>=43),'compact dock with usable targets');assert.ok(sizes.hero<=200,'compact home feature');
+   const sizes=await page.evaluate(()=>({dock:document.querySelector('.dock-pill').getBoundingClientRect().height,hero:document.querySelector('.hero-flagship').getBoundingClientRect().height,nav:[...document.querySelectorAll('.dock-item')].map(el=>el.getBoundingClientRect().height)}));assert.ok(sizes.dock<=57&&sizes.nav.every(h=>h>=43),'compact dock with usable targets');if(!mobileFeed)assert.ok(sizes.hero<=200,'compact home feature');
   }
   assert.equal(await page.locator('#homeCats img[src=""]').count(),0);assert.ok(await page.locator('#homeCats .cat-card').count()<=6);
   assert.equal(await page.locator('#homeProducts .prod-card').count(),Math.min(8,actual.length),'reference featured 8-card catalogue');
@@ -121,7 +132,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    // Model a durable settings write in an isolated test endpoint, then reload from that persisted response.
    settings.data.homeHeader={brandName:'Saved Mercury',searchPlaceholder:'Kaydedilen arama',webWidgetOrder:['deals','mosaic-1'],showCart:false,showHero:false,showFeaturedProducts:false,showCategories:false,showRecentProducts:false};
    await page.reload();await page.waitForSelector('#hf > .big');await page.waitForFunction(()=>document.querySelector('.brand').textContent.includes('Saved Mercury'));
-   assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.className)),['big','mos']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
+   assert.deepEqual(await page.locator('#hf > *').evaluateAll(e=>e.map(x=>x.classList.contains('feed-deals')?'deals':x.classList.contains('mos')?'mosaic':x.className)),['deals','mosaic']);assert.equal(await page.locator('#homeSearch').getAttribute('placeholder'),'Kaydedilen arama');
    assert.equal(await page.locator('[data-icon=cart]').isVisible(),false);assert.equal(await page.locator('.hero-bento').isVisible(),false);assert.equal(await page.locator('#homeProducts').isVisible(),false);assert.equal(await page.locator('#homeCats').isVisible(),false);assert.equal(await page.locator('#recentWrap').evaluate(e=>e.hidden),true);
    // Draft preview is separately checked, with a trusted test parent origin and no writes.
    await ctx.route('https://popitry-mercur-admin.pages.dev/original-preview-contract-test',route=>route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="https://popitry.local.test/?preview=mercury" style="width:390px;height:900px"></iframe>'}));
@@ -151,7 +162,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
   if(width===1440){
    // Default uses the real catalogue image, not the existing CMS banner's
    // campaign image. Toggle only within mocked public settings response.
-   settings=structuredClone(data['settings/public']);await page.reload();await page.waitForSelector('#homeProducts .prod-card');
+   settings=structuredClone(data['settings/public']);await page.reload();await page.waitForSelector('#homeProducts .prod-card',{state:'attached'});
    const baseline=await page.locator('#heroMainImg').getAttribute('src');
    const banner=data['banners/active'].data.find(b=>b.type==='home_hero'&&b.visibility?.desktop!==false&&b.linkUrl==='/deals');
    assert.ok(banner,'expected live public deals campaign');assert.notEqual(baseline,banner.imageUrl);
@@ -193,7 +204,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    assert.equal(await page.locator('#nojs h2').count(),0);assert.equal(await page.locator('.app').isVisible(),false);
    // Retry reads existing settings again; no simulated write escapes the test.
    settings=structuredClone(data['settings/public']);
-   await page.locator('#nojs button').click();await page.waitForSelector('#homeProducts .prod-card');
+   await page.locator('#nojs button').click();await page.waitForSelector('#homeProducts .prod-card',{state:'attached'});
    assert.equal(await page.locator('#nojs').count(),0);assert.equal(await page.locator('.app').isVisible(),true);
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
