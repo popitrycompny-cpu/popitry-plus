@@ -683,8 +683,23 @@ function openDetail(id){
  if(swatches){swatches.innerHTML=p.variants.length?`<select class="field-input" aria-label="Ürün seçeneği" onchange="selectVariant(this.value)">${p.variants.map((v,i)=>`<option value="${i}"${i===selectedVariant?' selected':''}>${escHTML([v.color,v.size].filter(Boolean).join(' · ')||'Varsayılan')} · ${fmt(v.price??p.price)} · ${Number(v.stock)} stok</option>`).join('')}</select>`:''}
  $('detAddBtn').onclick=addDetailToCart;$('detFavBtn').onclick=()=>toggleFav(p.id);$('detFavBtn').setAttribute('aria-pressed',String(state.favorites.includes(p.id)));syncAlertButton();if(token&&!privateRead.alerts)syncAlerts().catch(()=>{});renderSpecs(id);renderReviews();renderQA();
  const sim=state.products.filter(x=>x.id!==id&&(x.cat===p.cat||x.storeId===p.storeId));$('relatedProducts').innerHTML=sim.slice(0,8).map(x=>cardHTML(x)).join('')||empty('Benzer ürün bulunamadı.');
- $('dx').innerHTML=`<h3>Ürün açıklaması</h3><p>${escHTML(p.description||'Satıcı ürün açıklaması eklememiş.')}</p><div class="detail-shop-row"><button class="btn-secondary btn-sm" onclick="openProductStore(activeDetailId)">${escHTML(p.store||'Mağaza')}</button><button class="btn-secondary btn-sm" onclick="shareProduct(activeDetailId)">Bağlantıyı paylaş</button></div>`;renderChat(p.realId);
+ renderSourceDetailExtras(p,sim);renderChat(p.realId);
  showView('detail');history.replaceState(null,'','#product/'+encodeURIComponent(p.realId));drawBar();loadDetailData(p.id).catch(()=>{});
+}
+function renderSourceDetailExtras(p,similar){
+ const raw=p.specs.length?p.specs:Object.entries(p.attributes||{}),specs=raw.map(x=>Array.isArray(x)?x:[x.name||x.key,x.value]).filter(([k,v])=>typeof k==='string'&&['string','number','boolean'].includes(typeof v)).slice(0,3);
+ const ship=state.settings.commerce?.shippingZones?.find(z=>Array.isArray(z.countries)&&z.countries.includes('TR'))?.methods?.find(m=>m.enabled!==false&&m.code==='standard');
+ const min=Number(ship?.minDeliveryDays),max=Number(ship?.maxDeliveryDays),days=min>0&&max>=min?min+'–'+max+' gün':'Satıcıya sor';
+ const mate=similar.find(x=>x.stock>0&&!x.variants.length)||similar.find(x=>x.stock>0);
+ const pair=mate&&p.stock>0&&!p.variants.length&&!mate.variants.length;
+ $('dx').innerHTML=`<div class="box trio"><span><b>${p.stock>0?p.stock+' adet':'Tükendi'}</b>Güncel stok</span><span><b>${escHTML(days)}</b>Tahmini teslimat</span><span><b>Satıcıya sor</b>İade ve garanti</span></div><div class="box"><b>Ürün açıklaması</b><p>${escHTML(p.description||'Satıcı ürün açıklaması eklememiş.')}</p></div>${specs.length?`<div class="box"><b>Öne çıkanlar</b><div class="trio" style="margin-top:12px">${specs.map(([k,v])=>`<span><b>${escHTML(String(v))}</b>${escHTML(k)}</span>`).join('')}</div></div>`:''}${mate?`<div class="box"><b>Birlikte incele</b><button class="sp-row source-pair-row" onclick="openDetail(${mate.id})"><img src="${mate.img}" alt=""><span>${escHTML(mate.title)}</span><strong>${fmt(mate.price)}</strong></button>${pair?`<button class="btn-primary" id="sourcePairBtn" style="margin-top:12px;width:100%" onclick="addSourcePair(${p.id},${mate.id})">İkisini ekle, ${fmt(p.price+mate.price)}</button>`:'<small>Ürün seçeneklerini ayrı ayrı belirle.</small>'}</div>`:''}<div class="box sp-row"><button class="btn-secondary btn-sm" onclick="openProductStore(activeDetailId)">${escHTML(p.store||'Mağaza')} · Mağazayı ziyaret et</button><button class="btn-secondary btn-sm" onclick="shareProduct(activeDetailId)">Bağlantıyı paylaş</button></div>`;
+}
+async function addSourcePair(first,second){
+ const ids=[first,second];if(first===second||ids.some(id=>{const p=P5(id);return !p||p.stock<=0||p.variants.length}))return toast('Ürün seçeneklerini ve stoku kontrol et.');
+ if(!requireAuth(()=>addSourcePair(first,second)))return;
+ let added=0;for(const id of ids){if(await addToCart(id,null,1))added++;else break;}
+ if(added===1)toast('İlk ürün sepete eklendi; ikinci eklenemedi. Sepeti kontrol et.');
+ else if(added===2)toast('İki ürün sepete eklendi.');
 }
 async function shareProduct(id){const p=P5(id);if(!p)return;const url='https://popitry-plus.popitrycompny.workers.dev/#product/'+encodeURIComponent(p.realId);try{if(navigator.share){await navigator.share({title:p.title,url});return}if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('Ürün bağlantısı kopyalandı.');return}}catch(err){if(err.name==='AbortError')return}prompt('Ürün bağlantısı',url)}
 function renderNotifs(){

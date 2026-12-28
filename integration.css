@@ -204,3 +204,13 @@ body.source-overlay:has(#ai2.open) .bottom-dock-wrap{display:none!important}
  #rx .v11-rx-right{gap:3px!important}
  #rx .v11-rx-count{padding:6px 6px!important;font-size:11px!important}
 }
+
+/* Explicit saved CMS visibility beats source !important defaults. */
+#view-home #homeCats[hidden],#view-home #homeCatHeading[hidden],#view-home #featuredHeading[hidden],#view-home #featuredMood[hidden],#view-home .hero-bento[hidden]{display:none!important}
+#view-detail #dx>.box{margin-bottom:12px}
+#view-detail #dx .trio span{min-width:0;overflow-wrap:anywhere}
+#view-detail #dx .source-pair-row{width:100%;background:transparent;border:0;color:inherit;text-align:left;cursor:pointer;margin-top:10px}
+#view-detail #dx .box p{white-space:pre-wrap;overflow-wrap:anywhere}
+#view-search #searchFilters select{min-width:0;border-radius:12px;border:1px solid var(--hairline);padding:9px;background:var(--bg-elevated);color:var(--ink)}
+#view-search #searchFilters label{display:flex;align-items:center;gap:6px;font-size:13px}
+@media(min-width:901px){#view-home .hero-deal-card .btn-primary{width:auto!important;max-width:150px!important;min-width:0!important;align-self:flex-start;padding-inline:16px!important}#view-home #featuredHeading:not([hidden]){display:flex!important}}
