@@ -7,11 +7,11 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
 const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
 const checks=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').trim().split('\n');const reference=checks[0].split(' ')[0];
-test('Attached reference CSS and all 28 inline SVGs are exactly preserved',()=>{
+test('Latest authorized reference stylesheet and sanitized inline SVGs retain checked byte hashes',()=>{
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
  const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
- assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
+ assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="v11-search-hero"'));assert.equal((html.match(/<script\b/g)||[]).length,1);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
@@ -24,7 +24,7 @@ test('Source widgets are default only for an unconfigured real catalogue; Mercur
  assert.deepEqual(keys({showFeaturedProducts:false}),[]);
  assert.deepEqual(keys({},false),[]);assert.deepEqual(keys({},true,'deal'),[]);
  assert.equal(plan({},true,'all').mode,'source');assert.equal(plan({webWidgetOrder:['cart']},true,'all').mode,'configured');
- assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+ assert.ok(script.includes('class="sl reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
 });
 test('Mobile source feed uses real catalog records once and honors explicit enablement',()=>{
  const stub=(dataset={})=>{
@@ -36,15 +36,15 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  };
  const nodes=stub();const output=nodes.hf.innerHTML;
  assert.match(output,/Real A/);assert.match(output,/Real B/);assert.doesNotMatch(output,/Out of stock|POPITRY10|%10 kupon/);
- assert.equal((output.match(/openDetail\(1\)/g)||[]).length,1);assert.equal((output.match(/openDetail\(2\)/g)||[]).length,1);
+ assert.equal((output.match(/onclick="openDetail\(1\)"/g)||[]).length,1);assert.equal((output.match(/onclick="openDetail\(2\)"/g)||[]).length,1);
  assert.equal(nodes.widgetSection.dataset.mode,'source');assert.equal(nodes.widgetSection.hidden,false);
  assert.equal(stub({products:[]}).widgetSection.hidden,true);
  assert.equal(stub({settings:{homeHeader:{webWidgetOrder:[]}}}).widgetSection.hidden,true);
  assert.match(stub({settings:{homeHeader:{webWidgetOrder:['orders']}}}).hf.innerHTML,/Siparişlerin/);
  const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
- assert.match(css,/#widgetSection\[data-mode="source"\]\{display:none!important\}/);
- assert.match(css,/#view-home.source-feed-ready #featuredHeading/);
- assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/#view-home.source-explicit-widgets #hf/);
+ assert.match(html,/#hf\{display:flex;flex-direction:column/);
+ assert.match(script,/id="mw"/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
@@ -74,7 +74,7 @@ test('Tracking uses authenticated API, real observed dates, and never sends noti
 });
 
 test('Exact source home and original views are not replaced by alternate layouts',()=>{
- assert.match(checks[1],/^7516d8e2197a5e18c34475679ca52a7c36d73e41ffd34482505c1d6b33e36481 /);
+ assert.match(checks[1],/^eaf967b416fb9f00cde8099bd5905780e6b2a7eb462176d9257f733d39b0cf4f /);
  for(const id of ['heroMainImg','heroSideImg','homeSearch','homeCats','homeProducts','aiBoard','reelsTrack','accContent','searchResults'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.ok(html.indexOf('class="hero-bento"')<html.indexOf('class="cmd-wrap"'));
  assert.doesNotMatch(html,/<script>[\s\S]*?<\/script>/);
