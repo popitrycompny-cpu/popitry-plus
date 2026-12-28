@@ -1,6 +1,7 @@
 'use strict';
 /* The supplied HTML and stylesheet are the UI; this file replaces only the local demo data layer. */
-const API='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
+const PRODUCTION_HOST='popitry-plus.popitrycompny.workers.dev';
+const API=location.hostname===PRODUCTION_HOST?'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/':'https://nzgghluxbfxcvzbfwjfk.supabase.co/functions/v1/popitry-commerce-api/api/';
 const MERCURY='https://popitry-mercur-admin.pages.dev';
 const SELLER='https://popitry-seller-web.pages.dev/';
 const preview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='mercury';
@@ -23,15 +24,34 @@ function uiId(real){if(!ids.has(real))ids.set(real,nextId++);return ids.get(real
 function P5(id){return state.products.find(p=>p.id===Number(id))}
 function productFromServer(id){return state.products.find(p=>p.realId===id)}
 function toast(message){$('toast').textContent=String(message);$('toast').classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(()=>$('toast').classList.remove('show'),4000)}
-let afterAuth=null,maintenanceNotice=null;
-function clearSession(){token='';Object.keys(privateRead).forEach(k=>privateRead[k]=false);Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});coupon='';quote=null;resetAllChats()}
+let afterAuth=null,maintenanceNotice=null,sessionEpoch=0,checkoutAddressChoices=[];
+const SESSION_CHANGED='Oturum değişti. İşlemi yeniden başlatın.';
+function assertSession(epoch){if(epoch!==sessionEpoch||!token)throw Error(SESSION_CHANGED)}
+function clearSession(){
+ sessionEpoch++;token='';afterAuth=null;Object.keys(privateRead).forEach(k=>privateRead[k]=false);
+ Object.assign(state,{user:null,views:{},recent:[],compare:[],cart:[],favorites:[],orders:[],addresses:[],wallet:null,notifications:[],alerts:[],follows:[]});
+ coupon='';quote=null;selectedAddress=null;checkoutAddressChoices=[];activeAccTab='overview';
+ clearPrivateUI();
+}
+function clearPrivateUI(){
+ for(const id of ['checkoutModal','receiptModal','notifPop'])$(id)?.classList.remove('open');
+ for(const id of ['receiptBody','chkAddrList','chkCardList','chkShipOpts','chkSummaryMeta','chkFinalTotal']){const el=$(id);if(el)el.textContent=''}
+ if($('couponInput'))$('couponInput').value='';
+ if($('couponQuickPill'))$('couponQuickPill').textContent='Kupon kodu';
+ if(catalogAt)renderPublic();
+ renderCart();renderNotifs();syncAlertButton();updateFollowUI();
+ setAccTab('overview');
+}
 async function request(path,method='GET',body){
  if(preview&&method!=='GET')throw Error('Önizlemede veri değiştirilemez.');
  if(maintenanceNotice&&method!=='GET')throw Error(maintenanceNotice.message);
- const headers={};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';
+ const epoch=sessionEpoch,requestToken=token;
+ const headers={};if(requestToken)headers.Authorization='Bearer '+requestToken;if(body!==undefined)headers['Content-Type']='application/json';
  const r=await fetch(API+path,{method,headers,credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(18000),...(body===undefined?{}:{body:JSON.stringify(body)})});
+ if(epoch!==sessionEpoch)throw Error(SESSION_CHANGED);
+ if(r.status===401&&requestToken){clearSession();throw Error('Oturumunuz sona erdi. Yeniden giriş yapın.')}
  let d;try{d=await r.json()}catch{throw Error('Sunucu yanıtı okunamadı.')}
- if(r.status===401&&token){clearSession();throw Error('Oturumunuz sona erdi. Yeniden giriş yapın.')}
+ if(epoch!==sessionEpoch)throw Error(SESSION_CHANGED);
  if(!r.ok||d?.success===false)throw Error(d?.message||'İşlem tamamlanamadı.');return d
 }
 function validArray(d,k='data'){if(!Array.isArray(d?.[k]))throw Error('Sunucu verisi geçersiz.');return d[k]}
@@ -131,15 +151,23 @@ async function catalog(force=false){
  state.store=state.stores.find(x=>x.id===state.store?.id)||state.stores.find(s=>state.products.some(p=>p.storeId===s.id))||null;
  catalogAt=Date.now();
 }
-async function syncFavorites(){privateRead.favorites=false;state.favorites=validArray(await request('wishlist'),'items').map(x=>productFromServer(x.productId)?.id).filter(Boolean);privateRead.favorites=true}
-async function syncCart(){privateRead.cart=false;state.cart=validArray(await request('cart'),'items').map(row=>({...row,ui:uiId('cart:'+row.id),productUi:productFromServer(row.productId)?.id}));privateRead.cart=true;updateBadge()}
-async function syncOrders(){privateRead.orders=false;state.orders=validArray(await request('orders/my-orders'),'orders');privateRead.orders=true}
-async function syncAddresses(){privateRead.addresses=false;state.addresses=validArray(await request('addresses'),'addresses');if(!state.addresses.some(a=>a.id===selectedAddress))selectedAddress=state.addresses[0]?.id||null;privateRead.addresses=true}
-async function syncWallet(){privateRead.wallet=false;state.wallet=(await request('wallet')).wallet||null;privateRead.wallet=true}
-async function syncNotifs(){privateRead.notifications=false;try{state.notifications=validArray(await request('notifications'),'notifications');privateRead.notifications=true}finally{renderNotifs()}}
-async function syncAlerts(){privateRead.alerts=false;state.alerts=validArray(await request('price-alerts'),'items');privateRead.alerts=true;syncAlertButton()}
-async function syncFollows(){privateRead.follows=false;state.follows=validArray(await request('store-follows'),'items');privateRead.follows=true;updateFollowUI()}
-async function refreshPrivate(){if(!token)return;const results=await Promise.allSettled([syncFavorites(),syncCart(),syncOrders(),syncAddresses(),syncWallet(),syncNotifs(),syncAlerts(),syncFollows()]);if(results.some(x=>x.status==='rejected'))toast('Bazı hesap verileri alınamadı. Yeniden deneyin.')}
+// Guard state commits as well as fetch responses: a read may finish after
+// an expiry, logout or new login.
+async function syncPrivate(key,path,apply){
+ const epoch=sessionEpoch;assertSession(epoch);privateRead[key]=false;
+ const data=await request(path);assertSession(epoch);
+ apply(data);privateRead[key]=true;
+}
+async function syncFavorites(){await syncPrivate('favorites','wishlist',d=>{state.favorites=validArray(d,'items').map(x=>productFromServer(x.productId)?.id).filter(Boolean)})}
+async function syncCart(){try{await syncPrivate('cart','cart',d=>{state.cart=validArray(d,'items').map(row=>({...row,ui:uiId('cart:'+row.id),productUi:productFromServer(row.productId)?.id}))})}finally{updateBadge()}}
+async function syncOrders(){await syncPrivate('orders','orders/my-orders',d=>{state.orders=validArray(d,'orders')})}
+async function syncAddresses(){await syncPrivate('addresses','addresses',d=>{state.addresses=validArray(d,'addresses');if(!state.addresses.some(a=>a.id===selectedAddress))selectedAddress=state.addresses[0]?.id||null})}
+function validWallet(w){return w===null||!!(w&&typeof w==='object'&&!Array.isArray(w)&&typeof w.balance==='string'&&/^-?\d+(\.\d+)?$/.test(w.balance)&&Number.isFinite(Number(w.balance))&&typeof w.loyaltyPoints==='string'&&/^\d+$/.test(w.loyaltyPoints)&&typeof w.currency==='string'&&/^[A-Z]{3}$/.test(w.currency))}
+async function syncWallet(){await syncPrivate('wallet','wallet',d=>{if(!d||!Object.hasOwn(d,'wallet')||!validWallet(d.wallet))throw Error('Cüzdan yanıtı doğrulanamadı.');state.wallet=d.wallet})}
+async function syncNotifs(){try{await syncPrivate('notifications','notifications',d=>{state.notifications=validArray(d,'notifications')})}finally{renderNotifs()}}
+async function syncAlerts(){await syncPrivate('alerts','price-alerts',d=>{state.alerts=validArray(d,'items')});syncAlertButton()}
+async function syncFollows(){await syncPrivate('follows','store-follows',d=>{state.follows=validArray(d,'items')});updateFollowUI()}
+async function refreshPrivate(){if(!token)return;const epoch=sessionEpoch,results=await Promise.allSettled([syncFavorites(),syncCart(),syncOrders(),syncAddresses(),syncWallet(),syncNotifs(),syncAlerts(),syncFollows()]);assertSession(epoch);if(results.some(x=>x.status==='rejected'))toast('Bazı hesap verileri alınamadı. Yeniden deneyin.')}
 function requireAuth(next){if(preview){toast('Önizlemede hesap işlemleri kapalıdır.');return false}if(token)return true;afterAuth=next||null;activeAccTab='overview';aiClose();rxClose();closeQuickView();showView('profile');renderAccount();return false}
 async function task(fn){if(busy)return;busy=true;try{return await fn()}catch(err){toast(err.message||'İşlem başarısız.')}finally{busy=false}}
 function showView(view){
@@ -161,7 +189,7 @@ function go(view){
  if(view==='categories')renderCategories();if(view==='deals')filterDeals(currentDealFilter);if(view==='store'){syncStoreUI();loadFollowerCount(state.store?.id);if(token&&!privateRead.follows)syncFollows().catch(()=>{})}showView(view)
 }
 function toggleTheme(){document.body.classList.toggle('dark');document.body.dataset.userTheme='true'}
-function updateBadge(){const n=state.cart.reduce((s,i)=>s+Number(i.quantity||0),0);$('cartCount').textContent=n;$('cartCount').style.display=n?'grid':'none'}
+function updateBadge(){const n=privateRead.cart&&state.user?state.cart.reduce((s,i)=>s+Number(i.quantity||0),0):0;$('cartCount').textContent=n;$('cartCount').style.display=n?'grid':'none'}
 
 /* Original source templates, with only false data claims removed. */
 function cardHTML(p, showMatch = false) {
@@ -257,7 +285,7 @@ function renderCategories(){
  const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
  $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}</div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
  const all=[{key:0,name:'Tümü',id:'Tümü'},...items];
- $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" style="text-align:left;padding:8px 12px;width:100%" onclick="selectCat(${c.key})">${escHTML(c.name)}</button>`).join('');
+ $('catSidebar').innerHTML=all.map(c=>`<button class="chip ${c.id===activeCat?'active':''}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})"><span class="cat-side-image">${categoryImage(c)}</span><span class="cat-side-label">${escHTML(c.name)}</span></button>`).join('');
  renderCatProducts();
 }
 function renderCatProducts(){
@@ -275,27 +303,40 @@ function renderHomeProducts(){
  $('homeMoodNote').textContent=Math.min(items.length,8)+' ürün';$('homeProducts').innerHTML=items.slice(0,8).map(p=>cardHTML(p)).join('')||empty('Bu koleksiyonda ürün bulunamadı.');
  homeFeed();
 }
+const SOURCE_HOME_WIDGETS=['mosaic-1','store','duo-1','orders','tall-1','coupons','rail','reels','mosaic-2','cart','duo-2','deals','tall-2'];
+function resolveHomeWidgetPlan(header,hasProducts,mood){
+ const allowed=new Set(SOURCE_HOME_WIDGETS);
+ if(Array.isArray(header.webWidgetOrder))return {mode:'configured',keys:[...new Set(header.webWidgetOrder.filter(key=>allowed.has(key)))]};
+ if(header.showFeaturedProducts===false||!hasProducts||mood!=='all')return {mode:'none',keys:[]};
+ return {mode:'source',keys:[...SOURCE_HOME_WIDGETS]};
+}
 function homeFeed(){
- // Same v8 source template, same ordering and dimensions: only real values replace seed records.
- const d=state;let k=0;const mix=d.products.map(p=>p.id);const next=()=>P5(mix[k++%mix.length]);
- const tall=()=>{const p=next();return p?`<div class="tall" onclick="openDetail(${p.id})"><img src="${p.img}" alt=""><div class="gl"><span>${escHTML(p.title)}<b>${fmt(p.price)}</b></span><button onclick="event.stopPropagation();addToCart(${p.id})">Ekle</button></div></div>`:`<div class="tall">${empty()}</div>`};
- const duo=()=>`<div class="duo">${cardHTML(next())}${cardHTML(next())}</div>`;
- const mos=()=>`<div class="mos">${[next(),next(),next()].filter(Boolean).map(p=>`<div onclick="openDetail(${p.id})"><img src="${p.img}" alt="${escHTML(p.title)}"><em>${fmt(p.price)}</em></div>`).join('')}</div>`;
- const row=()=>`<div class="rail">${[next(),next(),next(),next()].filter(Boolean).map(p=>cardHTML(p)).join('')}</div>`;
- const active=d.orders.find(x=>['pending','processing','confirmed','shipped'].includes(x.status));
+ // Restore the supplied v8 feed; no fabricated products, promotion codes or private records.
+ const d=state,header=d.settings.homeHeader||{};
+ const products=orderedCatalogSelection(d.products.filter(p=>p&&Number.isFinite(p.stock)&&p.stock>0&&Number.isFinite(p.price)&&p.price>=0),header.featuredProductIds,d.products.length,'realId');
+ const plan=resolveHomeWidgetPlan(header,products.length>0,homeMood); let k=0;
+ const next=()=>products[k++]||null;
+ const detailLabel=p=>escHTML(p.title);
+ const tall=()=>{const p=next();return p?`<article class="tall"><button class="feed-photo" onclick="openDetail(${p.id})" aria-label="${detailLabel(p)}"><img src="${p.img}" alt="${detailLabel(p)}"></button><div class="gl"><span>${detailLabel(p)}<b>${fmt(p.price)}</b></span><button onclick="addToCart(${p.id},this)" aria-label="${detailLabel(p)} sepete ekle">Ekle</button></div></article>`:''};
+ const duo=()=>{const items=[next(),next()].filter(Boolean);return items.length?`<div class="duo">${items.map(p=>cardHTML(p)).join('')}</div>`:''};
+ const mos=()=>{const items=[next(),next(),next()].filter(Boolean);return items.length?`<div class="mos" data-count="${items.length}">${items.map(p=>`<button class="feed-photo" onclick="openDetail(${p.id})" aria-label="${detailLabel(p)}"><img src="${p.img}" alt="${detailLabel(p)}"><span class="feed-caption">${detailLabel(p)}<b>${fmt(p.price)}</b></span></button>`).join('')}</div>`:''};
+ const row=()=>{const items=[next(),next(),next(),next()].filter(Boolean);return items.length?`<div class="rail">${items.map(p=>cardHTML(p)).join('')}</div>`:''};
+ const active=d.user&&privateRead.orders?d.orders.find(x=>['pending','processing','confirmed','shipped'].includes(x.status)):null;
  const t=d.cart.reduce((n,i)=>n+Number(i.quantity||0)*Number(i.price||0),0),count=d.cart.reduce((n,i)=>n+Number(i.quantity||0),0);
- const wide=(action,title,sub,style)=>`<button class="big" style="${style}" onclick="${action}">${escHTML(title)}<small>${escHTML(sub)}</small></button>`;
+ const wide=(action,title,sub,kind)=>`<button class="big feed-widget feed-${kind}" onclick="${action}"><span>${escHTML(title)}</span><small>${escHTML(sub)}</small><span class="feed-arrow" aria-hidden="true">→</span></button>`;
  const selected=d.store;const blocks={
- 'mosaic-1':mos(),'store':wide("go('store')",selected?.name||'Mağazalar',"Bugünün vitrini",""),
- 'duo-1':duo(),'orders':wide("go('profile');setAccTab('orders')",active?stateName(active.status):"Siparişlerin",active?active.items?.[0]?.name||"Siparişini takip et":d.user?'Geçmişine bak':'Giriş yap',"background:#0a63d8"),
- 'tall-1':tall(),'coupons':wide("go('cart')","Kuponlar","Geçerli kodu sepette uygula","background:linear-gradient(120deg,#ff7a18,#d92f6a)"),
- 'rail':row(),'reels':wide("go('reels')","Sana Özel","Kaydırarak keşfet","background:linear-gradient(120deg,#6e3ff3,#1f8fe0)"),
- 'mosaic-2':mos(),'cart':wide("go('cart')",d.user?"Sepetin "+fmt(t):"Sepetin",d.user?count+" ürün bekliyor":"Giriş yap","background:#12452b"),
- 'duo-2':duo(),'deals':wide("go('deals')","Fiyatı düşenler","İndirimdeki ürünler","background:#8d1420"),'tall-2':tall()};
- const order=state.settings.homeHeader?.webWidgetOrder;
- const keys=Array.isArray(order)?[...new Set(order.filter(x=>Object.hasOwn(blocks,x)))]:[];
- $('widgetSection').hidden=!keys.length;
- $('hf').innerHTML=keys.map(x=>blocks[x]).join('');
+ 'mosaic-1':mos,'store':()=>wide("go('store')",selected?.name||'Mağazalar',"Yayımlanmış mağazaları keşfet","store"),
+ 'duo-1':duo,'orders':()=>wide("go('profile');setAccTab('orders')",active?stateName(active.status):"Siparişlerin",active?active.items?.[0]?.name||"Siparişini takip et":d.user?'Geçmişine bak':'Giriş yap',"orders"),
+ 'tall-1':tall,'coupons':()=>wide("go('cart')","Kuponlar","Geçerli kodu sepette uygula","coupons"),
+ 'rail':row,'reels':()=>wide("go('reels')","Sana Özel","Katalogdan keşfet","reels"),
+ 'mosaic-2':mos,'cart':()=>wide("go('cart')",d.user&&privateRead.cart?"Sepetin "+fmt(t):"Sepetin",d.user&&privateRead.cart?count+" ürün bekliyor":d.user?'Sepetini kontrol et':'Giriş yap',"cart"),
+ 'duo-2':duo,'deals':()=>wide("go('deals')","Fırsatlar","İndirimdeki ürünler","deals"),'tall-2':tall};
+ const html=plan.keys.map(key=>blocks[key]()).filter(Boolean).join('');
+ const view=$('view-home'),section=$('widgetSection');
+ section.hidden=!html;section.dataset.mode=plan.mode;
+ view.classList.toggle('source-feed-ready',plan.mode==='source'&&!!html);
+ view.classList.toggle('source-feed-no-hero',plan.mode==='source'&&!!html&&header.showHero!==true);
+ $('hf').innerHTML=html;
 }
 function validHeroProductId(id){return typeof id==='string'&&(id===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id))}
 function sanitizeCatalogIds(value,limit){
@@ -450,11 +491,12 @@ async function toggleFav(id){
  document.querySelectorAll('button.fav-dot').forEach(b=>{if(b.getAttribute('onclick')?.includes('toggleFav('+id+')'))b.classList.toggle('saved',state.favorites.includes(id))});
  if(currentView==='detail')$('detFavBtn').setAttribute('aria-pressed',String(state.favorites.includes(activeDetailId)));if(currentView==='profile')renderAccount();toast(remove?'Favorilerden çıkarıldı':'Favorilere eklendi')})
 }
-async function addToCart(id,button,amount=1,variant=null){
+async function addToCart(id,button,amount=1,variant=null,buyNow=false){
  const p=P5(id);if(!p||p.stock<=0||variant&&!(Number(variant.stock)>0))return toast('Ürün stokta yok.');
  if(p.variants.length&&!variant){openDetail(id);toast('Ürün seçeneğini belirle.');return}
- if(!requireAuth(()=>addToCart(id,button,amount,variant)))return;
- return task(async()=>{const n=Math.min(99,p.stock,variant?Number(variant.stock):Infinity,Math.max(1,Math.floor(Number(amount)||1)));await request('cart/items','POST',{productId:p.realId,quantity:n,color:variant?.color||'',size:variant?.size||''});await syncCart();coupon='';quote=null;homeFeed();if(currentView==='cart')await renderCart();if(button?.isConnected){const old=button.textContent;button.classList.add('added');button.textContent='Eklendi ✓';setTimeout(()=>{button.classList.remove('added');button.textContent=old},850)}toast('Sepete eklendi');return true})
+ if(!requireAuth(()=>addToCart(id,button,amount,variant,buyNow)))return;
+ const added=await task(async()=>{const n=Math.min(99,p.stock,variant?Number(variant.stock):Infinity,Math.max(1,Math.floor(Number(amount)||1)));await request('cart/items','POST',{productId:p.realId,quantity:n,color:variant?.color||'',size:variant?.size||''});await syncCart();coupon='';quote=null;homeFeed();if(currentView==='cart')await renderCart();if(button?.isConnected){const old=button.textContent;button.classList.add('added');button.textContent='Eklendi ✓';setTimeout(()=>{button.classList.remove('added');button.textContent=old},850)}toast('Sepete eklendi');return true});
+ if(added&&buyNow&&token)go('cart');return added===true;
 }
 async function addAllFavsToCart(){if(!requireAuth(()=>addAllFavsToCart()))return;await task(async()=>{for(const id of state.favorites){const p=P5(id);if(!p||p.stock<=0||p.variants.length)continue;await request('cart/items','POST',{productId:p.realId,quantity:1,color:'',size:''})}await syncCart();await renderCart();toast('Stokta ve seçeneksiz favoriler sepete eklendi. Seçenekli ürünleri ayrı ekle.')})}
 function addAiBundle(){if(!aiSelection.length)return toast('Önce katalogdan ürün seç.');if(!requireAuth(()=>addAiBundle()))return;return task(async()=>{let count=0;for(const id of aiSelection){const p=P5(id);if(!p||p.stock<=0||p.variants.length)continue;await request('cart/items','POST',{productId:p.realId,quantity:1,color:'',size:''});count++}await syncCart();homeFeed();toast(count?count+' seçeneksiz ürün sepete eklendi.':'Seçenekli ürünleri ayrı ayrı sepete ekle.')})}
@@ -483,7 +525,7 @@ async function calculate(){
 function renderCart(bill){
  const rows=cartRows(),count=rows.reduce((n,i)=>n+Number(i.quantity||0),0);
  $('cartHeader').textContent='Sepetim ('+count+')';
- if(state.user&&!privateRead.cart){$('cartItems').innerHTML=empty('Sepet bilgisi alınamadı. Yeniden dene.');for(const k of ['subTotal','discTotal','grandTotal'])$(k).textContent='—';return}
+ if(state.user&&!privateRead.cart){$('cartHeader').textContent='Sepetim (—)';$('cartItems').innerHTML=empty('Sepet bilgisi alınamadı. Yeniden dene.');for(const k of ['subTotal','discTotal','grandTotal'])$(k).textContent='—';return}
  if(!state.user){$('cartItems').innerHTML='<div style="padding:26px;text-align:center;color:var(--muted)">Sepetini görüntülemek için giriş yap.<br><button class="btn-primary" onclick="requireAuth(()=>go(\'cart\'))">Giriş yap</button></div>';for(const k of ['subTotal','discTotal','grandTotal'])$(k).textContent='—';$('cartShipGoal').textContent='Teslimat adresine göre hesaplanır';$('cartShipBar').style.width='0%';$('cartSuggestions').innerHTML=state.products.slice(0,4).map(p=>cardHTML(p)).join('');return}
  $('cartItems').innerHTML=rows.length?rows.map(r=>`<div class="cart-item"><div class="cart-thumb"><img src="${r.p?.img||safeImage(r.imageUrl)}" alt=""></div><div><div style="font-weight:550;font-size:13.5px;">${escHTML(r.p?.title||r.title)} </div><div style="font-size:11px;color:var(--muted);">${escHTML([r.storeName,r.color,r.size].filter(Boolean).join(' · '))}</div></div><div class="stepper"><button onclick="changeQty(${r.ui},-1)">−</button><span>${Number(r.quantity)}</span><button onclick="changeQty(${r.ui},1)">+</button></div><strong style="font-size:14px;font-weight:600;">${r.unit===null?'Stok veya seçenek değişti':fmt(r.unit*r.quantity/100)}</strong><button class="btn-secondary btn-sm" onclick="removeCart(${r.ui})">Sil</button></div>`).join(''):empty('Sepetiniz boş.');
  let sum=bill?.sum;if(!sum&&rows.length&&rows.every(r=>Number.isSafeInteger(r.unit)))try{sum=totals(rows)}catch{}
@@ -495,22 +537,24 @@ function renderCart(bill){
 async function changeQty(id,delta){const row=state.cart.find(r=>r.ui===id);if(!row)return;await task(async()=>{const n=Number(row.quantity)+delta;if(n<=0)await request('cart/items/'+encodeURIComponent(row.id),'DELETE');else await request('cart/items/'+encodeURIComponent(row.id),'PUT',{quantity:n});coupon='';quote=null;await syncCart();renderCart();homeFeed()})}
 function removeCart(id){const row=state.cart.find(r=>r.ui===id);if(!row)return;task(async()=>{await request('cart/items/'+encodeURIComponent(row.id),'DELETE');coupon='';quote=null;await syncCart();renderCart();homeFeed()})}
 async function applyCoupon(){if(!requireAuth(()=>go('cart')))return;await task(async()=>{coupon=$('couponInput').value.trim();try{quote=await calculate();if(!quote.sum)throw Error('Sepet tutarı doğrulanamadı.');renderCart(quote);toast(coupon?'Kupon sunucuda doğrulandı.':'Kupon kaldırıldı.')}catch(err){coupon='';quote=null;renderCart();throw err}})}
-function closeCheckoutModal(){$('checkoutModal').classList.remove('open')}
+function closeCheckoutModal(){checkoutAddressChoices=[];$('checkoutModal').classList.remove('open')}
 function pickShipOpt(){toast('Mevcut kargo seçeneği: standart kargo.')}
 async function openCheckoutModal(){if(!requireAuth(()=>openCheckoutModal()))return;await task(async()=>{quote=await calculate();await syncAddresses();if(!quote.rows.length)return toast('Sepetiniz boş.');if(!quote.sum||!quote.ok)return toast('Stok veya ödeme seçeneği doğrulanamadı.');
  const addr=state.addresses.filter(a=>a.countryCode==='TR');if(!addr.length){go('profile');setAccTab('addresses');return toast('Önce teslimat adresi ekle.')}
  if(!addr.some(a=>a.id===selectedAddress))selectedAddress=addr[0].id;
+ checkoutAddressChoices=addr.map(a=>({id:a.id,fingerprint:checkoutAddressFingerprint(a)}));
  $('chkAddrList').innerHTML=addr.map((a,i)=>`<button type="button" class="pay-opt ${a.id===selectedAddress?'active':''}" onclick="selectCheckoutAddress(${i})"><span><strong>${escHTML(a.title||'Adres')}</strong> · ${escHTML(a.addressLine||'')} ${escHTML(a.city||'')}</span></button>`).join('');
  $('chkCardList').innerHTML='<button type="button" class="pay-opt active"><span>Kapıda ödeme</span></button>';
  $('checkoutBackendNotice').textContent='Ödeme teslimatta alınır. Sipariş tutarı sunucuda doğrulanır.';
  $('chkShipOpts').innerHTML=`<button type="button" class="pay-opt active"><span>Standart</span><strong>${fmt(quote.sum.shipping/100)}</strong></button>`;
  $('chkSummaryMeta').textContent=quote.rows.reduce((n,r)=>n+Number(r.quantity),0)+' ürün · vergi '+fmt(quote.sum.tax/100);$('chkFinalTotal').textContent=fmt(quote.sum.total/100);$('checkoutModal').style.zIndex='500';$('checkoutModal').classList.add('open');
  })}
-function selectCheckoutAddress(index){const a=state.addresses.filter(a=>a.countryCode==='TR')[index];if(!a)return;selectedAddress=a.id;document.querySelectorAll('#chkAddrList .pay-opt').forEach((b,i)=>b.classList.toggle('active',i===index))}
+function selectCheckoutAddress(index){if(busy)return;const a=checkoutAddressChoices[index];if(!a)return;selectedAddress=a.id;document.querySelectorAll('#chkAddrList .pay-opt').forEach((b,i)=>b.classList.toggle('active',i===index))}
+function checkoutAddressFingerprint(a){return a?JSON.stringify([a.id,a.countryCode,a.title,a.fullName,a.phone,a.addressLine,a.district,a.city,a.postalCode]):null}
 async function confirmCheckout(){if(!requireAuth(null))return;await task(async()=>{if(!quote?.ok||!selectedAddress)throw Error('Siparişi yeniden kontrol et.');
- const expected={items:quote.items,sum:quote.sum,coupon:quote.coupon};const now=await calculate();
+ const expected={items:quote.items,sum:quote.sum,coupon:quote.coupon},addressId=selectedAddress,addressSnapshot=checkoutAddressChoices.find(a=>a.id===addressId)?.fingerprint;const epoch=sessionEpoch,now=await calculate();await syncAddresses();assertSession(epoch);
  if(!now.ok||JSON.stringify({items:now.items,sum:now.sum,coupon:now.coupon})!==JSON.stringify(expected)){quote=null;closeCheckoutModal();renderCart(now);throw Error('Sepet değişti. Güncel tutarı tekrar kontrol et.')}
- const addr=state.addresses.find(a=>a.id===selectedAddress&&a.countryCode==='TR');if(!addr)throw Error('Teslimat adresi doğrulanamadı.');
+ const addr=state.addresses.find(a=>a.id===addressId&&a.countryCode==='TR');if(!addressSnapshot||selectedAddress!==addressId||!checkoutAddressChoices.some(a=>a.id===addressId&&a.fingerprint===addressSnapshot)||checkoutAddressFingerprint(addr)!==addressSnapshot){quote=null;closeCheckoutModal();renderCart(now);throw Error('Teslimat adresi değişti. Adresini tekrar seçip onayla.')}
  if(!confirm(fmt(now.sum.total/100)+' tutarında kapıda ödemeli sipariş oluşturulsun mu?'))return;
  quote=null;
  try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
@@ -519,26 +563,28 @@ function setAccTab(tab){if(tab==='seller'){openSeller();return}activeAccTab=tab;
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function renderAccount(){
  const d=state,u=d.user;
- for(const [id,value] of [['accDisplayName',u?.name||'Misafir Kullanıcı'],['accDisplayEmail',u?.email||''],['accAvatar',(u?.name||'Misafir').slice(0,2).toUpperCase()],['accOrderCount',u&&privateRead.orders?d.orders.length:'—'],['accAddrCount',u&&privateRead.addresses?d.addresses.length:'—'],['accCardCount','—'],['accAlertCount',u&&privateRead.alerts?d.alerts.length:'—'],['accFavCount',u&&privateRead.favorites?d.favorites.length:'—'],['statOrders',u&&privateRead.orders?d.orders.length:'—'],['statFavs',u&&privateRead.favorites?d.favorites.length:'—'],['statPoints',u&&d.wallet?d.wallet.loyaltyPoints:'—'],['statAlerts',u&&privateRead.alerts?d.alerts.length:'—']]){if($(id))$(id).textContent=value}
+ for(const [id,value] of [['accDisplayName',u?.name||'Misafir Kullanıcı'],['accDisplayEmail',u?.email||''],['accAvatar',(u?.name||'Misafir').slice(0,2).toUpperCase()],['accOrderCount',u&&privateRead.orders?d.orders.length:'—'],['accAddrCount',u&&privateRead.addresses?d.addresses.length:'—'],['accCardCount','—'],['accAlertCount',u&&privateRead.alerts?d.alerts.length:'—'],['accFavCount',u&&privateRead.favorites?d.favorites.length:'—'],['statOrders',u&&privateRead.orders?d.orders.length:'—'],['statFavs',u&&privateRead.favorites?d.favorites.length:'—'],['statPoints',u&&privateRead.wallet&&d.wallet?d.wallet.loyaltyPoints:'—'],['statAlerts',u&&privateRead.alerts?d.alerts.length:'—']]){if($(id))$(id).textContent=value}
  const box=$('accContent');
  if(!u){
   box.innerHTML=`<div class="ios-group-title">Hesabıma giriş</div><div class="surface"><form id="accountLogin"><div class="field-grid" style="margin-bottom:10px">${accountInput('email','E-posta','email','','required autocomplete="username"')}${accountInput('password','Şifre','password','','required autocomplete="current-password"')}</div><button class="btn-primary" type="submit">Giriş Yap</button></form><div style="display:flex;gap:8px;margin-top:12px"><button class="btn-secondary btn-sm" onclick="showAuth('register')">Üye ol</button><button class="btn-secondary btn-sm" onclick="showAuth('forgot')">Şifremi Unuttum</button></div></div>`;return
  }
  if(activeAccTab==='overview'){
-  const w=privateRead.wallet?d.wallet:null,activeOrd=d.orders.find(o=>['pending','confirmed','processing','shipped'].includes(o.status));
-  box.innerHTML=`<div class="wallet-pass"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:relative;z-index:1;"><div><div style="font-size:11.5px;color:rgba(255,255,255,0.68);letter-spacing:0.04em;text-transform:uppercase;">popitry+ puan cüzdanı</div><div style="font-size:30px;font-weight:650;letter-spacing:-0.03em;margin-top:4px;">${w?escHTML(w.loyaltyPoints):'—'} <span style="font-size:15px;font-weight:450;color:rgba(255,255,255,0.72);">puan</span></div><div style="font-size:12px;color:rgba(255,255,255,0.72);margin-top:3px;">${w?escHTML(fmt(w.balance)+' '+w.currency+' bakiye'):'Cüzdan kaydı bulunamadı.'}</div></div><button class="btn-white" style="padding:8px 13px;font-size:12px;" onclick="setAccTab('cards')">Cüzdanım</button></div></div>${activeOrd?`<div class="ios-group-title">Aktif Sipariş</div>${orderCard(activeOrd,d.orders.indexOf(activeOrd))}`:empty('Aktif siparişin bulunmuyor.')}<div class="surface ai-glow-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><div><div style="font-size:13.5px;font-weight:600;">Sana Özel</div><div style="font-size:12px;color:var(--muted);">Gerçek katalogdan ürünleri keşfet.</div></div><button class="btn-primary btn-sm" onclick="go('reels')">Sana Özel'i aç</button></div>`;return
+  const w=privateRead.wallet?d.wallet:null,activeOrd=privateRead.orders&&d.orders.find(o=>['pending','confirmed','processing','paid','shipped'].includes(o.status));
+  box.innerHTML=`<div class="wallet-pass"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:relative;z-index:1;"><div><div style="font-size:11.5px;color:rgba(255,255,255,0.68);letter-spacing:0.04em;text-transform:uppercase;">popitry+ puan cüzdanı</div><div style="font-size:30px;font-weight:650;letter-spacing:-0.03em;margin-top:4px;">${w?escHTML(w.loyaltyPoints):'—'} <span style="font-size:15px;font-weight:450;color:rgba(255,255,255,0.72);">puan</span></div><div style="font-size:12px;color:rgba(255,255,255,0.72);margin-top:3px;">${w?escHTML(fmt(w.balance)+' '+w.currency+' bakiye'):privateRead.wallet?'Cüzdan kaydı bulunamadı.':'Cüzdan bilgisi alınamadı. Yeniden dene.'}</div></div><button class="btn-white" style="padding:8px 13px;font-size:12px;" onclick="setAccTab('cards')">Cüzdanım</button></div></div>${activeOrd?`<div class="ios-group-title">Aktif Sipariş</div>${orderCard(activeOrd,d.orders.indexOf(activeOrd))}`:empty(privateRead.orders?'Aktif siparişin bulunmuyor.':'Sipariş bilgisi alınamadı. Yeniden dene.')}<div class="surface ai-glow-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><div><div style="font-size:13.5px;font-weight:600;">Sana Özel</div><div style="font-size:12px;color:var(--muted);">Gerçek katalogdan ürünleri keşfet.</div></div><button class="btn-primary btn-sm" onclick="go('reels')">Sana Özel'i aç</button></div>`;return
  }
  if(activeAccTab==='orders'){
-  box.innerHTML='<div class="ios-group-title">Siparişlerim ('+d.orders.length+')</div>'+(!privateRead.orders?empty('Sipariş bilgisi alınamadı. Yeniden dene.'):d.orders.length?d.orders.map(orderCard).join(''):empty('Henüz gerçek siparişiniz bulunmuyor.'));return
+  box.innerHTML='<div class="ios-group-title">Siparişlerim ('+(privateRead.orders?d.orders.length:'—')+')</div>'+(!privateRead.orders?empty('Sipariş bilgisi alınamadı. Yeniden dene.'):d.orders.length?d.orders.map(orderCard).join(''):empty('Henüz gerçek siparişiniz bulunmuyor.'));return
  }
  if(activeAccTab==='addresses'){
+  if(!privateRead.addresses){box.innerHTML=empty('Adres bilgisi alınamadı. Yeniden dene.');return}
   box.innerHTML=`<div class="ios-group-title">Kayıtlı Adresler</div><div class="ios-group">${d.addresses.map((a,i)=>`<div class="ios-row"><div><div class="ios-row-title">${escHTML(a.title)} ${a.isDefault?'<span class="status-pill ok">Varsayılan</span>':''}</div><div class="ios-row-sub">${escHTML([a.addressLine,a.district,a.city].join(' · '))}</div></div><div style="display:flex;gap:6px;">${!a.isDefault?`<button class="btn-secondary btn-sm" onclick="setDefaultAddr(${i})">Seç</button>`:''}<button class="btn-danger" onclick="deleteAddr(${i})">Sil</button></div></div>`).join('')||empty('Kayıtlı adres yok.')}</div><div class="surface"><div style="font-size:14px;font-weight:600;margin-bottom:10px;">Yeni Adres Ekle</div><form id="addressForm"><div class="field-grid" style="margin-bottom:10px">${accountInput('title','Başlık (Ev, İş...)','text','','required')}${accountInput('fullName','Ad soyad','text',u.name,'required')}${accountInput('phone','Telefon','tel',u.phone||'','required')}${accountInput('addressLine','Açık adres','text','','required')}${accountInput('district','İlçe','text','','required')}${accountInput('city','İl','text','','required')}${accountInput('postalCode','Posta kodu','text','','required pattern="[0-9]{5}"')}</div><button class="btn-primary btn-sm">Adresi Kaydet</button></form></div>`;return
  }
  if(activeAccTab==='cards'){
-  box.innerHTML=`<div class="ios-group-title">popitry+ Cüzdan</div><div class="wallet-pass"><div>${d.wallet?fmt(d.wallet.balance)+' '+escHTML(d.wallet.currency):'Cüzdan kaydı bulunamadı.'}</div><div>${d.wallet?escHTML(d.wallet.loyaltyPoints)+' puan':'—'}</div></div><div class="surface"><b>Ödeme yöntemleri</b><div id="paymentMethods">Yükleniyor…</div></div>`;
+  box.innerHTML=`<div class="ios-group-title">popitry+ Cüzdan</div><div class="wallet-pass"><div>${privateRead.wallet&&d.wallet?fmt(d.wallet.balance)+' '+escHTML(d.wallet.currency):privateRead.wallet?'Cüzdan kaydı bulunamadı.':'Cüzdan bilgisi alınamadı. Yeniden dene.'}</div><div>${privateRead.wallet&&d.wallet?escHTML(d.wallet.loyaltyPoints)+' puan':'—'}</div></div><div class="surface"><b>Ödeme yöntemleri</b><div id="paymentMethods">Yükleniyor…</div></div>`;
   request('payments/methods').then(x=>{if($('paymentMethods'))$('paymentMethods').innerHTML=validArray(x,'methods').map(m=>`<div class="ios-row"><div>${escHTML(m.label||m.id)}</div><span class="status-pill ${m.enabled?'ok':''}">${m.enabled?'Etkin':'Etkin değil'}</span></div>`).join('')}).catch(err=>{if($('paymentMethods'))$('paymentMethods').textContent=err.message});return
  }
  if(activeAccTab==='collection'){
+  if(!privateRead.favorites){box.innerHTML=empty(state.settings?.commerce?.wishlistEnabled===false?'Favoriler şu anda kapalı. Kayıtlı favoriler silinmedi.':'Favori bilgisi alınamadı. Yeniden dene.');return}
   const ps=d.products.filter(p=>d.favorites.includes(p.id));box.innerHTML='<div class="ios-group-title">Favorilerim ('+ps.length+')</div><div class="prod-grid-3">'+(ps.map(p=>cardHTML(p)).join('')||empty('Henüz favori eklemediniz.'))+'</div>';return
  }
  if(activeAccTab==='alerts'){
@@ -561,10 +607,10 @@ function showAuth(kind){
  const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset';
  box.innerHTML=`<div class="ios-group-title">${register?'Üyelik':forgot?'Şifre sıfırlama':reset?'Yeni şifre':'Giriş yap'}</div><div class="surface"><form id="authSpecial" data-kind="${kind}"><div class="field-grid">${register?accountInput('name','Ad soyad','text','','required minlength="2"'):''}${!reset?accountInput('email','E-posta','email','','required'):accountInput('token','Sıfırlama kodu','text','','required')}${register?accountInput('password','Şifre','password','','required minlength="8"'):reset?accountInput('newPassword','Yeni şifre','password','','required minlength="8"'):''}</div><button class="btn-primary btn-sm">Gönder</button></form><button class="btn-secondary btn-sm" onclick="renderAccount()">Girişe dön</button></div>`;
 }
-async function logout(){await task(async()=>{try{await request('auth/logout','POST')}finally{clearSession();afterAuth=null;renderPublic();renderAccount();toast('Çıkış yapıldı.')}})}
+async function logout(){await task(async()=>{let revoked=false;try{await request('auth/logout','POST');revoked=true}catch{}finally{if(token)clearSession()}toast(revoked?'Çıkış yapıldı.':'Bu cihazdaki oturum kapatıldı; sunucu çıkışı doğrulanamadı.')})}
 function setDefaultAddr(index){const a=state.addresses[index];if(!a)return;task(async()=>{await request('addresses/'+encodeURIComponent(a.id),'PUT',{isDefault:true});await syncAddresses();renderAccount()})}
 function deleteAddr(index){const a=state.addresses[index];if(!a||!confirm('Kayıtlı adres silinsin mi?'))return;task(async()=>{await request('addresses/'+encodeURIComponent(a.id),'DELETE');await syncAddresses();renderAccount()})}
-async function invokeAuth(kind,data){const result=await request('auth/'+kind,'POST',{...data,scope:'customer'});if(!result.token||result.user?.role!=='customer')throw Error('Bu alan yalnızca müşteri hesabıyla kullanılabilir.');token=result.token;state.user=result.user;await refreshPrivate();const next=afterAuth;afterAuth=null;renderPublic();renderAccount();toast('Giriş yapıldı.');if(next)setTimeout(next,0)}
+async function invokeAuth(kind,data){const result=await request('auth/'+kind,'POST',{...data,scope:'customer'});if(!result.token||result.user?.role!=='customer')throw Error('Bu alan yalnızca müşteri hesabıyla kullanılabilir.');sessionEpoch++;token=result.token;state.user=result.user;const epoch=sessionEpoch;await refreshPrivate();assertSession(epoch);const next=afterAuth;afterAuth=null;renderPublic();renderAccount();toast('Giriş yapıldı.');if(next)setTimeout(next,0)}
 document.addEventListener('submit',event=>{
  const f=event.target,recognized=['accountLogin','authSpecial','profileForm','passwordForm','addressForm','supportForm','returnForm','aif'];if(!recognized.includes(f.id))return;
  event.preventDefault();const data=Object.fromEntries(new FormData(f));
@@ -574,7 +620,7 @@ document.addEventListener('submit',event=>{
   if(f.id==='authSpecial'){const kind=f.dataset.kind;if(kind==='register')return invokeAuth('register',data);if(kind==='forgot'){await request('auth/forgot-password','POST',data);toast('Şifre sıfırlama talebi alındı.');showAuth('reset');return}await request('auth/reset-password','POST',data);toast('Şifre yenilendi.');renderAccount();return}
   if(!token)throw Error('Giriş yapman gerekiyor.');
   if(f.id==='profileForm'){const r=await request('auth/profile','PUT',{name:data.name,phone:data.phone});if(r.user?.id!==state.user.id)throw Error('Profil yanıtı doğrulanamadı.');state.user=r.user;renderAccount();toast('Profil kaydedildi.')}
-  if(f.id==='passwordForm'){await request('auth/profile/password','PUT',data);clearSession();renderPublic();renderAccount();toast('Şifre değiştirildi; tekrar giriş yap.')}
+  if(f.id==='passwordForm'){await request('auth/profile/password','PUT',data);clearSession();toast('Şifre değiştirildi; tekrar giriş yap.')}
   if(f.id==='addressForm'){await request('addresses','POST',{...data,countryCode:'TR'});await syncAddresses();renderAccount();toast('Adres kaydedildi.')}
   if(f.id==='supportForm'||f.id==='returnForm'){const o=state.orders[Number(f.dataset.order)];if(!o)throw Error('Sipariş bulunamadı.');if(f.id==='supportForm')await request('orders/'+encodeURIComponent(o.id)+'/disputes','POST',data);else {const item=o.items[Number(data.item)];if(!item)throw Error('Sipariş kalemi yok.');await request('orders/'+encodeURIComponent(o.id)+'/returns','POST',{orderItemId:item.id,reason:data.reason,quantity:Number(data.quantity)})}setAccTab('orders');toast('Talep sunucuya kaydedildi.')}
  })
@@ -594,7 +640,7 @@ function updateDetailPrice(p){
 }
 function selectVariant(index){const p=P5(activeDetailId);if(!p?.variants?.[Number(index)])return;selectedVariant=Number(index);qty=1;const v=variantFor(p);$('detColorName').textContent=[v.color,v.size].filter(Boolean).join(' · ')||'Varsayılan';updateDetailPrice(p);drawBar()}
 function addDetailToCart(){const p=P5(activeDetailId);if(p)addToCart(p.id,$('detAddBtn'),qty,variantFor(p))}
-async function buyNowDetail(){const p=P5(activeDetailId),amount=qty,v=variantFor(p);if(!p)return;if(!requireAuth(()=>{openDetail(p.id);if(v)selectVariant(p.variants.indexOf(v));qty=amount;drawBar();buyNowDetail()}))return;if(await addToCart(p.id,$('detAddBtn'),amount,v))go('cart')}
+function buyNowDetail(){const p=P5(activeDetailId);if(p)return addToCart(p.id,$('detAddBtn'),qty,variantFor(p),true)}
 function pickSwatch(){toast('Mevcut seçeneklerden renk ve beden seç.')}
 function syncAlertButton(){const p=P5(activeDetailId);if($('detAlertBtn')){$('detAlertBtn').classList.toggle('alert-on',!!(p&&privateRead.alerts&&state.alerts.some(a=>a.productId===p.realId)));$('detAlertBtn').setAttribute('aria-pressed',String(!!(p&&privateRead.alerts&&state.alerts.some(a=>a.productId===p.realId))))}}
 async function toggleDetailAlert(){
@@ -618,8 +664,10 @@ function renderPriceHistory(id){
  $('phMin').textContent=fmt(min);$('phAvg').textContent=fmt(avg);$('phMax').textContent=fmt(max);$('priceVerdict').textContent=points.length===1?'İlk gözlem':'Kaydedilen gözlemler';
 }
 
-function renderSpecs(id){const p=P5(id),raw=p?.specs?.length?p.specs:Object.entries(p?.attributes||{}).filter(([k,v])=>typeof v==='string'||typeof v==='number');const rows=raw.map(x=>Array.isArray(x)?x:[x.name||x.key,x.value]).filter(x=>x[0]&&x[1]!==undefined);
- $('detSpecs').innerHTML=(specsExpanded?rows:rows.slice(0,4)).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 12px;border-radius:11px;background:var(--bg);font-size:12.5px;"><span style="color:var(--muted)">${escHTML(k)}</span><strong style="font-weight:550;">${escHTML(v)}</strong></div>`).join('')||empty('Satıcı tarafından teknik bilgi eklenmemiş.');
+function specLabel(value){const key=String(value??'').trim(),labels={brand:'Marka',waterproof:'Suya dayanıklılık',color:'Renk',size:'Beden / Ölçü',material:'Malzeme',weight:'Ağırlık',capacity:'Kapasite',power:'Güç',connectivity:'Bağlantı',battery:'Pil',model:'Model',dimensions:'Boyutlar',warranty:'Garanti',compatibility:'Uyumluluk',voltage:'Voltaj',bluetooth:'Bluetooth'};return labels[key.toLowerCase()]||key}
+function specValue(value){if(value===true)return 'Evet';if(value===false)return 'Hayır';return value}
+function renderSpecs(id){const p=P5(id),raw=p?.specs?.length?p.specs:Object.entries(p?.attributes||{}).filter(([k,v])=>typeof v==='string'||typeof v==='number'||typeof v==='boolean');const rows=raw.map(x=>Array.isArray(x)?x:[x.name||x.key,x.value]).filter(x=>x[0]&&x[1]!==undefined);
+ $('detSpecs').innerHTML=(specsExpanded?rows:rows.slice(0,4)).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 12px;border-radius:11px;background:var(--bg);font-size:12.5px;"><span style="color:var(--muted)">${escHTML(specLabel(k))}</span><strong style="font-weight:550;">${escHTML(specValue(v))}</strong></div>`).join('')||empty('Satıcı tarafından teknik bilgi eklenmemiş.');
  $('specToggleBtn').textContent=specsExpanded?'Daralt':'Tümünü Göster ('+rows.length+')';
 }
 function toggleAllSpecs(){specsExpanded=!specsExpanded;renderSpecs(activeDetailId)}
@@ -783,11 +831,10 @@ function selectGallery(index){
 function openGallery(){const p=P5(activeDetailId),src=p?.images?.[galleryIndex];if(!src)return;$('galleryZoomImg').src=src;$('galleryZoomImg').alt=p.title;$('galleryZoom').showModal()}
 function setupOriginalViews(){
  const home=$('view-home'),grid=$('homeProducts'),mood=grid.previousElementSibling,heading=mood.previousElementSibling;
- // Keep the original hero, search, categories, mood and product structure. The
- // optional legacy widgets are appended after the reference content only when
- // Mercury explicitly saves a widget order.
+ // Preserve desktop storefront and explicit Mercury order; the reference
+ // mobile feed is the default only for an unconfigured store.
  heading.id='featuredHeading';mood.id='featuredMood';$('homeCats').previousElementSibling.id='homeCatHeading';
- home.insertAdjacentHTML('beforeend','<div id="widgetSection" hidden><div class="sec-head"><h2>Mağaza vitrinleri</h2></div><div id="hf"></div></div>');
+ home.insertAdjacentHTML('beforeend','<div id="widgetSection" hidden><div class="sec-head"><h2>Keşfet</h2></div><div id="hf"></div></div>');
  const title=$('storeHeroTitle');title.setAttribute('role','button');title.tabIndex=0;title.title='Mağaza seç';title.onclick=openStorePicker;title.onkeydown=e=>{if(e.key==='Enter')openStorePicker()};
  $('view-detail').querySelector('.detail-hero').insertAdjacentHTML('afterend','<div id="dx" class="surface detail-description"></div>');
  bar=document.createElement('div');bar.id='barQuantity';$('detAddBtn').parentElement.before(bar);

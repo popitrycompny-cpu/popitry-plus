@@ -15,15 +15,36 @@ test('Attached reference CSS and all 28 inline SVGs are exactly preserved',()=>{
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
-test('Legacy widgets remain optional and source layout is the default',()=>{
- assert.ok(script.includes("'mosaic-1':mos(),'store':wide"));
- assert.ok(script.includes("'duo-1':duo(),'orders':wide"));
- assert.ok(script.includes("'tall-1':tall(),'coupons':wide"));
- assert.ok(script.includes("'rail':row(),'reels':wide"));
- assert.ok(script.includes("'mosaic-2':mos(),'cart':wide"));
- assert.ok(script.includes("'duo-2':duo(),'deals':wide"));
- assert.ok(script.includes("'tall-2':tall()"));
- assert.match(script,/const keys=Array.isArray\(order\).*:\[\];/);assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+test('Source widgets are default only for an unconfigured real catalogue; Mercury explicit empty remains empty',()=>{
+ const plan=vm.runInNewContext(script.slice(script.indexOf('const SOURCE_HOME_WIDGETS='),script.indexOf('function homeFeed'))+'\nresolveHomeWidgetPlan');
+ const keys=(h,available=true,mood='all')=>Array.from(plan(h,available,mood).keys);
+ assert.deepEqual(keys({}),['mosaic-1','store','duo-1','orders','tall-1','coupons','rail','reels','mosaic-2','cart','duo-2','deals','tall-2']);
+ assert.deepEqual(keys({webWidgetOrder:[]}),[]);
+ assert.deepEqual(keys({webWidgetOrder:['orders','bad','orders','cart']}),['orders','cart']);
+ assert.deepEqual(keys({showFeaturedProducts:false}),[]);
+ assert.deepEqual(keys({},false),[]);assert.deepEqual(keys({},true,'deal'),[]);
+ assert.equal(plan({},true,'all').mode,'source');assert.equal(plan({webWidgetOrder:['cart']},true,'all').mode,'configured');
+ assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+});
+test('Mobile source feed uses real catalog records once and honors explicit enablement',()=>{
+ const stub=(dataset={})=>{
+  const nodes=Object.fromEntries(['view-home','widgetSection','hf'].map(id=>[id,{hidden:false,dataset:{},innerHTML:'',classList:{toggle(){}}}]));
+  const state={settings:{homeHeader:{}},products:[{id:1,realId:'a',title:'Real A',price:20,stock:1,img:'https://test.invalid/a'},{id:2,realId:'b',title:'Real B',price:30,stock:2,img:'https://test.invalid/b'},{id:3,realId:'out',title:'Out of stock',price:10,stock:0,img:'https://test.invalid/o'}],orders:[],cart:[],user:null,store:null,...dataset};
+  const source=script.slice(script.indexOf('const SOURCE_HOME_WIDGETS='),script.indexOf('function validHeroProductId'))+script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+'\nhomeFeed()';
+  vm.runInNewContext(source,{state,homeMood:'all',privateRead:{cart:false,orders:false},$:(k)=>nodes[k],escHTML:String,fmt:v=>'TL '+v,cardHTML:p=>'<div>'+p.title+'</div>'});
+  return nodes;
+ };
+ const nodes=stub();const output=nodes.hf.innerHTML;
+ assert.match(output,/Real A/);assert.match(output,/Real B/);assert.doesNotMatch(output,/Out of stock|POPITRY10|%10 kupon/);
+ assert.equal((output.match(/openDetail\(1\)/g)||[]).length,1);assert.equal((output.match(/openDetail\(2\)/g)||[]).length,1);
+ assert.equal(nodes.widgetSection.dataset.mode,'source');assert.equal(nodes.widgetSection.hidden,false);
+ assert.equal(stub({products:[]}).widgetSection.hidden,true);
+ assert.equal(stub({settings:{homeHeader:{webWidgetOrder:[]}}}).widgetSection.hidden,true);
+ assert.match(stub({settings:{homeHeader:{webWidgetOrder:['orders']}}}).hf.innerHTML,/Siparişlerin/);
+ const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
+ assert.match(css,/#widgetSection\[data-mode="source"\]\{display:none!important\}/);
+ assert.match(css,/#view-home.source-feed-ready #featuredHeading/);
+ assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
@@ -207,10 +228,11 @@ test('Favorites and reviews distinguish an explicit disabled flag from an ordina
 test('Notification rendering differentiates guest, unavailable, fresh empty and stale records',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},innerHTML:''});return nodes.get(id)};
  const state={user:null,notifications:[]},privateRead={notifications:false};
- const context={state,privateRead,$:get,empty:s=>s,escHTML:String,validArray:d=>d.notifications,request:async()=>{throw Error('offline')}};
+ const context={state,privateRead,$:get,empty:s=>s,escHTML:String,validArray:d=>d.notifications,token:'customer-token',sessionEpoch:0,assertSession:()=>{},request:async()=>{throw Error('offline')}};
  const fn=script.slice(script.indexOf('function renderNotifs()'),script.indexOf('function toggleNotif()'));
  const sync=script.slice(script.indexOf('async function syncNotifs()'),script.indexOf('async function syncAlerts()'));
- const run=vm.runInNewContext(fn+'\n'+sync+'\n({renderNotifs,syncNotifs})',context);
+ const shared=script.slice(script.indexOf('async function syncPrivate('),script.indexOf('async function syncFavorites()'));
+ const run=vm.runInNewContext(fn+'\n'+shared+'\n'+sync+'\n({renderNotifs,syncNotifs})',context);
  run.renderNotifs();assert.match(get('notifList').innerHTML,/giriş yap/);
  state.user={id:'customer'};run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirimler alınamadı/);
  privateRead.notifications=true;run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirim yok/);
@@ -262,3 +284,69 @@ test('catalog assistant Turkish budgets are parsed without converting decimals t
  assert.match(script,/Ürün başına katalog fiyatı en fazla/);
 });
 
+function deferred(){let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
+function sessionHarness(fetch){
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'',classList:{open:true,remove(){this.open=false}}});return nodes.get(id)};
+ const parent={},context=vm.createContext({window:{parent},location:{search:''},URLSearchParams,AbortSignal,fetch,document:{getElementById:get},renderCart(){},renderNotifs(){},syncAlertButton(){},updateFollowUI(){},setAccTab(){},renderPublic(){},updateBadge(){}});
+ vm.runInContext(script.slice(0,script.indexOf('function mapProduct'))+script.slice(script.indexOf('async function syncPrivate('),script.indexOf('function requireAuth(')),context);
+ const run=source=>vm.runInContext(source,context);
+ run("token='old';state.user={id:'old'}");
+ return {run,get};
+}
+test('401 expires the session before parsing JSON; delayed private reads cannot resurrect records',async()=>{
+ const late=deferred(),h=sessionHarness(async url=>url.endsWith('/addresses')?late.promise:{status:401,ok:false,json(){throw Error('HTML gateway response')}});
+ h.run("state.orders=[{id:'private-order'}];state.addresses=[{id:'private-address'}];selectedAddress='private-address';coupon='old';quote={ok:true};afterAuth=()=>{}");
+ h.get('receiptBody').textContent='private receipt';h.get('chkAddrList').textContent='private address';h.get('couponInput').value='old';
+ const addresses=h.run('syncAddresses()');const expired=h.run('syncOrders()');
+ await assert.rejects(expired,/Oturumunuz sona erdi/);
+ late.resolve({status:200,ok:true,json:async()=>({addresses:[{id:'late-private-address'}]})});
+ await assert.rejects(addresses,/Oturum değişti/);
+ for(const expression of ['state.user===null',"token===''",'state.orders.length===0','state.addresses.length===0','selectedAddress===null','quote===null','afterAuth===null','Object.values(privateRead).every(v=>v===false)'])assert.equal(h.run(expression),true,expression);
+ assert.equal(h.get('receiptBody').textContent,'');assert.equal(h.get('chkAddrList').textContent,'');assert.equal(h.get('couponInput').value,'');assert.equal(h.get('receiptModal').classList.open,false);
+});
+test('An obsolete 401 does not log out a replacement session, even when its token text is identical',async()=>{
+ const late=deferred(),h=sessionHarness(()=>late.promise);
+ const old=h.run('syncOrders()');
+ h.run("clearSession();sessionEpoch++;token='old';state.user={id:'new'};state.orders=[{id:'new-order'}];privateRead.orders=true");
+ late.resolve({status:401,ok:false,json:async()=>({})});
+ await assert.rejects(old,/Oturum değişti/);
+ assert.equal(h.run('state.user.id'),'new');assert.equal(h.run('state.orders[0].id'),'new-order');assert.equal(h.run('privateRead.orders'),true);
+});
+test('Guard private-read commit even if session changes between request resolution and assignment',async()=>{
+ const h=sessionHarness(async()=>({status:200,ok:true,json:async()=>({})}));
+ h.run("request=async()=>{queueMicrotask(()=>clearSession());return {orders:[{id:'old-order'}]}}");
+ // A separate microtask changes session before the syncPrivate continuation.
+ // Supply this capability explicitly to the isolated VM.
+ // The underlying request is never sent to production.
+ h.run("globalThis.queueMicrotask=fn=>Promise.resolve().then(fn)");
+ await assert.rejects(h.run('syncOrders()'),/Oturum değişti/);
+ assert.equal(h.run('state.orders.length'),0);assert.equal(h.run('privateRead.orders'),false);
+});
+test('Wallet read requires an explicit null or a validated decimal balance, integer points and currency',async()=>{
+ let payload={};const h=sessionHarness(async()=>({status:200,ok:true,json:async()=>payload}));
+ await assert.rejects(h.run('syncWallet()'),/Cüzdan yanıtı/);
+ assert.equal(h.run('privateRead.wallet'),false);
+ payload={wallet:{balance:'abc',loyaltyPoints:'2',currency:'TRY'}};await assert.rejects(h.run('syncWallet()'),/Cüzdan yanıtı/);
+ payload={wallet:null};await h.run('syncWallet()');assert.equal(h.run('privateRead.wallet'),true);assert.equal(h.run('state.wallet'),null);
+ payload={wallet:{balance:'12.50',loyaltyPoints:'20',currency:'TRY'}};await h.run('syncWallet()');assert.equal(h.run('state.wallet.balance'),'12.50');
+});
+test('Buy now navigates only after a successful add and readback; guest continuation retains buy-now intent',async()=>{
+ const product={realId:'p1',stock:5,variants:[]};let allowed=true,fail=false,busy=false,continuation,goCount=0,posts=0;
+ const ctx={P5:()=>product,toast(){},openDetail(){},token:'test',coupon:'',quote:null,currentView:'detail',homeFeed(){},syncCart:async()=>{},renderCart(){},go(view){assert.equal(view,'cart');goCount++},requireAuth(next){continuation=next;return allowed},task:async fn=>{if(busy)return;try{return await fn()}catch{}},request:async()=>{posts++;if(fail)throw Error('Cart failure')}};
+ const add=vm.runInNewContext(script.slice(script.indexOf('async function addToCart('),script.indexOf('async function addAllFavsToCart('))+'\naddToCart',ctx);
+ fail=true;assert.equal(await add(1,null,1,null,true),false);assert.equal(goCount,0);
+ fail=false;busy=true;assert.equal(await add(1,null,1,null,true),false);assert.equal(goCount,0);assert.equal(posts,1);
+ busy=false;allowed=false;await add(1,null,1,null,true);assert.equal(posts,1);
+ allowed=true;await continuation();assert.equal(goCount,1);assert.equal(posts,2);
+ await add(1,null,1,null,false);assert.equal(goCount,1);assert.equal(posts,3);
+});
+test('Checkout stops if the selected address disappears or changes while refreshing; no order request',async()=>{
+ const original={id:'a',countryCode:'TR',addressLine:'First address',city:'İstanbul'};
+ for(const next of [[],[{...original,addressLine:'Edited address'}],[{...original,id:'replacement'}]]){
+  let attempts=0,closed=0,confirmCalls=0;
+  const bill={ok:true,items:[{productId:'p',quantity:1}],sum:{total:275},coupon:''};
+  const ctx={token:'test',sessionEpoch:0,selectedAddress:'a',quote:bill,checkoutAddressChoices:[{id:'a',fingerprint:JSON.stringify([original.id,original.countryCode,original.title,original.fullName,original.phone,original.addressLine,original.district,original.city,original.postalCode])}],state:{addresses:[original]},requireAuth:()=>true,task:fn=>fn(),calculate:async()=>bill,syncAddresses:async()=>{ctx.state.addresses=next;if(!next.some(a=>a.id==='a'))ctx.selectedAddress=next[0]?.id||null},assertSession(){},closeCheckoutModal(){closed++},renderCart(){},request:async()=>{attempts++;throw Error('must not create an order')},confirm(){confirmCalls++;return true}};
+  const checkout=vm.runInNewContext(script.slice(script.indexOf('function checkoutAddressFingerprint('),script.indexOf('function setAccTab('))+'\nconfirmCheckout',ctx);
+  await assert.rejects(checkout(),/Teslimat adresi değişti/);assert.equal(attempts,0);assert.equal(confirmCalls,0);assert.equal(closed,1);assert.equal(ctx.quote,null);
+ }
+});

@@ -1,5 +1,6 @@
 // Same-origin, read-only shopping assistant. No model credentials reach the browser.
-const commerce = 'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
+const PROD_HOST='popitry-plus.popitrycompny.workers.dev';
+const commerceFor=request=>new URL(request.url).hostname===PROD_HOST?'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/':'https://nzgghluxbfxcvzbfwjfk.supabase.co/functions/v1/popitry-commerce-api/api/';
 const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const json = (data, status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail = (message,status) => json({success:false,message},status);
@@ -34,14 +35,14 @@ async function readBody(request){
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
  return JSON.parse(new TextDecoder().decode(bytes));
 }
-async function api(path,headers={}){
+async function api(commerce,path,headers={}){
  const response=await fetch(commerce+path,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
  const data=await response.json();return {response,data};
 }
-async function catalog(){
+async function catalog(commerce){
  const products=[];
  for(let page=1;page<=5;page++){
-  const {response,data}=await api('products/public?limit=100&page='+page);
+  const {response,data}=await api(commerce,'products/public?limit=100&page='+page);
   if(!response.ok||!Array.isArray(data.data))throw Error('CATALOG');
   products.push(...data.data.map(publicProduct).filter(Boolean));
   if(data.data.length<100)break;
@@ -52,7 +53,8 @@ export async function aiChat(request,env){
  if(request.method!=='POST')return fail('Yalnızca POST desteklenir.',405);
  if(request.headers.get('origin')!==new URL(request.url).origin)return fail('Geçersiz kaynak.',403);
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail('JSON gerekli.',415);
- if(!env.AI?.run||!env.AI_RATE_LIMIT?.limit)return fail('AI sağlayıcısı bağlı değil.',503);
+ if(env.AI_ENABLED!=='true'||!env.AI?.run||!env.AI_RATE_LIMIT?.limit)return fail('AI sağlayıcısı bağlı değil.',503);
+ const commerce=commerceFor(request);
  const authorization=request.headers.get('authorization')||'';
  if(!/^Bearer [^\s]{16,2048}$/.test(authorization))return fail('AI için giriş yap.',401);
  let body;try{body=await readBody(request)}catch(e){return fail('Geçersiz veya çok uzun istek.',e.message==='LIMIT'?413:400)}
@@ -60,7 +62,7 @@ export async function aiChat(request,env){
  if(!message||productId!==null&&!ID.test(productId)||!Array.isArray(body?.history))return fail('Mesaj veya ürün geçersiz.',400);
  const history=body.history.slice(-8).filter(x=>['user','assistant'].includes(x?.role)&&typeof x.content==='string').map(x=>({role:x.role,content:clean(x.content,1200)}));
  try{
-  const {response,data}=await api('auth/profile',{Authorization:authorization});
+  const {response,data}=await api(commerce,'auth/profile',{Authorization:authorization});
   if(response.status===401||response.status===403)return fail('AI için yeniden giriş yap.',401);
   if(!response.ok||!data.user?.id)return fail('Hesap doğrulanamadı.',503);
   if(data.user.role!=='customer')return fail('AI müşteri oturumu gerektirir.',403);
@@ -68,11 +70,11 @@ export async function aiChat(request,env){
   for(const key of ['user:'+String(data.user.id),'all']){
    const {success}=await env.AI_RATE_LIMIT.limit({key});if(!success)return fail('AI kullanım sınırına ulaşıldı. Biraz sonra tekrar dene.',429);
   }
-  const settings=await api('settings/public');if(!settings.response.ok||!settings.data?.data)return fail('Mağaza ayarları alınamadı.',503);
+  const settings=await api(commerce,'settings/public');if(!settings.response.ok||!settings.data?.data)return fail('Mağaza ayarları alınamadı.',503);
   if(settings.data.data.maintenanceMode===true||settings.data.data.appKillSwitch===true)return fail('Mağaza bakımda.',503);
   const shipping=settings.data.data.commerce?.shippingZones?.find(z=>Array.isArray(z.countries)&&z.countries.includes('TR'))?.methods?.find(m=>m.enabled!==false&&m.code==='standard'&&m.currency==='TRY');
   const delivery=shipping?{label:clean(shipping.label),currency:'TRY',price:finite(shipping.price),freeShippingThreshold:finite(shipping.freeShippingThreshold),minDeliveryDays:finite(shipping.minDeliveryDays),maxDeliveryDays:finite(shipping.maxDeliveryDays)}:null;
-  const products=await catalog();
+  const products=await catalog(commerce);
   if(productId&&!products.some(p=>p.id===productId))return fail('Ürün artık satışta değil.',404);
   const queries=[...history.filter(x=>x.role==='user').map(x=>x.content),message];
   const budget=queries.map(budgetOf).filter(x=>x!==null).at(-1)??Infinity;

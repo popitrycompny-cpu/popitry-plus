@@ -12,7 +12,7 @@ function req(body={message:'Kulaklık öner',productId:null,history:[]},headers=
 function setup(t,{role='customer',status=200,rate=true,maintenance=false,output={answer:'Katalogdan öneri.',productIds:['p-1','p-2','p-3','fake']}}={}){
  const calls=[],prompts=[],keys=[];
  t.mock.method(globalThis,'fetch',async (url,options)=>{
-  assert.equal(options.redirect,'error');assert.ok(String(url).startsWith('https://xakkmdhjsfajsgqbeqdt.supabase.co/'));
+  assert.equal(options.redirect,'error');assert.ok(String(url).startsWith('https://nzgghluxbfxcvzbfwjfk.supabase.co/'));
   const path=new URL(url).pathname;calls.push(path);
   if(path.endsWith('/auth/profile')){assert.equal(options.headers.Authorization,auth);return Response.json({user:{id:'real-user',role,email:'hidden@example.invalid'}},{status})}
   assert.equal(options.headers.Authorization,undefined);
@@ -20,7 +20,7 @@ function setup(t,{role='customer',status=200,rate=true,maintenance=false,output=
   if(path.endsWith('/products/public'))return Response.json({data:rows});
   throw Error('Unexpected endpoint '+path);
  });
- const env={AI_RATE_LIMIT:{limit:async ({key})=>{keys.push(key);return {success:rate}}},AI:{run:async (model,args)=>{prompts.push({model,args});return {response:JSON.stringify(output)}}}};
+ const env={AI_ENABLED:'true',AI_RATE_LIMIT:{limit:async ({key})=>{keys.push(key);return {success:rate}}},AI:{run:async (model,args)=>{prompts.push({model,args});return {response:JSON.stringify(output)}}}};
  return {env,calls,prompts,keys}
 }
 test('only same-origin POST, no unauthenticated or unbound inference',async t=>{
@@ -62,3 +62,5 @@ test('worker routes only the assistant API to inference; all other assets go to 
  assert.equal(await (await worker.fetch(new Request(origin+'/'),env)).text(),'asset');
  assert.equal((await worker.fetch(new Request(origin+'/api/unrecognized'),env)).status,404);
 });
+
+test('AI is opt-in and preview cannot target production API',async t=>{const {env,calls,prompts}=setup(t);delete env.AI_ENABLED;assert.equal((await aiChat(req(),env)).status,503);assert.equal(calls.length,0);assert.equal(prompts.length,0)});
