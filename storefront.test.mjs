@@ -384,7 +384,9 @@ test('Reference auth validates real customer payloads and never exposes unconfig
  assert.deepEqual(p('forgot',{email:'test@example.invalid',anything:true}),{email:'test@example.invalid'});
  assert.throws(()=>p('reset',{token:'short',newPassword:'12345678',confirmPassword:'12345678'}));
  assert.deepEqual(p('reset',{token:'a'.repeat(24),newPassword:'12345678',confirmPassword:'12345678'}),{token:'a'.repeat(24),newPassword:'12345678'});
- assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('login'),/showSellerAuth/);assert.match(markup('register'),/Hesap türünü seç/);assert.match(markup('register','seller'),/Satıcı hesabı oluştur/);assert.doesNotMatch(markup('register','seller'),/id="authSpecial"/);
+ assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('login'),/showSellerAuth/);assert.match(markup('register'),/Hesap türünü seç/);assert.match(markup('register'),/showAuth\('register','seller'\)/);assert.doesNotMatch(markup('register'),/Satıcı hesabı oluştur/);
+ const authOpen=script.slice(script.indexOf("function showAuth(kind='login'"),script.indexOf('function closeAuth('));
+ let sellerIntents=[],notices=[];const authState={settings:{commerce:{}}};const selectSeller=new Function('state','authSubmitting','preview','toast','showSellerAuth','$',authOpen+";return ()=>showAuth('register','seller');")(authState,false,false,x=>notices.push(x),x=>sellerIntents.push(x),()=>({}));selectSeller();assert.deepEqual(sellerIntents,['register']);authState.settings.commerce.sellerRegistrationEnabled=false;selectSeller();assert.deepEqual(sellerIntents,['register']);assert.deepEqual(notices,['Satıcı kayıtları kapalı.']);
  assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage/);assert.match(markup('login'),/type="checkbox" disabled> Beni hatırla/);
 });
 test('Mağazam embeds the existing canonical seller application without redirects or preview access',()=>{
@@ -394,14 +396,14 @@ test('Mağazam embeds the existing canonical seller application without redirect
   let calls=[],toasts=[];const location={origin,hash,pathname:'/',search,assign:x=>calls.push(x)};
   const history={replaceState:(...x)=>{calls.push(x[2]);location.hash=''}};
   const window={PopitrySellerWorkspace:{open:(...args)=>{assert.deepEqual(args,[false,true]);calls.push('embedded')}}};window.parent=iframe?{}:window;
-  new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')});
+  new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace','authSubmitting','closeAuth','enterSellerAuth',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')},false,()=>{calls.push('close-auth');return true},kind=>calls.push('fullscreen:'+kind));
   return {calls,toasts};
  };
  const canonical='https://popitry-plus.popitrycompny.workers.dev';
- assert.deepEqual(run(canonical,'#magazam',false,false).calls,['embedded']);
- assert.deepEqual(run(canonical,'',false,false).calls,['embedded','#magazam']);
- assert.deepEqual(run(canonical,'#magazam',false,true).calls,['embedded']);
- assert.deepEqual(run(canonical,'',false,true).calls,['embedded','#magazam']);
+ assert.deepEqual(run(canonical,'#magazam',false,false).calls,['close-auth','embedded','fullscreen:login']);
+ assert.deepEqual(run(canonical,'',false,false).calls,['close-auth','embedded','#magazam','fullscreen:login']);
+ assert.deepEqual(run(canonical,'#magazam',false,true).calls,['close-auth','embedded','fullscreen:login']);
+ assert.deepEqual(run(canonical,'',false,true).calls,['close-auth','embedded','#magazam','fullscreen:login']);
  for(const [o,p,i] of [[canonical,true,false],[canonical,true,true],['https://evil.invalid',false,false],['http://popitry-plus.popitrycompny.workers.dev',false,false]])assert.equal(run(o,'#magazam',p,i).calls.length,0);
  for(const framed of [true,false])assert.equal(run(canonical,'#magazam',false,framed,'?preview=mercury').calls.length,0);
 });
