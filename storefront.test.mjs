@@ -15,15 +15,36 @@ test('Attached reference CSS and all 28 inline SVGs are exactly preserved',()=>{
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
-test('Legacy widgets remain optional and source layout is the default',()=>{
- assert.ok(script.includes("'mosaic-1':mos(),'store':wide"));
- assert.ok(script.includes("'duo-1':duo(),'orders':wide"));
- assert.ok(script.includes("'tall-1':tall(),'coupons':wide"));
- assert.ok(script.includes("'rail':row(),'reels':wide"));
- assert.ok(script.includes("'mosaic-2':mos(),'cart':wide"));
- assert.ok(script.includes("'duo-2':duo(),'deals':wide"));
- assert.ok(script.includes("'tall-2':tall()"));
- assert.match(script,/const keys=Array.isArray\(order\).*:\[\];/);assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+test('Source widgets are default only for an unconfigured real catalogue; Mercury explicit empty remains empty',()=>{
+ const plan=vm.runInNewContext(script.slice(script.indexOf('const SOURCE_HOME_WIDGETS='),script.indexOf('function homeFeed'))+'\nresolveHomeWidgetPlan');
+ const keys=(h,available=true,mood='all')=>Array.from(plan(h,available,mood).keys);
+ assert.deepEqual(keys({}),['mosaic-1','store','duo-1','orders','tall-1','coupons','rail','reels','mosaic-2','cart','duo-2','deals','tall-2']);
+ assert.deepEqual(keys({webWidgetOrder:[]}),[]);
+ assert.deepEqual(keys({webWidgetOrder:['orders','bad','orders','cart']}),['orders','cart']);
+ assert.deepEqual(keys({showFeaturedProducts:false}),[]);
+ assert.deepEqual(keys({},false),[]);assert.deepEqual(keys({},true,'deal'),[]);
+ assert.equal(plan({},true,'all').mode,'source');assert.equal(plan({webWidgetOrder:['cart']},true,'all').mode,'configured');
+ assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+});
+test('Mobile source feed uses real catalog records once and honors explicit enablement',()=>{
+ const stub=(dataset={})=>{
+  const nodes=Object.fromEntries(['view-home','widgetSection','hf'].map(id=>[id,{hidden:false,dataset:{},innerHTML:'',classList:{toggle(){}}}]));
+  const state={settings:{homeHeader:{}},products:[{id:1,realId:'a',title:'Real A',price:20,stock:1,img:'https://test.invalid/a'},{id:2,realId:'b',title:'Real B',price:30,stock:2,img:'https://test.invalid/b'},{id:3,realId:'out',title:'Out of stock',price:10,stock:0,img:'https://test.invalid/o'}],orders:[],cart:[],user:null,store:null,...dataset};
+  const source=script.slice(script.indexOf('const SOURCE_HOME_WIDGETS='),script.indexOf('function validHeroProductId'))+script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+'\nhomeFeed()';
+  vm.runInNewContext(source,{state,homeMood:'all',privateRead:{cart:false,orders:false},$:(k)=>nodes[k],escHTML:String,fmt:v=>'TL '+v,cardHTML:p=>'<div>'+p.title+'</div>'});
+  return nodes;
+ };
+ const nodes=stub();const output=nodes.hf.innerHTML;
+ assert.match(output,/Real A/);assert.match(output,/Real B/);assert.doesNotMatch(output,/Out of stock|POPITRY10|%10 kupon/);
+ assert.equal((output.match(/openDetail\(1\)/g)||[]).length,1);assert.equal((output.match(/openDetail\(2\)/g)||[]).length,1);
+ assert.equal(nodes.widgetSection.dataset.mode,'source');assert.equal(nodes.widgetSection.hidden,false);
+ assert.equal(stub({products:[]}).widgetSection.hidden,true);
+ assert.equal(stub({settings:{homeHeader:{webWidgetOrder:[]}}}).widgetSection.hidden,true);
+ assert.match(stub({settings:{homeHeader:{webWidgetOrder:['orders']}}}).hf.innerHTML,/Siparişlerin/);
+ const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
+ assert.match(css,/#widgetSection\[data-mode="source"\]\{display:none!important\}/);
+ assert.match(css,/#view-home.source-feed-ready #featuredHeading/);
+ assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
@@ -207,10 +228,11 @@ test('Favorites and reviews distinguish an explicit disabled flag from an ordina
 test('Notification rendering differentiates guest, unavailable, fresh empty and stale records',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},innerHTML:''});return nodes.get(id)};
  const state={user:null,notifications:[]},privateRead={notifications:false};
- const context={state,privateRead,$:get,empty:s=>s,escHTML:String,validArray:d=>d.notifications,request:async()=>{throw Error('offline')}};
+ const context={state,privateRead,$:get,empty:s=>s,escHTML:String,validArray:d=>d.notifications,token:'customer-token',sessionEpoch:0,assertSession:()=>{},request:async()=>{throw Error('offline')}};
  const fn=script.slice(script.indexOf('function renderNotifs()'),script.indexOf('function toggleNotif()'));
  const sync=script.slice(script.indexOf('async function syncNotifs()'),script.indexOf('async function syncAlerts()'));
- const run=vm.runInNewContext(fn+'\n'+sync+'\n({renderNotifs,syncNotifs})',context);
+ const shared=script.slice(script.indexOf('async function syncPrivate('),script.indexOf('async function syncFavorites()'));
+ const run=vm.runInNewContext(fn+'\n'+shared+'\n'+sync+'\n({renderNotifs,syncNotifs})',context);
  run.renderNotifs();assert.match(get('notifList').innerHTML,/giriş yap/);
  state.user={id:'customer'};run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirimler alınamadı/);
  privateRead.notifications=true;run.renderNotifs();assert.match(get('notifList').innerHTML,/Bildirim yok/);
@@ -262,3 +284,4 @@ test('catalog assistant Turkish budgets are parsed without converting decimals t
  assert.match(script,/Ürün başına katalog fiyatı en fazla/);
 });
 
+test('Visual-only source feed never expands private order/cart display by default',()=>{assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.orders/);assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.cart/)});

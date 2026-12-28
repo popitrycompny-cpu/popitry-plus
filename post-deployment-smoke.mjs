@@ -9,10 +9,23 @@ const storefront='https://popitry-plus.popitrycompny.workers.dev/';
 const paths=[['index.html','/'],['integration.css','/integration.css'],['storefront-runtime.js','/storefront-runtime.js']];
 export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 
+// Ensure CI and post-release reads verify the exact URLs referenced by HTML,
+ // not only unversioned files which might hide a stale browser cache.
+export function versionedAssetPath(html,file,sha256){
+ const prefix=sha256.slice(0,12);
+ const quoted=[...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m=>m[1]);
+ const expected=new Set([file+'?v='+prefix,'./'+file+'?v='+prefix]);
+ const refs=quoted.filter(ref=>ref===file||ref==='./'+file||ref.startsWith(file+'?')||ref.startsWith('./'+file+'?'));
+ if(refs.length!==1||!expected.has(refs[0]))throw Error('Invalid asset version for '+file+'; expected '+prefix);
+ return '/'+file+'?v='+prefix;
+}
 export async function assetExpectations(dir=new URL('.',import.meta.url)){
- return Promise.all(paths.map(async ([file,path])=>({
-  file,path,sha256:digest(await readFile(new URL(file,dir)))
- })));
+ const index=await readFile(new URL('index.html',dir));
+ return Promise.all(paths.map(async ([file,path])=>{
+   const bytes=file==='index.html'?index:await readFile(new URL(file,dir));
+   const sha256=digest(bytes);
+   return {file,path:file==='index.html'?path:versionedAssetPath(index.toString('utf8'),file,sha256),sha256};
+ }));
 }
 export async function compareLiveAssets(expected,{fetchImpl=fetch,timeoutMs=10_000}={}){
  return Promise.all(expected.map(async ({file,path,sha256})=>{
