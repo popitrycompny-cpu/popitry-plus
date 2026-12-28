@@ -13,8 +13,8 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  assert.ok(actual.length>0);
  const target=actual.find(p=>/kulaklık/i.test(p.name))||actual[0];
  const publicHistoryCache=new Map();const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
- for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
-  const ctx=await browser.newContext({viewport:{width,height:({320:568,375:667,390:844,430:932,768:1024})[width]||900},reducedMotion:'reduce'});
+ for(const width of [320,375,390,430,758,768,1024,1280,1440,1920]){
+  const ctx=await browser.newContext({viewport:{width,height:({320:568,375:667,390:844,430:932,758:790,768:1024})[width]||900},reducedMotion:'reduce'});
   const sellerUrl='https://popitry-seller-web.pages.dev/?mode=seller';const sellerNavigations=[];let customerRegistrations=0;
   let aiCalls=[],aiReadyReads=0,aiReadinessFixture='configured',aiFailure=false,searchFail=false,priceHistoryFixture=false;let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
   let failPrivate=new Set(),expireWallet=false,slowAddresses=false,rejectCartAdd=false,paymentFixture=structuredClone(data['payments/methods']),orderAttempts=0;
@@ -161,15 +161,25 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>900);assert.equal
 
  }
   await navClick('profile');await page.waitForSelector('#accountLogin');await noOverflow('reference login');if([390,1440].includes(width)){const pass=page.locator('#accountLogin input[name=password]');await page.locator('#accountLogin .pw-auth-toggle').click();assert.equal(await pass.getAttribute('type'),'text');await page.locator('#accountLogin .pw-auth-toggle').click();assert.equal(await pass.getAttribute('type'),'password');await page.screenshot({path:'/tmp/orig-pop-reference-login-'+width+'.png',fullPage:true})}assert.doesNotMatch(await page.locator('.acc-hero-banner').textContent(),/Deniz|Ahmet/);
+  if([320,390,758,1440].includes(width)){
+   const artwork='https://campaign-fixture.invalid/portrait.svg';await ctx.route(artwork,r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="360" height="780"><rect width="360" height="780" fill="#f1edfa"/><text x="180" y="80" text-anchor="middle" font-size="32">Test artwork</text><circle cx="180" cy="400" r="110" fill="#bcb1dd"/></svg>'}));
+   settings.data.splashScreen={enabled:true,durationSeconds:12,image:artwork};const portrait=await ctx.newPage();await portrait.goto('https://popitry-plus.popitrycompny.workers.dev/');await portrait.locator('.pw-intro-picture').waitFor();
+   const box=await portrait.locator('.pw-intro-card').boundingBox(),imageBox=await portrait.locator('.pw-intro img').boundingBox(),ctaBox=await portrait.locator('.pw-intro-cta').boundingBox();const h=portrait.viewportSize().height;
+   assert.ok(box&&imageBox&&ctaBox&&box.width<width-12&&imageBox.width<width*.94&&imageBox.height<h*.88,'bounded portrait campaign card');assert.ok(ctaBox.y>=0&&ctaBox.y+ctaBox.height<=h,'CTA visible inside viewport');assert.equal(await portrait.locator('.pw-intro img').evaluate(e=>getComputedStyle(e).objectFit),'contain');await portrait.screenshot({path:'/tmp/orig-pop-splash-'+width+'.png'});await portrait.locator('.pw-intro-cta').click();await portrait.waitForFunction(()=>!document.body.classList.contains('static'));await portrait.close();settings.data.splashScreen={enabled:false};
+  }
   if([390,1440].includes(width)){
    const introPage=await ctx.newPage();
    settings.data.splashScreen={enabled:true,title:'Yayındaki kampanya',durationSeconds:12,image:'javascript:alert(1)'};
-   await introPage.goto('https://popitry-plus.popitrycompny.workers.dev/#magazam',{waitUntil:'domcontentloaded'});
+   await introPage.goto('https://popitry-plus.popitrycompny.workers.dev/',{waitUntil:'domcontentloaded'});
    await introPage.locator('.pw-intro h1').waitFor();
    assert.equal(await introPage.locator('.pw-intro h1').textContent(),'Yayındaki kampanya');
    assert.equal(await introPage.locator('.pw-intro img').getAttribute('src'),null);
-   await waitSeller(introPage,()=>introPage.locator('.pw-intro-skip').click());
-   settings.data.splashScreen={enabled:false};const afterDeepLink=sellerNavigations.length;await introPage.goBack();await introPage.waitForFunction(()=>!document.body.classList.contains('static')&&location.hash!=='#magazam');assert.equal(new URL(introPage.url()).origin,'https://popitry-plus.popitrycompny.workers.dev');assert.equal(sellerNavigations.length,afterDeepLink);await introPage.close();
+   await introPage.getByRole('button',{name:'Alışverişe başla',exact:true}).click();await introPage.waitForFunction(()=>!document.body.classList.contains('static'));
+   await introPage.reload();await introPage.waitForFunction(()=>!document.body.classList.contains('static'),null,{timeout:5000});assert.equal(await introPage.locator('.pw-intro').count(),0);await introPage.close();
+   const directSeller=await ctx.newPage();await waitSeller(directSeller,()=>directSeller.goto('https://popitry-plus.popitrycompny.workers.dev/#magazam'));assert.equal(await directSeller.locator('.pw-intro').count(),0,'direct link bypasses campaign');
+   settings.data.splashScreen={enabled:false};const afterDeepLink=sellerNavigations.length;await directSeller.goBack();await directSeller.waitForFunction(()=>!document.body.classList.contains('static')&&location.hash!=='#magazam');assert.equal(new URL(directSeller.url()).origin,'https://popitry-plus.popitrycompny.workers.dev');assert.equal(sellerNavigations.length,afterDeepLink);await directSeller.close();
+   const wrapperUrl='https://codex-host-fixture.invalid/embedded';await ctx.route(wrapperUrl,r=>r.fulfill({contentType:'text/html',body:'<iframe id="codex" sandbox="allow-scripts allow-same-origin allow-forms" src="https://popitry-plus.popitrycompny.workers.dev/" style="width:100%;height:800px"></iframe>'}));
+   const wrapper=await ctx.newPage();await wrapper.goto(wrapperUrl);const framed=await (await wrapper.locator('#codex').elementHandle()).contentFrame();await framed.waitForFunction(()=>!document.body.classList.contains('static'));await framed.evaluate(()=>go('profile'));await waitSeller(framed,()=>framed.locator('#pw-account-seller-tab').click());assert.equal(wrapper.url(),wrapperUrl,'no parent/top navigation');await wrapper.close();
    assert.ok(await page.locator('#pw-account-seller-tab').isVisible());assert.match(await page.locator('#pw-account-user-tab').textContent(),/Kullanıcı/);
    const prodGuest=await openCanonical();await prodGuest.evaluate(()=>go('profile'));await waitSeller(prodGuest,()=>prodGuest.locator('#pw-account-seller-tab').click());await prodGuest.close();
    const registerPage=await ctx.newPage();await registerPage.goto('https://popitry.local.test/');await registerPage.waitForFunction(()=>!document.body.classList.contains('static'));await registerPage.evaluate(()=>go('profile'));await registerPage.getByRole('button',{name:'Hemen kayıt ol',exact:true}).click();await registerPage.locator('#authSpecial').waitFor();
