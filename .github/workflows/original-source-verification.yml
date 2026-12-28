@@ -1,7 +1,7 @@
 name: Verify responsive Popitry design and isolated production API contracts
 on:
   pull_request:
-    branches: [main]
+    branches: [main, review/exact-source-storefront-20261228]
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test storefront.test.mjs public-smoke.mjs post-deployment-smoke.test.mjs
+      - run: node --test storefront.test.mjs seller-workspace.test.cjs checkout-payment.test.mjs public-smoke.mjs post-deployment-smoke.test.mjs
       - name: Prepare temporary Chromium browser
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1

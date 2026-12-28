@@ -152,11 +152,12 @@ async function refreshPrivate(){if(!token)return;const results=await Promise.all
 function requireAuth(next){if(preview){toast('Önizlemede hesap işlemleri kapalıdır.');return false}if(token)return true;afterAuth=next||null;activeAccTab='overview';aiClose();rxClose();closeQuickView();showView('profile');renderAccount();return false}
 async function task(fn){if(busy)return;busy=true;try{return await fn()}catch(err){toast(err.message||'İşlem başarısız.')}finally{busy=false}}
 function showView(view){
+ if(view!=='profile'&&window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();
  const el=$('view-'+view);if(!el)return;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===el));currentView=view;document.body.classList.toggle('source-overlay',view==='ai'||view==='reels');$('ai2').classList.toggle('open',view==='ai');$('rx').classList.toggle('open',view==='reels');$('buybar').classList.toggle('on',view==='detail');if((view!=='detail'&&location.hash.startsWith('#product/'))||(view!=='store'&&location.hash.startsWith('#store/')))history.replaceState(null,'',location.pathname+location.search);
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  document.querySelectorAll('.dock-item').forEach(b=>b.classList.toggle('active',b.dataset.dock===view));
  document.querySelectorAll('.icon-btn').forEach(b=>b.classList.toggle('active',b.dataset.icon===view));
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:view==='ai'||view==='reels'?'instant':'smooth'});
 }
 function go(view){
  if(view==='ai'){aiClose();rxClose();showView('ai');updateAiContext();renderChat(null);$('aix').focus({preventScroll:true});return}
@@ -545,13 +546,24 @@ function cartRows(){return state.cart.map(row=>{
  const valid=p&&(!p.variants.length||v)&&Number(row.quantity)<=Math.min(99,p.stock,v?.stock??Infinity);
  return {...row,unit:valid?cents(v?.price??p.price):null,p}
 })}
+// This adapter is intentionally COD-only: orders/create rejects all other methods.
+function checkoutMoney(minor){return Number.isSafeInteger(minor)?'₺'+(minor/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
+function checkoutPaymentReadiness(methods,total){
+ const matches=Array.isArray(methods)?methods.filter(m=>m?.id==='cash_on_delivery'):[];
+ const method=matches.length===1?matches[0]:null;
+ const limit=method?.maxOrderTotal;
+ if(!Number.isSafeInteger(total)||total<=0)return {ok:false,message:'Sipariş tutarı doğrulanamadı.'};
+ if(!method||method.enabled!==true||method.mode!=='manual'||method.status!=='ready'||typeof limit!=='number'||!Number.isFinite(limit)||limit<0||!Number.isSafeInteger(Math.round(limit*100)))return {ok:false,message:'Kapıda ödeme şu anda kullanılamıyor. Kart ve cüzdanla ödeme bu siteye bağlı değil.'};
+ if(limit>0&&total>Math.round(limit*100))return {ok:false,message:'Sipariş tutarı kapıda ödeme üst sınırını aşıyor.'};
+ return {ok:true,message:'Ödeme teslimatta alınır. Son tutar sipariş sırasında sunucuda doğrulanır.'};
+}
 async function calculate(){
  await catalog(true);await syncCart();const rows=cartRows();
  if(!rows.length||rows.some(r=>!Number.isSafeInteger(r.unit)||r.unit<0))return {rows};
  const items=rows.map(({productId,quantity,color,size})=>({productId,quantity,color,size}));let sum=totals(rows);
  if(coupon){const d=await request('coupons/validate','POST',{items,code:coupon,shippingCharge:sum.shipping/100,currency:'TRY'});if(!d.valid||cents(d.subtotal)!==sum.sub)throw Error('Kupon tutarı sepetle uyuşmuyor.');sum=totals(rows,cents(d.discountAmount),d.discountType==='free_shipping')}
- const method=(await request('payments/methods')).methods.find(m=>m.enabled&&m.id==='cash_on_delivery');
- return {rows,items,sum,coupon,ok:!!method&&sum.total>0&&(!method.maxOrderTotal||sum.total<=cents(method.maxOrderTotal))}
+ const payment=checkoutPaymentReadiness((await request('payments/methods')).methods,sum.total);
+ return {rows,items,sum,coupon,ok:payment.ok,payment}
 }
 function renderCart(bill){
  const rows=cartRows(),count=rows.reduce((n,i)=>n+Number(i.quantity||0),0);
@@ -568,27 +580,38 @@ function renderCart(bill){
 async function changeQty(id,delta){const row=state.cart.find(r=>r.ui===id);if(!row)return;await task(async()=>{const n=Number(row.quantity)+delta;if(n<=0)await request('cart/items/'+encodeURIComponent(row.id),'DELETE');else await request('cart/items/'+encodeURIComponent(row.id),'PUT',{quantity:n});coupon='';quote=null;await syncCart();renderCart();homeFeed()})}
 function removeCart(id){const row=state.cart.find(r=>r.ui===id);if(!row)return;task(async()=>{await request('cart/items/'+encodeURIComponent(row.id),'DELETE');coupon='';quote=null;await syncCart();renderCart();homeFeed()})}
 async function applyCoupon(){if(!requireAuth(()=>go('cart')))return;await task(async()=>{coupon=$('couponInput').value.trim();try{quote=await calculate();if(!quote.sum)throw Error('Sepet tutarı doğrulanamadı.');renderCart(quote);toast(coupon?'Kupon sunucuda doğrulandı.':'Kupon kaldırıldı.')}catch(err){coupon='';quote=null;renderCart();throw err}})}
-function closeCheckoutModal(){$('checkoutModal').classList.remove('open')}
-function pickShipOpt(){toast('Mevcut kargo seçeneği: standart kargo.')}
-async function openCheckoutModal(){if(!requireAuth(()=>openCheckoutModal()))return;await task(async()=>{quote=await calculate();await syncAddresses();if(!quote.rows.length)return toast('Sepetiniz boş.');if(!quote.sum||!quote.ok)return toast('Stok veya ödeme seçeneği doğrulanamadı.');
+function closeCheckoutModal(){const dialog=$('checkoutModal');if(dialog?.open){dialog.close();quote=null}}
+async function openCheckoutModal(){if(!requireAuth(()=>openCheckoutModal()))return;await task(async()=>{quote=await calculate();await syncAddresses();if(!quote.rows.length)return toast('Sepetiniz boş.');if(!quote.sum||!quote.payment)return toast('Stok veya sipariş tutarı doğrulanamadı.');
  const addr=state.addresses.filter(a=>a.countryCode==='TR');if(!addr.length){go('profile');setAccTab('addresses');return toast('Önce teslimat adresi ekle.')}
  if(!addr.some(a=>a.id===selectedAddress))selectedAddress=addr[0].id;
- $('chkAddrList').innerHTML=addr.map((a,i)=>`<button type="button" class="pay-opt ${a.id===selectedAddress?'active':''}" onclick="selectCheckoutAddress(${i})"><span><strong>${escHTML(a.title||'Adres')}</strong> · ${escHTML(a.addressLine||'')} ${escHTML(a.city||'')}</span></button>`).join('');
- $('chkCardList').innerHTML='<button type="button" class="pay-opt active"><span>Kapıda ödeme</span></button>';
- $('checkoutBackendNotice').textContent='Ödeme teslimatta alınır. Sipariş tutarı sunucuda doğrulanır.';
- $('chkShipOpts').innerHTML=`<button type="button" class="pay-opt active"><span>Standart</span><strong>${fmt(quote.sum.shipping/100)}</strong></button>`;
- $('chkSummaryMeta').textContent=quote.rows.reduce((n,r)=>n+Number(r.quantity),0)+' ürün · vergi '+fmt(quote.sum.tax/100);$('chkFinalTotal').textContent=fmt(quote.sum.total/100);$('checkoutModal').style.zIndex='500';$('checkoutModal').classList.add('open');
+ $('chkAddrList').innerHTML=addr.map((a,i)=>`<button type="button" class="checkout-address ${a.id===selectedAddress?'active':''}" aria-pressed="${a.id===selectedAddress}" onclick="selectCheckoutAddress(${i})"><span><strong>${escHTML(a.title||'Adres')}</strong><small>${escHTML([a.addressLine,a.district,a.city].filter(Boolean).join(' · '))}</small></span><span class="checkout-selection" aria-hidden="true"></span></button>`).join('');
+ $('chkCardList').innerHTML=`<div class="checkout-method checkout-cod ${quote.ok?'checkout-cod-active':''}" aria-label="${quote.ok?'Kapıda ödeme seçili':'Kapıda ödeme kullanılamıyor'}"><span class="checkout-method-icon checkout-cash-icon" aria-hidden="true">₺</span><div><strong>Kapıda ödeme</strong><small>${quote.ok?'Teslimatta tahsilat':'Kullanılamıyor'}</small></div><span class="${quote.ok?'checkout-selection checkout-selected':'checkout-method-status'}" aria-hidden="true">${quote.ok?'✓':'Kapalı'}</span></div>`;
+ $('checkoutBackendNotice').textContent=quote.payment.message;
+ $('checkoutBackendNotice').classList.toggle('checkout-notice-error',!quote.ok);
+ $('chkShipOpts').textContent='Standart kargo · '+checkoutMoney(quote.sum.shipping);
+ $('chkSummaryMeta').textContent=quote.rows.reduce((n,r)=>n+Number(r.quantity),0)+' ürün · TRY';
+ $('chkFinalTotal').textContent=checkoutMoney(quote.sum.total);
+ $('checkoutBreakdown').textContent='Ürünler '+checkoutMoney(quote.sum.sub)+' · Kargo '+checkoutMoney(quote.sum.shipping)+' · Vergi '+checkoutMoney(quote.sum.tax)+(quote.sum.discount?' · İndirim '+checkoutMoney(quote.sum.discount):'');
+ $('checkoutConfirm').disabled=!quote.ok;
+ $('checkoutConfirm').textContent=quote.ok?'Kapıda ödemeli siparişi onayla':'Ödeme yöntemi kullanılamıyor';
+ $('checkoutModal').querySelector('details').open=false;
+ if(!$('checkoutModal').open)$('checkoutModal').showModal();
  })}
-function selectCheckoutAddress(index){const a=state.addresses.filter(a=>a.countryCode==='TR')[index];if(!a)return;selectedAddress=a.id;document.querySelectorAll('#chkAddrList .pay-opt').forEach((b,i)=>b.classList.toggle('active',i===index))}
-async function confirmCheckout(){if(!requireAuth(null))return;await task(async()=>{if(!quote?.ok||!selectedAddress)throw Error('Siparişi yeniden kontrol et.');
- const expected={items:quote.items,sum:quote.sum,coupon:quote.coupon};const now=await calculate();
- if(!now.ok||JSON.stringify({items:now.items,sum:now.sum,coupon:now.coupon})!==JSON.stringify(expected)){quote=null;closeCheckoutModal();renderCart(now);throw Error('Sepet değişti. Güncel tutarı tekrar kontrol et.')}
- const addr=state.addresses.find(a=>a.id===selectedAddress&&a.countryCode==='TR');if(!addr)throw Error('Teslimat adresi doğrulanamadı.');
- if(!confirm(fmt(now.sum.total/100)+' tutarında kapıda ödemeli sipariş oluşturulsun mu?'))return;
- quote=null;
- try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
+function selectCheckoutAddress(index){const a=state.addresses.filter(a=>a.countryCode==='TR')[index];if(!a)return;selectedAddress=a.id;document.querySelectorAll('#chkAddrList .checkout-address').forEach((b,i)=>{b.classList.toggle('active',i===index);b.setAttribute('aria-pressed',String(i===index))})}
+async function confirmCheckout(){if(!requireAuth(null))return;await task(async()=>{if(!$('checkoutModal').open||!quote?.ok||!selectedAddress)throw Error('Siparişi yeniden kontrol et.');
+ const button=$('checkoutConfirm');button.disabled=true;
+ try{
+  const expected={items:quote.items,sum:quote.sum,coupon:quote.coupon};const addressId=selectedAddress;const now=await calculate();
+  if(!$('checkoutModal').open||!quote?.ok)return;
+  if(!now.ok||JSON.stringify({items:now.items,sum:now.sum,coupon:now.coupon})!==JSON.stringify(expected)){quote=null;closeCheckoutModal();renderCart(now);throw Error('Sepet değişti. Güncel tutarı tekrar kontrol et.')}
+  if(selectedAddress!==addressId)throw Error('Teslimat adresi değişti. Güncel seçimi tekrar kontrol et.');
+  const addr=state.addresses.find(a=>a.id===addressId&&a.countryCode==='TR');if(!addr)throw Error('Teslimat adresi doğrulanamadı.');
+  if(!confirm(checkoutMoney(now.sum.total)+' tutarında kapıda ödemeli sipariş oluşturulsun mu?'))return;
+  quote=null;
+  try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
+ }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
  })}
-function setAccTab(tab){if(tab==='seller'){openSeller();return}activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
+function setAccTab(tab){if(tab==='seller'){PopitrySellerWorkspace.open(Boolean(state.user&&state.user.role==='customer'));return}if(window.PopitrySellerWorkspace)PopitrySellerWorkspace.leave();activeAccTab=tab;document.querySelectorAll('#accMenu .acc-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderAccount();if(tab==='seller')window.scrollTo(0,0)}
 function accountInput(name,placeholder,type='text',value='',more=''){return `<input class="field-input" name="${name}" type="${type}" placeholder="${escHTML(placeholder)}" value="${escHTML(value)}" ${more}>`}
 function renderAccount(){
  const d=state,u=d.user;
@@ -849,7 +872,7 @@ function sendAiPrompt(q){if(currentView==='ai')return ask(q,aiOverlayContext);go
 function loginForChat(productId){const fromOverlay=overlayFor(productId),input=chatInputFor(productId),draft=input?.value||'',p=productId?productFromServer(productId):null;requireAuth(()=>{if(p){openDetail(p.id);if(fromOverlay){openProductAi(p.id);$('aiInput').value=draft}else{$('detAiInput').value=draft;$('detAiInput').focus()}}else{go('ai');$('aiInput').value=draft}})}
 function renderAiBoard(items){
  $('aiRecommendations').dataset.empty=String(!items.length);$('ai2').dataset.hasRecommendations=String(!!items.length);aiSelection=items.map(p=>p.id);const direct=items.filter(p=>p.stock>0&&!p.variants.length),bundle=$('aiBundle');bundle.disabled=!direct.length;bundle.textContent=direct.length===items.length?'Tümünü Sepete Ekle':direct.length?'Seçeneksizleri Sepete Ekle':'Ürünlerde Seçenek Seç';$('aiBoard').innerHTML=items.map(p=>cardHTML(p)).join('')||empty('Önerilen ürünler burada görünecek.');
- $('aiMatchBadge').hidden=!items.length;$('aiMatchBadge').textContent=items.length+' ürün';$('aiSaveLabel').textContent=fmt(items.reduce((n,p)=>n+Math.max(0,p.old-p.price),0));$('aiTotal').textContent=fmt(items.reduce((n,p)=>n+p.price,0));
+ $('aiMatchBadge').hidden=!items.length;$('aiMatchBadge').textContent=items.length+' ürün';$('aiSaveLabel').textContent='İndirim farkı '+fmt(items.reduce((n,p)=>n+Math.max(0,p.old-p.price),0));$('aiTotal').textContent='Toplam '+fmt(items.reduce((n,p)=>n+p.price,0));
  $('aiPriceSummary').hidden=!items.length;$('aiSelectionTotal').hidden=!items.length;
 }
 function parseCatalogBudget(q){
@@ -940,7 +963,7 @@ function setupOriginalViews(){
  for(const id of ['aiInput','detAiInput'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit()}});
  $('searchInput').addEventListener('input',()=>{if($('searchStatus').dataset.kind==='ok')$('searchStatus').hidden=true;find($('searchInput').value.trim())});$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runSmartSearch(e.currentTarget.value)}});
  const bp=matchMedia('(max-width:900px)');bp.addEventListener('change',()=>{if(catalogAt)renderBanners()});
- document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSpotlight()}if(e.key==='Escape'){const separateModal=!!document.querySelector('#quickViewModal.open,#compareModal.open,#checkoutModal.open,#receiptModal.open,#galleryZoom[open],#spinViewer[open]');closeQuickView();closeCompareModal();closeCheckoutModal();closeSpotlight();$('receiptModal').classList.remove('open');$('notifPop').classList.remove('open');if(currentView==='ai'&&!separateModal)closeAiOverlay()}});
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSpotlight()}if(e.key==='Escape'){const separateModal=!!document.querySelector('#quickViewModal.open,#compareModal.open,#checkoutModal.open,#checkoutModal[open],#receiptModal.open,#galleryZoom[open],#spinViewer[open]');closeQuickView();closeCompareModal();closeCheckoutModal();closeSpotlight();$('receiptModal').classList.remove('open');$('notifPop').classList.remove('open');if(currentView==='ai'&&!separateModal)closeAiOverlay()}});
  document.addEventListener('click',e=>{if($('notifPop').classList.contains('open')&&!$('notifPop').contains(e.target)&&!e.target.closest('#notifTrigger'))$('notifPop').classList.remove('open')});
  window.addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;$('scrollProg').style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%'},{passive:true});
  $('dealLiveTimer').textContent='Süre belirtilmemiş';$('dealCountKpi').textContent='0';$('couponQuickPill').textContent='Kupon kodu';

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const storefront='https://popitry-plus.popitrycompny.workers.dev/';
-const paths=[['index.html','/'],['integration.css','/integration.css'],['storefront-runtime.js','/storefront-runtime.js']];
+const paths=[['index.html','/'],['integration.css','/integration.css'],['storefront-runtime.js','/storefront-runtime.js'],['seller-workspace.js','/seller-workspace.js'],['seller-workspace.css','/seller-workspace.css']];
 export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 // Ensure CI and post-release reads verify the exact URLs referenced by HTML,
@@ -56,7 +56,7 @@ export async function waitForRollout(expected,{attempts=12,delayMs=15_000,timeou
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
   await waitForRollout(await assetExpectations());
-  console.log('PASS: all three live storefront assets match this checkout.');
+  console.log('PASS: all five live storefront assets match this checkout.');
  }catch(error){
   console.error('FAIL: '+error.message);
   process.exitCode=1;

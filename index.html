@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./integration.css?v=5a851ee18e40"></head>
+<link rel="stylesheet" href="./integration.css?v=da540489f040"><link rel="stylesheet" href="./seller-workspace.css?v=f6428073bfee"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -3006,7 +3006,7 @@
 
   <!-- VIEW 10: HESABIM (Apple Settings-Style Working Account & Unified DB Manager) -->
   <section id="view-profile" class="view">
-    <div id="ph"><button class="pc" onclick="setAccTab('settings')"><i id="sourceProfileInitial">P</i><span style="flex:1;min-width:0"><b id="sourceProfileName">Misafir</b><small id="sourceProfileEmail"></small></span><strong style="font-size:26px">›</strong></button><div class="seg"><button class="on" onclick="setAccTab('overview')">Kullanıcı</button><button onclick="setAccTab('seller')">Mağazam</button></div><div class="st3"><button onclick="setAccTab('orders')"><b id="sourceOrderCount">—</b><span>Sipariş</span></button><button onclick="go('favorites')"><b id="sourceFavCount">—</b><span>Favoriler</span></button><button onclick="go('cart')"><b>—</b><span>Kuponlar</span></button></div></div><div class="acc-hero-banner">
+    <div id="ph"><button class="pc" onclick="setAccTab('settings')"><i id="sourceProfileInitial">P</i><span style="flex:1;min-width:0"><b id="sourceProfileName">Misafir</b><small id="sourceProfileEmail"></small></span><strong style="font-size:26px">›</strong></button><div class="seg" role="tablist" aria-label="Hesap türü" onkeydown="if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();const tab=document.getElementById(event.key==='ArrowRight'?'pw-account-seller-tab':'pw-account-user-tab');tab.click();tab.focus()}"><button class="on" type="button" id="pw-account-user-tab" role="tab" aria-selected="true" aria-controls="pw-account-user-pane" onclick="setAccTab('overview')">Kullanıcı</button><button type="button" id="pw-account-seller-tab" role="tab" aria-selected="false" aria-controls="pw-seller-workspace" tabindex="-1" onclick="setAccTab('seller')">Mağazam</button></div><div class="st3"><button onclick="setAccTab('orders')"><b id="sourceOrderCount">—</b><span>Sipariş</span></button><button onclick="go('favorites')"><b id="sourceFavCount">—</b><span>Favoriler</span></button><button onclick="go('cart')"><b>—</b><span>Kuponlar</span></button></div></div><div id="pw-account-user-pane" role="tabpanel" aria-labelledby="pw-account-user-tab"><div class="acc-hero-banner">
       <div style="display:flex;align-items:center;gap:14px;min-width:0;">
         <div class="acc-avatar" id="accAvatar" style="width:60px;height:60px;font-size:21px;box-shadow:var(--shadow-sm);">AY</div>
         <div style="min-width:0;">
@@ -3062,7 +3062,8 @@
       </aside>
 
       <div id="accContent"></div>
-    </div>
+    </div></div>
+    <section id="pw-seller-workspace" class="pw-seller" role="tabpanel" aria-labelledby="pw-account-seller-tab" hidden></section>
   </section>
 
   <!-- SINGLE CLEAN FOOTER -->
@@ -3084,30 +3085,40 @@
 
 
 
-<!-- CHECKOUT MODAL (Connected to Saved Addresses & Cards in PopitryDB) -->
-<div class="pro-modal-bg" id="checkoutModal" onclick="if(event.target===this) closeCheckoutModal()">
-  <div class="pro-modal" style="width:min(480px,100%);">
-    <div id="checkoutBackendNotice" style="margin-bottom:12px;padding:12px;border:1px solid #d97706;border-radius:12px;background:rgba(217,119,6,.08);color:var(--ink);font-size:13px;">Gerçek sipariş için sunucu tarafında stok kontrolü, adres doğrulama, ödeme sağlayıcısı ve sipariş API bağlantısı gerekir. Bu HTML dosyası tek başına ödeme alamaz; sahte sipariş oluşturmaz.</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <h3 style="font-size:18px;font-weight:600;">Ödeme ve Teslimat</h3>
-      <button class="pro-close" onclick="closeCheckoutModal()">✕</button>
+<!-- Secure checkout: only the server-verified manual payment path is actionable. -->
+<dialog id="checkoutModal" aria-labelledby="checkoutTitle" aria-describedby="checkoutBackendNotice" oncancel="event.preventDefault();closeCheckoutModal()" onclick="if(event.target===this) closeCheckoutModal()">
+  <div class="checkout-sheet">
+    <header class="checkout-heading">
+      <div><div class="checkout-eyebrow">popitry<span>+</span> · Sipariş</div><h2 id="checkoutTitle">Ödeme ve teslimat</h2></div>
+      <button type="button" class="checkout-close" aria-label="Ödemeyi kapat" onclick="closeCheckoutModal()" autofocus>×</button>
+    </header>
+    <div class="checkout-content">
+      <div class="checkout-total-panel">
+        <div class="checkout-total-caption">Ödenecek toplam</div>
+        <strong id="chkFinalTotal">—</strong>
+        <div id="chkSummaryMeta">Tutar doğrulanıyor</div>
+        <div class="checkout-breakdown" id="checkoutBreakdown"></div>
+      </div>
+      <section class="checkout-group" aria-labelledby="checkoutDeliveryTitle">
+        <div class="checkout-group-title"><h3 id="checkoutDeliveryTitle">Teslimat</h3><span>Türkiye</span></div>
+        <div id="chkAddrList" class="checkout-addresses" aria-label="Teslimat adresi"></div>
+        <div id="chkShipOpts" class="checkout-shipping"></div>
+      </section>
+      <section class="checkout-group" aria-labelledby="checkoutMethodsTitle">
+        <div class="checkout-group-title"><h3 id="checkoutMethodsTitle">Ödeme yöntemi</h3></div>
+        <div id="chkCardList"></div>
+        <p id="checkoutBackendNotice" class="checkout-notice" role="status">Ödeme seçenekleri doğrulanıyor.</p>
+        <div class="checkout-unavailable" aria-label="Şu anda kullanılamayan online ödeme seçenekleri">
+          <div class="checkout-method checkout-unavailable-row" aria-disabled="true"><span class="checkout-method-icon checkout-card-icon" aria-hidden="true"></span><div><strong>Kart numarası ile ödeme</strong><small>Güvenli sağlayıcı bağlantısı gerekli</small></div><span class="checkout-method-status">Kapalı</span></div>
+          <div class="checkout-method checkout-unavailable-row" aria-disabled="true"><span class="checkout-method-icon checkout-wallet-icon" aria-hidden="true"></span><div><strong>Apple Pay / dijital cüzdan</strong><small>Uygun ödeme sağlayıcısı ve cihaz gerekli</small></div><span class="checkout-method-status">Kapalı</span></div>
+          <details class="checkout-tap-info"><summary><span class="checkout-tap-symbol" aria-hidden="true">)))</span> Kartı yaklaştır <span class="checkout-info-chevron" aria-hidden="true">›</span></summary><p>Fiziksel temassız kart okuma, desteklenen satıcı cihazında ayrı bir sertifikalı ödeme entegrasyonu gerektirir. Bu müşteri web sitesinde kartı telefona yaklaştırarak tahsilat yapılamaz.</p></details>
+        </div>
+        <p class="checkout-privacy">Bu sayfa kart numaranızı veya güvenlik kodunuzu istemez.</p>
+      </section>
     </div>
-    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;">TESLİMAT ADRESİ</div>
-    <div id="chkAddrList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
-    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;">ÖDEME YÖNTEMİ</div>
-    <div id="chkCardList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
-    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;">KARGO</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px;" id="chkShipOpts">
-      <button type="button" class="pay-opt active" onclick="pickShipOpt('std',this)"><span>Standart</span><strong style="color:var(--green)">Ücretsiz</strong></button>
-      <button type="button" class="pay-opt" onclick="pickShipOpt('exp',this)"><span>Aynı Gün</span><strong>₺49</strong></button>
-    </div>
-    <div style="background:var(--bg);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
-      <div style="font-size:12.5px;color:var(--muted);" id="chkSummaryMeta">0 ürün</div>
-      <strong style="font-size:20px;font-weight:650;" id="chkFinalTotal">₺0</strong>
-    </div>
-    <div style="display:flex;gap:8px;"><button class="btn-secondary" onclick="closeCheckoutModal()">Vazgeç</button><button class="btn-blue" style="flex:1;padding:11px;" onclick="confirmCheckout()">Siparişi Onayla</button></div>
+    <div class="checkout-footer" role="group" aria-label="Sipariş onayı"><button type="button" id="checkoutConfirm" class="checkout-confirm" onclick="confirmCheckout()" disabled>Kapıda ödemeli siparişi onayla</button><button type="button" class="checkout-cancel" onclick="closeCheckoutModal()">Alışverişe dön</button></div>
   </div>
-</div>
+</dialog>
 
 <!-- COMPARE & QUICK VIEW -->
 <div id="compareBar"><div class="cmp-thumbs" id="cmpThumbs"></div><span style="font-size:11.5px;font-weight:600;" id="cmpBarText">0/3</span><button class="btn-primary btn-sm" onclick="openCompareModal()">Karşılaştır</button><button class="btn-secondary btn-sm" style="padding:5px 8px;" onclick="clearCompare()">✕</button></div>
@@ -3151,5 +3162,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./storefront-runtime.js?v=767580db574d"></script></body>
+<script src="./seller-workspace.js?v=baea8cf224fd"></script><script src="./storefront-runtime.js?v=5752a2082bfa"></script></body>
 </html>

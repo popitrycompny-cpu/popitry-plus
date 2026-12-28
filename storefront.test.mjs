@@ -11,7 +11,7 @@ test('Latest authorized reference stylesheet and sanitized inline SVGs retain ch
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
  const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
- assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="v11-search-hero"'));assert.equal((html.match(/<script\b/g)||[]).length,1);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
+ assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="v11-search-hero"'));assert.equal((html.match(/<script\b/g)||[]).length,2);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
