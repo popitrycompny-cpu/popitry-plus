@@ -675,8 +675,8 @@ body.dark #checkoutModal .checkout-confirm{background:#bce9db;color:#123c39}
 #rx.natural-reels #personalReels{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 #rx.natural-reels #reelsTrack{height:100%;width:100%;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;touch-action:pan-y}
 #rx.natural-reels #reelsTrack::-webkit-scrollbar{display:none}
-#rx.natural-reels #reelsTrack .reel-slide{position:relative!important;display:grid!important;place-items:center!important;width:100%!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;scroll-snap-align:start;scroll-snap-stop:always;background:radial-gradient(ellipse at 45% 40%,#20212b,#101116 75%)!important;margin:0!important;padding:0!important}
-#rx.natural-reels .reel-stage{display:grid;grid-template-columns:minmax(0,440px) 64px minmax(250px,320px);align-items:center;justify-content:center;gap:14px;width:min(100% - 64px,980px);height:calc(100dvh - 132px);max-height:790px;position:relative;margin-top:30px}
+#rx.natural-reels #reelsTrack .reel-slide{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;place-items:center!important;width:100%!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;scroll-snap-align:start;scroll-snap-stop:always;background:radial-gradient(ellipse at 45% 40%,#20212b,#101116 75%)!important;margin:0!important;padding:0!important}
+#rx.natural-reels .reel-stage{display:grid;grid-template-columns:minmax(0,440px) 64px minmax(250px,320px);align-items:center;justify-content:center;gap:14px;width:min(calc(100% - 64px),980px);height:calc(100dvh - 132px);max-height:790px;position:relative;margin-top:30px}
 #rx.natural-reels .reel-visual-frame{position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#171820;border-radius:22px;border:1px solid #ffffff1e;box-shadow:0 18px 44px #0005}
 #rx.natural-reels .reel-ambient{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(24px) brightness(.55);transform:scale(1.15);pointer-events:none}
 #rx.natural-reels .reel-photo,#rx.natural-reels .reel-video{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center!important;transform:none!important;background:transparent}
@@ -751,7 +751,7 @@ body.dark #checkoutModal .checkout-confirm{background:#bce9db;color:#123c39}
  #rx.natural-reels #personalCount{font-size:10px;padding:6px 7px}
  #rx.natural-reels .reels-top-tools{gap:3px}
  #rx.natural-reels .reels-reason{top:69px;font-size:10px}
- #rx.natural-reels .reel-stage{display:block;width:100%;height:100%;max-height:none;margin:0}
+ #rx.natural-reels .reel-stage{display:block;width:100%;height:100dvh;max-height:none;margin:0}
  #rx.natural-reels .reel-visual-frame{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
  #rx.natural-reels .reel-photo,#rx.natural-reels .reel-video{box-sizing:border-box;padding:85px 36px 224px 4px}
  #rx.natural-reels .reel-ambient{filter:blur(25px) brightness(.44)}
