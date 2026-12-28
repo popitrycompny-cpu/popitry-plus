@@ -10,6 +10,7 @@ const text=x=>typeof x==='string'?x:'';
 const id=x=>record(x)?text(x.id||x._id):text(x);
 const status=x=>text(x).toLowerCase();
 const number=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
+const finiteField=x=>(typeof x==='number'||typeof x==='string'&&x.trim())&&Number.isFinite(Number(x))?Number(x):null;
 function validateProduct(raw,categories){
  const name=text(raw.name).trim(),description=text(raw.description).trim(),categoryId=text(raw.categoryId);
  const price=Number(raw.price),stock=Number(raw.stock);
@@ -97,8 +98,9 @@ function createClient({base,transport=globalThis.fetch,allowWrites=false}={}){
    const after=await snapshot();assertCurrent(e);
    const readback=after.products?.find(p=>id(p)===createdId);
    if(!readback||seller(readback)!==ownerId||storeId(readback)!==expectedStore||
-    text(readback.name)!==payload.name||Number(readback.price)!==payload.price||
-    Number(readback.stock?.available??readback.stock_available)!==payload.stock||status(readback.status)!=='inactive')
+    text(readback.name)!==payload.name||finiteField(readback.price)!==payload.price||
+    finiteField(readback.stock?.available??readback.stock_available)!==payload.stock||
+    (text(readback.category_id)||id(readback.category))!==payload.categoryId||status(readback.status)!=='inactive')
     throw Error('Ürün kaydı yeniden okunamadı.');
    return {product:readback,snapshot:after};
   }catch(err){if(attempted&&e===epoch){blocked=true;throw Error('Ürün oluşturma sonucu belirsiz. Tekrar göndermeyin; mevcut ürünlerinizi bağımsız satıcı panelinden kontrol edin.')}throw err}
