@@ -376,7 +376,7 @@ test('Published settings refresh on Home navigation after the real task releases
 test('Reference auth validates real customer payloads and never exposes unconfigured login as working',()=>{
  const a=script.indexOf('function accountAuthPayload('),b=script.indexOf('function renderAccount()',a);assert.ok(a>=0&&b>a);
  const pre=script.split('\n').find(x=>x.startsWith('const escHTML='))+'\n'+script.split('\n').find(x=>x.startsWith('function accountInput('));
- const api=new Function('state',pre+script.slice(a,b)+';return {accountAuthPayload,accountAuthMarkup,toggleAccountPassword};')({settings:{commerce:{}}});
+ const api=new Function('state','bridgeFeature',pre+script.slice(a,b)+';return {accountAuthPayload,accountAuthMarkup,toggleAccountPassword};')({settings:{commerce:{}}},()=>false);
  const {accountAuthPayload:p,accountAuthMarkup:markup}=api;
  assert.deepEqual(p('login',{email:' Test@Example.invalid ',password:' secret ',role:'seller'}),{email:'test@example.invalid',password:' secret '});
  assert.throws(()=>p('login',{email:'bad',password:'x'}));assert.throws(()=>p('register',{email:'a@example.invalid',name:'Test User',password:'12345678',confirmPassword:'not same'}));
@@ -386,7 +386,7 @@ test('Reference auth validates real customer payloads and never exposes unconfig
  assert.deepEqual(p('reset',{token:'a'.repeat(24),newPassword:'12345678',confirmPassword:'12345678'}),{token:'a'.repeat(24),newPassword:'12345678'});
  assert.match(markup('login'),/id="accountLogin"/);assert.match(markup('login'),/disabled>Telefon/);assert.match(markup('login'),/disabled>Apple ile giriş/);assert.match(markup('register'),/confirmPassword/);assert.match(markup('login'),/showSellerAuth/);assert.match(markup('register'),/Hesap türünü seç/);assert.match(markup('register'),/showAuth\('register','seller'\)/);assert.doesNotMatch(markup('register'),/Satıcı hesabı oluştur/);
  const authOpen=script.slice(script.indexOf("function showAuth(kind='login'"),script.indexOf('function closeAuth('));
- let sellerIntents=[],notices=[];const authState={settings:{commerce:{}}};const selectSeller=new Function('state','authSubmitting','preview','toast','showSellerAuth','$',authOpen+";return ()=>showAuth('register','seller');")(authState,false,false,x=>notices.push(x),x=>sellerIntents.push(x),()=>({}));selectSeller();assert.deepEqual(sellerIntents,['register']);authState.settings.commerce.sellerRegistrationEnabled=false;selectSeller();assert.deepEqual(sellerIntents,['register']);assert.deepEqual(notices,['Satıcı kayıtları kapalı.']);
+ let sellerIntents=[],notices=[];const authState={settings:{commerce:{}}};const selectSeller=new Function('state','authSubmitting','preview','toast','showSellerAuth','+";return ()=>showAuth('register','seller');")(authState,false,false,x=>notices.push(x),x=>sellerIntents.push(x),()=>({}),()=>false);selectSeller();assert.deepEqual(sellerIntents,['register']);authState.settings.commerce.sellerRegistrationEnabled=false;selectSeller();assert.deepEqual(sellerIntents,['register']);assert.deepEqual(notices,['Satıcı kayıtları kapalı.']);,'bridgeFeature',authOpen+";return ()=>showAuth('register','seller');")(authState,false,false,x=>notices.push(x),x=>sellerIntents.push(x),()=>({}));selectSeller();assert.deepEqual(sellerIntents,['register']);authState.settings.commerce.sellerRegistrationEnabled=false;selectSeller();assert.deepEqual(sellerIntents,['register']);assert.deepEqual(notices,['Satıcı kayıtları kapalı.']);
  assert.match(script,/Hesap uygunsa ve e-posta hizmeti çalışıyorsa/);assert.doesNotMatch(markup('login'),/localStorage/);assert.match(markup('login'),/type="checkbox" disabled> Beni hatırla/);
 });
 test('Mağazam embeds the existing canonical seller application without redirects or preview access',()=>{
@@ -396,7 +396,7 @@ test('Mağazam embeds the existing canonical seller application without redirect
   let calls=[],toasts=[];const location={origin,hash,pathname:'/',search,assign:x=>calls.push(x)};
   const history={replaceState:(...x)=>{calls.push(x[2]);location.hash=''}};
   const window={PopitrySellerWorkspace:{open:(...args)=>{assert.deepEqual(args,[false,true]);calls.push('embedded')}}};window.parent=iframe?{}:window;
-  new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace','authSubmitting','closeAuth','enterSellerAuth',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')},false,()=>{calls.push('close-auth');return true},kind=>calls.push('fullscreen:'+kind));
+  new Function('location','history','window','preview','toast','tab','state','PopitrySellerWorkspace','authSubmitting','closeAuth','enterSellerAuth','bridgeFeature',branch)(location,history,window,preview,x=>toasts.push(x),'seller',{user:null,settings:{}},{open:()=>calls.push('embedded')},false,()=>{calls.push('close-auth');return true},kind=>calls.push('fullscreen:'+kind),()=>false);
   return {calls,toasts};
  };
  const canonical='https://popitry-plus.popitrycompny.workers.dev';
