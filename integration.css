@@ -493,3 +493,5 @@ body.spin-open{overflow:hidden}
 @media(max-width:360px){#view-search .v11-search-title{font-size:20px!important}#view-search .search-results-actions{gap:4px}#view-search #searchSort{max-width:106px}#view-detail .detail-purchase>button{font-size:11px}#view-detail .detail-purchase{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 36px 36px}}
 
 #view-detail #detRating{background:none;border:0;padding:0;color:var(--muted);font:inherit;cursor:pointer}
+
+#view-detail .detail-seller-row .store-jump{position:static!important;inset:auto!important;transform:none!important}
