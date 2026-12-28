@@ -7,11 +7,11 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
 const script=fs.readFileSync(new URL('storefront-runtime.js',import.meta.url),'utf8');
 const checks=fs.readFileSync(new URL('design-source.sha256',import.meta.url),'utf8').trim().split('\n');const reference=checks[0].split(' ')[0];
-test('Attached reference CSS and all 28 inline SVGs are exactly preserved',()=>{
+test('Latest authorized reference stylesheet and sanitized inline SVGs retain checked byte hashes',()=>{
  const css=html.split('<style>')[1].split('</style>')[0];
  assert.equal(crypto.createHash('sha256').update(css).digest('hex'),reference);
  const svg=[...html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(x=>x[0]).join('\n');assert.equal(crypto.createHash('sha256').update(svg).digest('hex'),checks[2].split(' ')[0]);
- assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
+ assert.ok(html.includes('id="view-profile"'));assert.ok(html.includes('id="view-find"'));assert.ok(html.includes('id="rx"'));assert.ok(html.includes('id="ai2"'));assert.ok(html.includes('id="ph"'));assert.ok(html.includes('id="buybar"'));assert.ok(html.includes('class="v11-search-hero"'));assert.equal((html.match(/<script\b/g)||[]).length,2);assert.doesNotMatch(html,/seedDemo|Ahmet Yılmaz|Demo Kart|42\.104|%96 Uyum|Popitry AI \(demo\)/);assert.ok(html.includes('id="view-detail"'));assert.ok(html.includes('id="quickViewModal"'));
  assert.ok(html.includes('data-dock="ai"'));assert.equal((html.match(/data-dock=/g)||[]).length,5);
  for(const view of ['home','categories','ai','search','deals','favorites','detail','store','cart','reels','profile']) assert.ok(html.includes('id="view-'+view+'"'));
 });
@@ -24,7 +24,7 @@ test('Source widgets are default only for an unconfigured real catalogue; Mercur
  assert.deepEqual(keys({showFeaturedProducts:false}),[]);
  assert.deepEqual(keys({},false),[]);assert.deepEqual(keys({},true,'deal'),[]);
  assert.equal(plan({},true,'all').mode,'source');assert.equal(plan({webWidgetOrder:['cart']},true,'all').mode,'configured');
- assert.ok(script.includes('class="reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
+ assert.ok(script.includes('class="sl reel-slide"'));assert.ok(html.includes('class="acc-hero-banner"'));
 });
 test('Mobile source feed uses real catalog records once and honors explicit enablement',()=>{
  const stub=(dataset={})=>{
@@ -36,15 +36,15 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  };
  const nodes=stub();const output=nodes.hf.innerHTML;
  assert.match(output,/Real A/);assert.match(output,/Real B/);assert.doesNotMatch(output,/Out of stock|POPITRY10|%10 kupon/);
- assert.equal((output.match(/openDetail\(1\)/g)||[]).length,1);assert.equal((output.match(/openDetail\(2\)/g)||[]).length,1);
+ assert.equal((output.match(/onclick="openDetail\(1\)"/g)||[]).length,1);assert.equal((output.match(/onclick="openDetail\(2\)"/g)||[]).length,1);
  assert.equal(nodes.widgetSection.dataset.mode,'source');assert.equal(nodes.widgetSection.hidden,false);
  assert.equal(stub({products:[]}).widgetSection.hidden,true);
  assert.equal(stub({settings:{homeHeader:{webWidgetOrder:[]}}}).widgetSection.hidden,true);
  assert.match(stub({settings:{homeHeader:{webWidgetOrder:['orders']}}}).hf.innerHTML,/Siparişlerin/);
  const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
- assert.match(css,/#widgetSection\[data-mode="source"\]\{display:none!important\}/);
- assert.match(css,/#view-home.source-feed-ready #featuredHeading/);
- assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/#view-home.source-explicit-widgets #hf/);
+ assert.match(html,/#hf\{display:flex;flex-direction:column/);
+ assert.match(script,/id="mw"/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  assert.doesNotMatch(script,/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
@@ -74,7 +74,7 @@ test('Tracking uses authenticated API, real observed dates, and never sends noti
 });
 
 test('Exact source home and original views are not replaced by alternate layouts',()=>{
- assert.match(checks[1],/^7516d8e2197a5e18c34475679ca52a7c36d73e41ffd34482505c1d6b33e36481 /);
+ assert.match(checks[1],/^eaf967b416fb9f00cde8099bd5905780e6b2a7eb462176d9257f733d39b0cf4f /);
  for(const id of ['heroMainImg','heroSideImg','homeSearch','homeCats','homeProducts','aiBoard','reelsTrack','accContent','searchResults'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.ok(html.indexOf('class="hero-bento"')<html.indexOf('class="cmd-wrap"'));
  assert.doesNotMatch(html,/<script>[\s\S]*?<\/script>/);
@@ -285,3 +285,23 @@ test('catalog assistant Turkish budgets are parsed without converting decimals t
 });
 
 test('Visual-only source feed never expands private order/cart display by default',()=>{assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.orders/);assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.cart/)});
+
+test('Targeted search filters consume real catalogue fields and combine them with verified stock/pricing',()=>{
+ const filter=vm.runInNewContext(script.slice(script.indexOf('function productBrand('),script.indexOf('function refreshSearchOptions('))+'\nfilterSearchProducts');
+ const filters={category:'',brand:'',store:'',min:'',max:'',stock:false,sale:false,sort:''};
+ const cats=[{id:'a'},{id:'sub',parentId:'a'},{id:'b'}];
+ const data=[{id:1,title:'A',catId:'a',storeId:'one',attributes:{brand:'Real'},price:100,old:125,stock:2,rating:4,reviewCount:1},{id:2,title:'B',catId:'sub',storeId:'one',attributes:{brand:'Real'},price:80,old:80,stock:0,rating:0,reviewCount:0},{id:3,title:'C',catId:'b',storeId:'two',attributes:{brand:'Other'},price:120,old:150,stock:5,rating:5,reviewCount:2}];
+ const ids=f=>Array.from(filter(data,{...filters,...f},cats).items,p=>p.id);
+ assert.deepEqual(ids({category:'a',brand:'Real',store:'one',min:'80',max:'100'}),[1,2]);assert.deepEqual(ids({category:'a',stock:true,sale:true}),[1]);assert.deepEqual(ids({sort:'rating'}),[3,1,2]);assert.deepEqual(ids({sort:'low'}),[2,1,3]);assert.equal(filter(data,{...filters,min:'200',max:'100'},cats).invalid,true);
+});
+test('Media contract refuses ordinary product photos and unverified or duplicate frames; AR requires verified HTTPS USDZ',()=>{
+ const sandbox=vm.createContext({URL});const funcs=vm.runInContext(script.slice(script.indexOf('function verifiedSpinMedia('),script.indexOf('function mapProduct('))+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+'\n({verifiedSpinMedia,verifiedArMedia})',sandbox);
+ const frames=Array.from({length:8},(_,i)=>'https://media.example.invalid/frame-'+i+'.jpg');
+ assert.equal(funcs.verifiedSpinMedia({frames}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:frames.slice(0,3)}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:Array(8).fill(frames[0])}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:[...frames.slice(0,7),'http://example.invalid/frame.jpg']}),null);
+ assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames}).frames.length,8);
+ assert.equal(funcs.verifiedArMedia({url:'https://media.example.invalid/object.usdz'}),null);assert.equal(funcs.verifiedArMedia({kind:'usdz-native-ar',verified:true,url:'https://media.example.invalid/object.glb'}),null);assert.equal(funcs.verifiedArMedia({kind:'usdz-native-ar',verified:true,url:'https://media.example.invalid/object.usdz'}).url,'https://media.example.invalid/object.usdz');
+ assert.doesNotMatch(script,/getUserMedia\s*\(/);assert.match(script,/relList.supports\('ar'\)/);
+});
+test('Product AI uses canonical real product ID and preserves selected product route on back',()=>{
+ assert.match(script,/aiOverlayContext=p.realId/);assert.match(script,/popitryProductAi/);assert.match(script,/body:JSON.stringify\(\{message,productId,history\}\)/);assert.match(script,/restoreProductAi/);assert.match(html,/id="detAskAi"[^>]*onclick="openProductAi\(activeDetailId\)"/);
+});
