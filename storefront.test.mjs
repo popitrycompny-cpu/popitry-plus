@@ -344,3 +344,29 @@ test('Published splash settings require opt-in, bound timing and accept only HTT
  assert.equal(parse({enabled:true,image:'javascript:void(0)'}).image,'');
  assert.equal(parse({enabled:true,gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
 });
+
+test('Published settings refresh on Home navigation after the real task releases busy, and on focus without claiming stale data is current', async()=>{
+ const tail=script.slice(script.indexOf('// Re-read published settings'),script.indexOf("window.addEventListener('hashchange',",script.indexOf('// Re-read published settings')));
+ const goHome=script.split('\n').find(line=>line.trim().startsWith("if(view==='home'){showView('home');"));
+ const task=script.split('\n').find(line=>line.startsWith('async function task(fn)'));
+ assert.ok(goHome&&task&&tail);
+ const fixture=vm.runInNewContext(`(()=>{
+ let preview=false,catalogAt=1,maintenanceNotice=null,currentView='detail',busy=false,baseSettings={title:'old'},count=0,renders=0,clock=60000,fail=false,dialog=false,staticState=false,status=null;
+ const callbacks={};const window={addEventListener:(k,v)=>callbacks[k]=v};
+ const document={hidden:false,body:{classList:{contains:()=>staticState},dataset:{}},querySelector:()=>dialog,addEventListener:(k,v)=>callbacks[k]=v,createElement:()=>({setAttribute(){}})};
+ const $=id=>id==='mercurySettingsStatus'?status:{after:e=>{status=e}};
+ const Date={now:()=>clock};const request=async()=>{count++;if(fail)throw Error('offline');return {data:{title:'new'}}};
+ const mapSettings=x=>baseSettings=x;const renderPublic=()=>renders++;const showView=x=>currentView=x;const catalog=async()=>{};const toast=()=>{};
+ ${task}
+ ${tail}
+ function go(view){${goHome}}
+ return {goHome:()=>go('home'),focus:()=>callbacks.focus?.(),refresh:refreshPublishedHome,stats:()=>({count,renders,title:baseSettings.title,status:document.body.dataset.publishedSettingsStatus,hidden:status?.hidden}),advance:ms=>clock+=ms,fail:v=>fail=v,view:v=>currentView=v,busy:v=>busy=v,dialog:v=>dialog=v,hidden:v=>document.hidden=v};
+ })()`,{});
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ fixture.goHome();await settle();assert.equal(fixture.stats().count,1,'home navigation must fetch current settings despite a fresh catalogue');assert.equal(fixture.stats().title,'new');
+ await fixture.focus();assert.equal(fixture.stats().count,1,'focus dedupes a recent request');
+ fixture.advance(5001);fixture.fail(true);await fixture.focus();assert.equal(fixture.stats().status,'stale');assert.equal(fixture.stats().title,'new');assert.equal(fixture.stats().hidden,false);
+ fixture.advance(5001);fixture.fail(false);await fixture.focus();assert.equal(fixture.stats().status,'current');assert.equal(fixture.stats().hidden,true);
+ for(const set of [v=>fixture.busy(v),v=>fixture.dialog(v),v=>fixture.hidden(v),v=>fixture.view(v?'cart':'home')]){fixture.advance(5001);set(true);await fixture.refresh();assert.equal(fixture.stats().count,3);set(false)}
+ await fixture.focus();assert.equal(fixture.stats().count,4);
+});
