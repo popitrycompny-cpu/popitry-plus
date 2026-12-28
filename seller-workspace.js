@@ -119,6 +119,8 @@ function leave(){if(mounted)mounted.leave();}
 function mode(){return mounted?.active()?'seller':'user';}
 function mount(doc){
  const stage=location.hostname!=='popitry-plus.popitrycompny.workers.dev';
+ // Never handle credentials or seller writes in an embedded visual preview (including Mercury).
+ const embeddedView=window.parent!==window;
  const client=createClient({base:stage?staging:production,allowWrites:stage});
  const node=(tag,content,klass)=>{const e=doc.createElement(tag);if(content!==undefined)e.textContent=String(content);if(klass)e.className=klass;return e};
  const pane=doc.getElementById('pw-seller-workspace'),userPane=doc.getElementById('pw-account-user-pane'),buyerTab=doc.getElementById('pw-account-user-tab'),sellerTab=doc.getElementById('pw-account-seller-tab');
@@ -172,7 +174,7 @@ function mount(doc){
  const active=()=>!pane.hidden;
  return {
   active,
-  open(existingBuyer){if(active())return;buyerSignedIn=existingBuyer===true;version++;say('');loginForm();showMode(true);title.focus();window.scrollTo({top:0,behavior:'instant'});},
+  open(existingBuyer){if(active())return;buyerSignedIn=existingBuyer===true;version++;say('');if(embeddedView){main.replaceChildren(node('p','Görsel önizleme: satıcı girişi, kayıt ve veri değişiklikleri bu ekranda kapalıdır.'));}else{loginForm();}showMode(true);title.focus();window.scrollTo({top:0,behavior:'instant'});},
   leave(){if(!active())return;version++;busy=false;main.replaceChildren();say('');showMode(false);void client.logout().catch(()=>{});}
  };
 }

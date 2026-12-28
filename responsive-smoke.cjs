@@ -13,7 +13,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
  for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
   const ctx=await browser.newContext({viewport:{width,height:({320:568,375:667,390:844,430:932,768:1024})[width]||900},reducedMotion:'reduce'});
-  const embeddedSeller={id:'isolated-seller',name:'Isolated Seller',role:'seller',sellerStatus:'approved',status:'active',isActive:true,isBanned:false},embeddedStores=[{id:'isolated-store',ownerId:'isolated-seller',name:'Fixture Store',status:'active'}],embeddedProducts=[];let embeddedPosts=0;
+  const embeddedSeller={id:'isolated-seller',name:'Isolated Seller',role:'seller',sellerStatus:'approved',status:'active',isActive:true,isBanned:false},embeddedStores=[{id:'isolated-store',ownerId:'isolated-seller',name:'Fixture Store',status:'active'}],embeddedProducts=[];let embeddedPosts=0,embeddedLoginAttempts=0;
   let aiCalls=[],aiFailure=false;let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
   let failPrivate=new Set(),expireWallet=false,slowAddresses=false,rejectCartAdd=false;
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
@@ -28,7 +28,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
   });
   await ctx.route(sellerStageBase+'**',async r=>{
    const req=r.request(),method=req.method(),k=req.url().slice(sellerStageBase.length),headers=req.headers();
-   if(k==='auth/login'&&method==='POST'){assert.equal(req.postDataJSON().scope,'seller');return r.fulfill({json:{success:true,token:'isolated-seller-token',user:embeddedSeller}})}
+   if(k==='auth/login'&&method==='POST'){embeddedLoginAttempts++;assert.equal(req.postDataJSON().scope,'seller');return r.fulfill({json:{success:true,token:'isolated-seller-token',user:embeddedSeller}})}
    if(k==='categories'&&method==='GET')return r.fulfill({json:{success:true,categories:[{id:'isolated-category',name:'Isolated Category'}]}});
    assert.equal(headers.authorization,'Bearer isolated-seller-token','embedded seller only, never buyer token');
    if(k==='auth/profile'&&method==='GET')return r.fulfill({json:{success:true,user:embeddedSeller}});
@@ -198,7 +198,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>900);assert.equal
    await frame.waitForFunction(original=>!document.body.hasAttribute('data-mercury-theme-primary')&&document.querySelector('.brand').textContent.includes('Mercury Draft')&&getComputedStyle(document.querySelector('.hero-flagship .btn-dark-glass')).borderRadius===original.secondary&&getComputedStyle(document.querySelector('#detFavBtn')).backgroundColor===original.secondaryColor,originalStyle,{timeout:5000});
    assert.deepEqual(await styleSnapshot(),originalStyle);assert.equal(await frame.locator('link[rel=icon]').getAttribute('href'),originalFavicon);assert.equal(await frame.locator('.brand img').count(),0);
 
-   assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);await parent.close();
+   assert.match(await frame.evaluate(async()=>{try{await request('wishlist/items','POST',{productId:'x'});return 'unexpected'}catch(e){return e.message}}),/veri değiştirilemez/);const beforeSellerPreview={logins:embeddedLoginAttempts,posts:embeddedPosts};await frame.evaluate(()=>go('profile'));await frame.locator('#pw-account-seller-tab').click();await frame.locator('#pw-seller-workspace').getByText('Görsel önizleme: satıcı girişi, kayıt ve veri değişiklikleri bu ekranda kapalıdır.').waitFor();assert.equal(await frame.locator('#pw-seller-workspace form').count(),0);assert.equal(await frame.locator('#pw-seller-workspace input').count(),0);assert.equal(await frame.locator('#pw-seller-workspace .pw-seller-signup').count(),0);assert.deepEqual({logins:embeddedLoginAttempts,posts:embeddedPosts},beforeSellerPreview);await frame.locator('#pw-account-user-tab').click();await parent.close();
 
   }
   if(width===1440){
