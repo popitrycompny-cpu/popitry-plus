@@ -315,3 +315,28 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
  #widgetSection #hf .mos[data-count="2"]{grid-template-rows:200px}
  #widgetSection #hf .tall{height:clamp(260px,85vw,360px)}
 }
+
+/* Desktop: all five dock destinations have a top-menu or account equivalent.
+   Keep navigation on mobile; prevent duplicate fixed controls and obscured cards. */
+@media(min-width:901px){
+ .bottom-dock-wrap{display:none!important}
+ .app{padding-bottom:24px}
+ #compareBar,.toast{bottom:18px!important}
+ .hero-bento{align-items:start}
+ .hero-side-col{align-self:start;min-width:0}
+ .hero-deal-card{flex:none!important;min-height:0;align-content:center;grid-template-columns:88px minmax(0,1fr);padding:14px;gap:12px}
+ .hero-deal-img{width:88px;height:88px}
+ .hero-ai-mini{min-height:56px}
+ #searchResults{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:12px}
+ #searchResults .prod-title{font-size:14px;line-height:1.36;display:block;white-space:normal;overflow-wrap:anywhere;height:auto;max-height:none;-webkit-line-clamp:unset}
+ #view-detail .detail-hero{align-items:start}
+ #view-detail .gallery-big{height:clamp(240px,30vw,365px);background:var(--bg-elevated)}
+ #view-detail .detail-summary{justify-content:flex-start!important;gap:8px}
+ #view-detail .detail-facts{display:contents}
+ #view-detail .detail-variant-label:has(+.swatches:empty),#view-detail .swatches:empty{display:none}
+ #barQuantity{order:1}
+ .detail-purchase{order:2}
+ #detShipping{order:3;margin:4px 0}
+ .detail-summary .price-hist-card{order:4;margin:4px 0 0}
+ #detAiLog,#aiChatLog{min-height:0}
+}

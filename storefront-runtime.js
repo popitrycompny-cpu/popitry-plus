@@ -664,8 +664,10 @@ function renderPriceHistory(id){
  $('phMin').textContent=fmt(min);$('phAvg').textContent=fmt(avg);$('phMax').textContent=fmt(max);$('priceVerdict').textContent=points.length===1?'İlk gözlem':'Kaydedilen gözlemler';
 }
 
-function renderSpecs(id){const p=P5(id),raw=p?.specs?.length?p.specs:Object.entries(p?.attributes||{}).filter(([k,v])=>typeof v==='string'||typeof v==='number');const rows=raw.map(x=>Array.isArray(x)?x:[x.name||x.key,x.value]).filter(x=>x[0]&&x[1]!==undefined);
- $('detSpecs').innerHTML=(specsExpanded?rows:rows.slice(0,4)).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 12px;border-radius:11px;background:var(--bg);font-size:12.5px;"><span style="color:var(--muted)">${escHTML(k)}</span><strong style="font-weight:550;">${escHTML(v)}</strong></div>`).join('')||empty('Satıcı tarafından teknik bilgi eklenmemiş.');
+function specLabel(value){const key=String(value??'').trim(),labels={brand:'Marka',waterproof:'Suya dayanıklılık',color:'Renk',size:'Beden / Ölçü',material:'Malzeme',weight:'Ağırlık',capacity:'Kapasite',power:'Güç',connectivity:'Bağlantı',battery:'Pil',model:'Model',dimensions:'Boyutlar',warranty:'Garanti',compatibility:'Uyumluluk',voltage:'Voltaj',bluetooth:'Bluetooth'};return labels[key.toLowerCase()]||key}
+function specValue(value){if(value===true)return 'Evet';if(value===false)return 'Hayır';return value}
+function renderSpecs(id){const p=P5(id),raw=p?.specs?.length?p.specs:Object.entries(p?.attributes||{}).filter(([k,v])=>typeof v==='string'||typeof v==='number'||typeof v==='boolean');const rows=raw.map(x=>Array.isArray(x)?x:[x.name||x.key,x.value]).filter(x=>x[0]&&x[1]!==undefined);
+ $('detSpecs').innerHTML=(specsExpanded?rows:rows.slice(0,4)).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 12px;border-radius:11px;background:var(--bg);font-size:12.5px;"><span style="color:var(--muted)">${escHTML(specLabel(k))}</span><strong style="font-weight:550;">${escHTML(specValue(v))}</strong></div>`).join('')||empty('Satıcı tarafından teknik bilgi eklenmemiş.');
  $('specToggleBtn').textContent=specsExpanded?'Daralt':'Tümünü Göster ('+rows.length+')';
 }
 function toggleAllSpecs(){specsExpanded=!specsExpanded;renderSpecs(activeDetailId)}
