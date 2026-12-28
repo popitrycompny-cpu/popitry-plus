@@ -4,9 +4,9 @@ import {assetExpectations,compareLiveAssets,digest,waitForRollout,versionedAsset
 
 const good='published bytes',old='previous release';
 const expected=[{file:'index.html',path:'/',sha256:digest(good)},{file:'integration.css',path:'/integration.css',sha256:digest(good)},{file:'storefront-runtime.js',path:'/storefront-runtime.js',sha256:digest(good)}];
-test('Asset expectations bind the three checked-out canonical assets',async()=>{
+test('Asset expectations bind the five checked-out canonical assets',async()=>{
  const assets=await assetExpectations();
- assert.deepEqual(assets.map(x=>x.file),expected.map(x=>x.file));
+ assert.deepEqual(assets.map(x=>x.file),[...expected.map(x=>x.file),'seller-workspace.js','seller-workspace.css']);
  assert.equal(assets[0].path,'/');for(const a of assets.slice(1))assert.equal(a.path,'/'+a.file+'?v='+a.sha256.slice(0,12));
  assert.ok(assets.every(x=>/^[a-f0-9]{64}$/.test(x.sha256)));
 });
