@@ -627,8 +627,8 @@ body.dark #checkoutModal .checkout-confirm{background:#bce9db;color:#123c39}
 #view-search #finh{margin:0!important;font-size:17px!important;line-height:1.2}
 #view-search #searchAiBubble{font-size:11px;color:var(--muted);margin:3px 0 0;line-height:1.3}
 #view-search #searchAiBubble:empty{display:none}
-#view-search .search-results-actions{gap:5px;flex-wrap:wrap}
-#view-search #searchFilterToggle{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;padding:7px 10px;border:1px solid var(--hairline-strong);border-radius:12px;background:var(--bg-elevated);color:var(--ink);font-size:12px;font-weight:650;min-height:35px;cursor:pointer;white-space:nowrap}
+#view-search .search-results-actions{gap:5px;flex-wrap:nowrap;justify-content:flex-end}
+#view-search #searchFilterToggle{display:inline-flex!important;width:auto!important;flex:none;align-items:center;justify-content:center;gap:4px;padding:7px 10px;border:1px solid var(--hairline-strong);border-radius:12px;background:var(--bg-elevated);color:var(--ink);font-size:12px;font-weight:650;min-height:35px;cursor:pointer;white-space:nowrap}
 #view-search #searchSort{width:auto!important;min-width:83px;max-width:150px;font-size:12px;padding:7px 9px!important;min-height:35px}
 #view-search .search-layout-switch{padding:3px}
 #view-search .search-layout-switch button{width:29px;height:29px;font-size:16px}
