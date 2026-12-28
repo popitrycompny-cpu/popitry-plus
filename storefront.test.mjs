@@ -285,3 +285,23 @@ test('catalog assistant Turkish budgets are parsed without converting decimals t
 });
 
 test('Visual-only source feed never expands private order/cart display by default',()=>{assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.orders/);assert.match(script,/plan\.mode==='configured'&&d\.user&&privateRead\.cart/)});
+
+test('Targeted search filters consume real catalogue fields and combine them with verified stock/pricing',()=>{
+ const filter=vm.runInNewContext(script.slice(script.indexOf('function productBrand('),script.indexOf('function refreshSearchOptions('))+'\nfilterSearchProducts');
+ const filters={category:'',brand:'',store:'',min:'',max:'',stock:false,sale:false,sort:''};
+ const cats=[{id:'a'},{id:'sub',parentId:'a'},{id:'b'}];
+ const data=[{id:1,title:'A',catId:'a',storeId:'one',attributes:{brand:'Real'},price:100,old:125,stock:2,rating:4,reviewCount:1},{id:2,title:'B',catId:'sub',storeId:'one',attributes:{brand:'Real'},price:80,old:80,stock:0,rating:0,reviewCount:0},{id:3,title:'C',catId:'b',storeId:'two',attributes:{brand:'Other'},price:120,old:150,stock:5,rating:5,reviewCount:2}];
+ const ids=f=>Array.from(filter(data,{...filters,...f},cats).items,p=>p.id);
+ assert.deepEqual(ids({category:'a',brand:'Real',store:'one',min:'80',max:'100'}),[1,2]);assert.deepEqual(ids({category:'a',stock:true,sale:true}),[1]);assert.deepEqual(ids({sort:'rating'}),[3,1,2]);assert.deepEqual(ids({sort:'low'}),[2,1,3]);assert.equal(filter(data,{...filters,min:'200',max:'100'},cats).invalid,true);
+});
+test('Media contract refuses ordinary product photos and unverified or duplicate frames; AR requires verified HTTPS USDZ',()=>{
+ const sandbox=vm.createContext({URL});const funcs=vm.runInContext(script.slice(script.indexOf('function verifiedSpinMedia('),script.indexOf('function mapProduct('))+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+'\n({verifiedSpinMedia,verifiedArMedia})',sandbox);
+ const frames=Array.from({length:8},(_,i)=>'https://media.example.invalid/frame-'+i+'.jpg');
+ assert.equal(funcs.verifiedSpinMedia({frames}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:frames.slice(0,3)}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:Array(8).fill(frames[0])}),null);assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames:[...frames.slice(0,7),'http://example.invalid/frame.jpg']}),null);
+ assert.equal(funcs.verifiedSpinMedia({kind:'ordered-spin-frames',verified:true,frames}).frames.length,8);
+ assert.equal(funcs.verifiedArMedia({url:'https://media.example.invalid/object.usdz'}),null);assert.equal(funcs.verifiedArMedia({kind:'usdz-native-ar',verified:true,url:'https://media.example.invalid/object.glb'}),null);assert.equal(funcs.verifiedArMedia({kind:'usdz-native-ar',verified:true,url:'https://media.example.invalid/object.usdz'}).url,'https://media.example.invalid/object.usdz');
+ assert.doesNotMatch(script,/getUserMedia\s*\(/);assert.match(script,/relList.supports\('ar'\)/);
+});
+test('Product AI uses canonical real product ID and preserves selected product route on back',()=>{
+ assert.match(script,/aiOverlayContext=p.realId/);assert.match(script,/popitryProductAi/);assert.match(script,/body:JSON.stringify\(\{message,productId,history\}\)/);assert.match(script,/restoreProductAi/);assert.match(html,/id="detAskAi"[^>]*onclick="openProductAi\(activeDetailId\)"/);
+});
