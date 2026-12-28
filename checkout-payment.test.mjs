@@ -45,7 +45,7 @@ test('order path rechecks real quote and selected address, and sends only existi
   const bill={items:cartRows,sum:{sub:1000,shipping:200,tax:200,discount:0,total:1400},coupon:'',ok:true};
   const dialog={open:initialOpen},button={disabled:false};
   const ctx={quote:structuredClone(bill),selectedAddress:'fixture-address',state:{addresses:[{id:'fixture-address',countryCode:'TR'}]},$:(id)=>id==='checkoutModal'?dialog:button,requireAuth:()=>true,task:async cb=>{try{await cb()}catch(e){shown.push(e.message)}},
-   calculate:async()=>{if(changeAddress)ctx.selectedAddress='different-address';return structuredClone(fresh??bill);},fmt:n=>String(n),confirm:text=>{shown.push(text);return answer},request:async(...args)=>{sent.push(args);return {order:{id:'fixture-order',orderNumber:'test-order'}}},coupon:'',syncCart:async()=>{},syncOrders:async()=>{},closeCheckoutModal:()=>{dialog.open=false},showView:()=>{},setAccTab:()=>{},toast:n=>shown.push(n),renderCart:()=>{}};
+   calculate:async()=>{if(changeAddress)ctx.selectedAddress='different-address';return structuredClone(fresh??bill);},checkoutMoney:n=>String(n),confirm:text=>{shown.push(text);return answer},request:async(...args)=>{sent.push(args);return {order:{id:'fixture-order',orderNumber:'test-order'}}},coupon:'',syncCart:async()=>{},syncOrders:async()=>{},closeCheckoutModal:()=>{dialog.open=false},showView:()=>{},setAccTab:()=>{},toast:n=>shown.push(n),renderCart:()=>{}};
   const confirm=vm.runInNewContext(fn+'\nconfirmCheckout',ctx);await confirm();
   return {sent,shown,dialog};
  };
@@ -55,4 +55,13 @@ test('order path rechecks real quote and selected address, and sends only existi
  for(const scenario of [{answer:false},{initialOpen:false},{changeAddress:true},{fresh:{ok:false}},{fresh:{ok:true,sum:{total:1500},items:[],coupon:''}}]){
   const result=await exercise(scenario);assert.equal(result.sent.length,0);
  }
+});
+test('payment amounts use exact minor units and consistently show two Turkish decimal places',()=>{
+ const start=source.indexOf('function checkoutMoney('),end=source.indexOf('function checkoutPaymentReadiness(');
+ assert.ok(start>=0&&start<end,'payment amount formatter missing');
+ const money=vm.runInNewContext(source.slice(start,end)+'\ncheckoutMoney');
+ assert.equal(money(153890),'₺1.538,90');
+ assert.equal(money(0),'₺0,00');
+ assert.equal(money(1),'₺0,01');
+ assert.equal(money(NaN),'—');
 });

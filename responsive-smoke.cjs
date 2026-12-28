@@ -137,7 +137,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>900);assert.equal
    const sheet=page.locator('#checkoutModal'),submit=page.locator('#checkoutConfirm');
    assert.equal(await submit.isEnabled(),true);assert.match(await sheet.locator('#checkoutBackendNotice').textContent(),/teslimatta/);assert.equal(await sheet.locator('input,form').count(),0);
    const bounds=await sheet.boundingBox(),footer=await submit.boundingBox();assert.ok(bounds&&footer&&bounds.width<=width&&bounds.y>=0&&footer.y+footer.height<=page.viewportSize().height+1,'checkout fits viewport and confirm remains accessible');
-   assert.equal(await sheet.locator('#chkAddrList [aria-pressed=true]').count(),1);assert.match(await sheet.locator('#chkFinalTotal').textContent(),/₺/);
+   assert.equal(await sheet.locator('#chkAddrList [aria-pressed=true]').count(),1);assert.match(await sheet.locator('#chkFinalTotal').textContent(),/^₺[\d.]+,\d{2}$/);
    if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-checkout-'+width+'.png'});
    await sheet.locator('summary').click();assert.match(await sheet.locator('.checkout-tap-info').textContent(),/müşteri web sitesinde kartı telefona yaklaştırarak tahsilat yapılamaz/);
    await page.keyboard.press('Escape');await page.waitForSelector('#checkoutModal[open]',{state:'hidden'});assert.equal(await checkoutTrigger.evaluate(e=>document.activeElement===e),true);

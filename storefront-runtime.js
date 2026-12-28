@@ -504,6 +504,7 @@ function cartRows(){return state.cart.map(row=>{
  return {...row,unit:valid?cents(v?.price??p.price):null,p}
 })}
 // This adapter is intentionally COD-only: orders/create rejects all other methods.
+function checkoutMoney(minor){return Number.isSafeInteger(minor)?'₺'+(minor/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
 function checkoutPaymentReadiness(methods,total){
  const matches=Array.isArray(methods)?methods.filter(m=>m?.id==='cash_on_delivery'):[];
  const method=matches.length===1?matches[0]:null;
@@ -511,7 +512,7 @@ function checkoutPaymentReadiness(methods,total){
  if(!Number.isSafeInteger(total)||total<=0)return {ok:false,message:'Sipariş tutarı doğrulanamadı.'};
  if(!method||method.enabled!==true||method.mode!=='manual'||method.status!=='ready'||typeof limit!=='number'||!Number.isFinite(limit)||limit<0||!Number.isSafeInteger(Math.round(limit*100)))return {ok:false,message:'Kapıda ödeme şu anda kullanılamıyor. Kart ve cüzdanla ödeme bu siteye bağlı değil.'};
  if(limit>0&&total>Math.round(limit*100))return {ok:false,message:'Sipariş tutarı kapıda ödeme üst sınırını aşıyor.'};
- return {ok:true,message:'Ödeme teslimatta alınır. Şimdi kartınızdan para çekilmez.'};
+ return {ok:true,message:'Ödeme teslimatta alınır. Son tutar sipariş sırasında sunucuda doğrulanır.'};
 }
 async function calculate(){
  await catalog(true);await syncCart();const rows=cartRows();
@@ -544,10 +545,10 @@ async function openCheckoutModal(){if(!requireAuth(()=>openCheckoutModal()))retu
  $('chkCardList').innerHTML=`<div class="checkout-method checkout-cod ${quote.ok?'checkout-cod-active':''}" aria-label="${quote.ok?'Kapıda ödeme seçili':'Kapıda ödeme kullanılamıyor'}"><span class="checkout-method-icon checkout-cash-icon" aria-hidden="true">₺</span><div><strong>Kapıda ödeme</strong><small>${quote.ok?'Teslimatta tahsilat':'Kullanılamıyor'}</small></div><span class="${quote.ok?'checkout-selection checkout-selected':'checkout-method-status'}" aria-hidden="true">${quote.ok?'✓':'Kapalı'}</span></div>`;
  $('checkoutBackendNotice').textContent=quote.payment.message;
  $('checkoutBackendNotice').classList.toggle('checkout-notice-error',!quote.ok);
- $('chkShipOpts').textContent='Standart kargo · '+fmt(quote.sum.shipping/100);
+ $('chkShipOpts').textContent='Standart kargo · '+checkoutMoney(quote.sum.shipping);
  $('chkSummaryMeta').textContent=quote.rows.reduce((n,r)=>n+Number(r.quantity),0)+' ürün · TRY';
- $('chkFinalTotal').textContent=fmt(quote.sum.total/100);
- $('checkoutBreakdown').textContent='Ürünler '+fmt(quote.sum.sub/100)+' · Kargo '+fmt(quote.sum.shipping/100)+' · Vergi '+fmt(quote.sum.tax/100)+(quote.sum.discount?' · İndirim '+fmt(quote.sum.discount/100):'');
+ $('chkFinalTotal').textContent=checkoutMoney(quote.sum.total);
+ $('checkoutBreakdown').textContent='Ürünler '+checkoutMoney(quote.sum.sub)+' · Kargo '+checkoutMoney(quote.sum.shipping)+' · Vergi '+checkoutMoney(quote.sum.tax)+(quote.sum.discount?' · İndirim '+checkoutMoney(quote.sum.discount):'');
  $('checkoutConfirm').disabled=!quote.ok;
  $('checkoutConfirm').textContent=quote.ok?'Kapıda ödemeli siparişi onayla':'Ödeme yöntemi kullanılamıyor';
  $('checkoutModal').querySelector('details').open=false;
@@ -562,7 +563,7 @@ async function confirmCheckout(){if(!requireAuth(null))return;await task(async()
   if(!now.ok||JSON.stringify({items:now.items,sum:now.sum,coupon:now.coupon})!==JSON.stringify(expected)){quote=null;closeCheckoutModal();renderCart(now);throw Error('Sepet değişti. Güncel tutarı tekrar kontrol et.')}
   if(selectedAddress!==addressId)throw Error('Teslimat adresi değişti. Güncel seçimi tekrar kontrol et.');
   const addr=state.addresses.find(a=>a.id===addressId&&a.countryCode==='TR');if(!addr)throw Error('Teslimat adresi doğrulanamadı.');
-  if(!confirm(fmt(now.sum.total/100)+' tutarında kapıda ödemeli sipariş oluşturulsun mu?'))return;
+  if(!confirm(checkoutMoney(now.sum.total)+' tutarında kapıda ödemeli sipariş oluşturulsun mu?'))return;
   quote=null;
   try{const data=await request('orders/create','POST',{items:now.items,addressId:addr.id,countryCode:'TR',shippingMethod:'standard',currency:'TRY',paymentMethod:'cash_on_delivery',couponCode:now.coupon});if(!data.order?.id)throw Error('Sipariş kimliği dönmedi.');coupon='';await syncCart();await syncOrders();closeCheckoutModal();showView('profile');setAccTab('orders');toast('Sipariş '+data.order.orderNumber+' oluşturuldu. Ödeme teslimatta yapılır.')}catch(err){closeCheckoutModal();throw Error(err.message+' Yeniden denemeden önce siparişlerini kontrol et.')}
  }finally{if($('checkoutModal').open)button.disabled=!quote?.ok}
