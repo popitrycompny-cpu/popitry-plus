@@ -63,7 +63,7 @@ test('Quick view overlays AI and a share URL is a real storefront product deep l
  assert.match(script,/quickViewModal"\)\.style\.zIndex="500"/);
  assert.match(script,/#product\//);
  assert.match(script,/action==='detail'\)openDetail\(id\)/);
- assert.match(script,/AI sağlayıcısı bağlı değil/);
+ assert.match(script,/AI_MODEL_BINDING/);
 });
 
 test('Tracking uses authenticated API, real observed dates, and never sends notifications',()=>{
@@ -321,3 +321,14 @@ test('Reel only accepts an explicit safe HTTPS supported video URL and actual sa
  test("Search uses one product results grid for every query, with no single-result template or layout switch",()=>{assert.doesNotMatch(html,/class="search-layout-switch"/);assert.doesNotMatch(script,/dataset\.single|function setSearchLayout|searchQuick[^\n]+hidden/);assert.match(html,/id="searchResults" data-layout="grid"/);assert.match(script,/dataset\.layout='grid'/)});
 
 test('AI readiness reflects configuration only and no fake provider success; real catalogue fallback uses canonical Search',()=>{const start=script.indexOf('function parseAiReadiness('),end=script.indexOf('function repaintAiReadiness(');const x=vm.runInNewContext(script.slice(start,end)+'\n({parseAiReadiness,aiStatusCopy})');assert.equal(x.parseAiReadiness({success:true,source:'workers-ai',status:'configured',inferenceVerified:false,requiresAuthentication:true}),'configured');assert.equal(x.parseAiReadiness({success:true,source:'workers-ai',status:'configured',inferenceVerified:true,requiresAuthentication:true}),'unknown');assert.equal(x.parseAiReadiness({success:true,source:'unrelated',status:'configured',inferenceVerified:false,requiresAuthentication:true}),'unknown');assert.match(x.aiStatusCopy('unavailable',true,false,false,null,false),/Katalog araması açık/);assert.match(x.aiStatusCopy('configured',false,false,false,null,false),/Giriş gerekli/);assert.match(x.aiStatusCopy('configured',true,false,false,null,false),/yapılandırıldı/);assert.match(x.aiStatusCopy('configured',true,false,false,null,true),/katalogdan doğrula/);assert.match(script,/Katalogda ara · AI değil/);assert.match(script,/function openAiCatalogueSearch[\s\S]*?runSmartSearch\(q\)/);assert.match(script,/new URL\('\/api\/ai\/status',location.origin\)/)});
+
+test('AI errors use only fixed local diagnostic text; remote provider or transport details are never rendered',()=>{
+ const source=script.slice(script.indexOf('const AI_FAILURE_COPY='),script.indexOf('function parseAiReadiness('));
+ const context=vm.runInNewContext(source+'\naiFailureText');
+ assert.match(context('AI_MODEL_ERROR'),/AI_MODEL_ERROR/);
+ assert.match(context('AI_PROFILE'),/Müşteri oturumu/);
+ assert.match(context('AI_RATE_UNAVAILABLE'),/AI_RATE_UNAVAILABLE/);
+ assert.match(context('private-token-secret'),/AI_TRANSPORT/);
+ assert.doesNotMatch(context('private-token-secret'),/private-token-secret/);
+ assert.match(context('__proto__'),/AI_TRANSPORT/);
+});

@@ -22,7 +22,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(r.request().url().endsWith('/api/ai/status')){assert.equal(r.request().method(),'GET');assert.equal(r.request().headers().authorization,undefined);aiReadyReads++;return r.fulfill({json:{success:true,source:'workers-ai',status:aiReadinessFixture,inferenceVerified:false,requiresAuthentication:true}})}
    if(r.request().url().endsWith('/api/ai/chat')){
     assert.equal(r.request().headers().authorization,'Bearer isolated-test-token');const body=r.request().postDataJSON();aiCalls.push(body);
-    if(aiFailure)return r.fulfill({status:503,json:{success:false,message:'AI test ortamında erişilemiyor.'}});
+    if(aiFailure)return r.fulfill({status:503,json:{success:false,code:'AI_MODEL_ERROR',message:'PRIVATE_FIXTURE_MUST_NOT_APPEAR'}});
     return r.fulfill({json:{success:true,source:'workers-ai',answer:'Test modeli: yalnızca doğrulanmış ürün bilgisi.',productIds:[target.id,'invalid-id']}});
    }
    return r.request().url().includes('/seller-workspace.js')?r.fulfill({contentType:'text/javascript',body:sellerJs}):r.request().url().includes('/seller-workspace.css')?r.fulfill({contentType:'text/css',body:sellerCss}):r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html})
@@ -195,7 +195,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>900);assert.equal
    await page.locator('#detZoom').click();await page.locator('#galleryCloseBtn').click();await page.waitForFunction(()=>!document.querySelector('#galleryZoom').open&&!history.state?.popitryGallery&&!document.body.classList.contains('gallery-open'));
 
    await page.locator('#detAiCard').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/orig-pop-new-product-ai-'+width+'.png'});
-   aiFailure=true;await page.locator('#detAiInput').fill('Hata testi');await page.locator('#detAiInput').press('Enter');await page.waitForSelector('#detAiLog .chat-error');assert.equal(await page.locator('#detAiInput').inputValue(),'Hata testi');aiFailure=false;
+   aiFailure=true;await page.locator('#detAiInput').fill('Hata testi');await page.locator('#detAiInput').press('Enter');await page.waitForSelector('#detAiLog .chat-error');assert.match(await page.locator('#detAiLog .chat-error').textContent(),/AI_MODEL_ERROR/);assert.doesNotMatch(await page.locator('#detAiLog').textContent(),/PRIVATE_FIXTURE_MUST_NOT_APPEAR/);assert.equal(await page.locator('#detAiInput').inputValue(),'Hata testi');aiFailure=false;
    await page.evaluate(()=>openDetail(state.products[1].id));assert.doesNotMatch(await page.locator('#detAiLog').textContent(),/Test modeli|Hata testi/);
 
    await page.evaluate(()=>go('reels'));const first=page.locator('#reelsTrack .reel-slide').first();const id=await first.getAttribute('data-id');const real=await page.evaluate(id=>P5(id).realId,Number(id));await first.locator('[aria-label="Kaydet"]').click();await page.waitForFunction(id=>state.favorites.includes(Number(id)),id);assert.ok(fav.has(real));

@@ -70,3 +70,61 @@ test('readiness exposes configuration only, never verifies or calls inference, a
  const preview='https://preview.popitry.test';assert.equal((await aiStatus(new Request(preview+'/api/ai/status'),env).json()).status,'unavailable');assert.equal((await aiChat(new Request(preview+'/api/ai/chat',{method:'POST',headers:{Origin:preview,Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({message:'fixture',history:[]})}),env)).status,503);
  assert.equal(aiStatus(new Request(origin+'/api/ai/status',{method:'POST'}),env).status,405);assert.deepEqual([calls.length,prompts.length,keys.length],[0,0,0]);
 });
+
+test('diagnostic codes classify every pre-model gate without leaking private details',async t=>{
+ const {env,prompts,calls}=setup(t);
+ const verify=async(reqValue,envValue,code,status)=>{
+   const result=await aiChat(reqValue,envValue);const body=await result.json();
+   assert.equal(result.status,status);assert.equal(body.code,code);assert.equal(body.success,false);
+   assert.doesNotMatch(JSON.stringify(body),/PRIVATE_TEST|isolated-unit-token|hidden@example|real-user/);
+ };
+ await verify(req(undefined,{Origin:'https://wrong.test'}),env,'AI_ORIGIN',403);
+ await verify(req(),{...env,POPITRY_AI_ORIGIN:'https://wrong.test'},'AI_ENVIRONMENT',503);
+ await verify(req(),{...env,AI:null},'AI_MODEL_BINDING',503);
+ await verify(req(),{...env,AI_RATE_LIMIT:null},'AI_RATE_BINDING',503);
+ await verify(req(undefined,{Authorization:''}),env,'AI_AUTH_REQUIRED',401);
+ await verify(req({message:'',history:[]}),env,'AI_INPUT',400);
+ await verify(req({message:'x'.repeat(25000),history:[]}),env,'AI_INPUT_LIMIT',413);
+ assert.equal(calls.length,0);
+ const rateError={...env,AI_RATE_LIMIT:{limit:async()=>{throw Error('PRIVATE_TEST')}}};
+ await verify(req(),rateError,'AI_RATE_UNAVAILABLE',503);
+ const invalidRate={...env,AI_RATE_LIMIT:{limit:async()=>({})}};
+ await verify(req(),invalidRate,'AI_RATE_UNAVAILABLE',503);
+ await verify(req(),{...env,AI_RATE_LIMIT:{limit:async()=>({success:false})}},'AI_RATE_LIMIT',429);
+ assert.equal(prompts.length,0);
+});
+test('profile, settings and catalogue transport/schema/role failures are separately diagnosable',async t=>{
+ const {env,prompts}=setup(t);
+ t.mock.restoreAll();
+ for(const [failure,expected,status] of [['auth-expired','AI_AUTH_REQUIRED',401],['auth-role','AI_AUTH_ROLE',403],['auth-http','AI_PROFILE',503],['auth-json','AI_PROFILE',503],['auth-transport','AI_PROFILE',503],['settings-http','AI_SETTINGS',503],['settings-transport','AI_SETTINGS',503],['catalog-http','AI_CATALOG',503],['catalog-transport','AI_CATALOG',503]]){
+  t.mock.method(globalThis,'fetch',async url=>{
+   const path=new URL(url).pathname;
+   if(path.endsWith('/auth/profile')){
+    if(failure==='auth-transport')throw Error('PRIVATE_TEST');
+    if(failure==='auth-json')return new Response('PRIVATE_TEST');
+    if(failure==='auth-expired')return Response.json({}, {status:401});
+    if(failure==='auth-http')return Response.json({}, {status:500});
+    return Response.json({user:{id:'real-user',role:failure==='auth-role'?'seller':'customer'}});
+   }
+   if(path.endsWith('/settings/public')){
+    if(failure==='settings-transport')throw Error('PRIVATE_TEST');
+    return failure==='settings-http'?Response.json({}, {status:500}):Response.json({data:{}});
+   }
+   if(path.endsWith('/products/public')){
+    if(failure==='catalog-transport')throw Error('PRIVATE_TEST');
+    return failure==='catalog-http'?Response.json({}, {status:500}):Response.json({data:rows});
+   }
+   throw Error('PRIVATE_TEST');
+  });
+  const result=await aiChat(req(),env);const body=await result.json();assert.equal(result.status,status,failure);assert.equal(body.code,expected,failure);assert.doesNotMatch(JSON.stringify(body),/PRIVATE_TEST|real-user/);t.mock.restoreAll();
+ }
+ assert.equal(prompts.length,0);
+});
+test('eligible model call is exactly once and provider exceptions and malformed response are differentiated',async t=>{
+ const {env}=setup(t);let count=0;
+ for(const [run,code] of [[async()=>{throw Error('PRIVATE_TEST')},'AI_MODEL_ERROR'],[async()=>({response:'PRIVATE_TEST'}),'AI_MODEL_RESPONSE'],[async()=>({response:{answer:'',productIds:[]}}),'AI_MODEL_RESPONSE']]){
+  const result=await aiChat(req(),{...env,AI:{run:async()=>{count++;return run()}}});const body=await result.json();
+  assert.equal(result.status,503);assert.equal(body.code,code);assert.doesNotMatch(JSON.stringify(body),/PRIVATE_TEST/);
+ }
+ assert.equal(count,3);const result=await aiChat(req(),{...env,AI:{run:async()=>{count++;return {response:{answer:'Katalog yanıtı',productIds:['p-1']}}}}});assert.equal(result.status,200);assert.equal(count,4);
+});

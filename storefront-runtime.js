@@ -877,7 +877,18 @@ function restoreProductAi(){
 function closeAiOverlay(){if(aiReturnState){if(history.state?.popitryProductAi){history.back();return}restoreProductAi();return}go('home')}
 function clearOverlayChat(){clearChat(aiOverlayContext)}
 function bindAiHistory(){window.addEventListener('popstate',()=>{if(currentView==='ai'&&aiReturnState&&!history.state?.popitryProductAi)restoreProductAi()})}
-let aiReadiness={status:'unknown',checkedAt:0},aiReadinessRequest=null;
+let aiReadiness={status:'unknown',checkedAt:0,code:null},aiReadinessRequest=null;
+const AI_FAILURE_COPY=Object.freeze({
+ AI_METHOD:'AI isteği desteklenmiyor.',AI_ORIGIN:'AI isteğinin kaynağı geçersiz.',AI_CONTENT_TYPE:'AI isteği geçersiz.',
+ AI_ENVIRONMENT:'AI bu ortamda kullanılamıyor.',AI_MODEL_BINDING:'AI sağlayıcı bağlantısı yapılandırılmamış.',AI_RATE_BINDING:'AI kullanım güvenliği yapılandırılmamış.',
+ AI_AUTH_REQUIRED:'AI için yeniden giriş yap.',AI_AUTH_ROLE:'AI müşteri oturumu gerektirir.',AI_INPUT:'AI mesajı veya ürün bilgisi geçersiz.',AI_INPUT_LIMIT:'AI mesajı çok uzun.',
+ AI_PROFILE:'Müşteri oturumu şu anda doğrulanamıyor.',AI_RATE_UNAVAILABLE:'AI kullanım sınırı şu anda doğrulanamıyor.',AI_RATE_LIMIT:'AI kullanım sınırına ulaşıldı. Biraz sonra tekrar dene.',
+ AI_SETTINGS:'Mağaza ayarları şu anda okunamıyor.',AI_MAINTENANCE:'Mağaza bakımda.',AI_CATALOG:'Ürün kataloğu şu anda okunamıyor.',AI_PRODUCT_MISSING:'Ürün artık satışta değil.',
+ AI_BUDGET:'Bütçeyi örneğin 1.000,50 TL altı şeklinde yaz.',AI_MODEL_ERROR:'AI sağlayıcısı şu anda yanıt veremiyor.',AI_MODEL_RESPONSE:'AI sağlayıcısından anlaşılır bir yanıt alınamadı.',AI_TRANSPORT:'AI bağlantısı şu anda tamamlanamadı.'
+});
+function aiFailureCode(value,fallback='AI_TRANSPORT'){return typeof value==='string'&&Object.hasOwn(AI_FAILURE_COPY,value)?value:fallback}
+function aiFailureText(code){const safe=aiFailureCode(code);return AI_FAILURE_COPY[safe]+' ('+safe+')'}
+
 function parseAiReadiness(data){return data?.success===true&&data.source==='workers-ai'&&data.inferenceVerified===false&&data.requiresAuthentication===true&&['configured','unavailable'].includes(data.status)?data.status:'unknown'}
 function aiStatusCopy(status,hasToken,waiting,checking,failure,answered){
  if(checking)return 'AI bağlantısı kontrol ediliyor…';if(waiting)return 'Yanıt hazırlanıyor';if(status==='unavailable')return 'AI kullanılamıyor · Katalog araması açık';if(!hasToken)return status==='configured'?'AI yapılandırıldı · Giriş gerekli':'AI bağlantısı henüz doğrulanmadı · Giriş gerekli';if(failure)return 'AI yanıtı alınamadı';if(answered)return 'AI yanıtı · Ürün bilgilerini katalogdan doğrula';
@@ -889,7 +900,7 @@ async function refreshAiReadiness(force=false){
  if(preview||maintenanceNotice){aiReadiness={status:'unavailable',checkedAt:Date.now()};repaintAiReadiness();return aiReadiness.status}
  if(aiReadinessRequest)return aiReadinessRequest;
  if(!force&&Date.now()-aiReadiness.checkedAt<30000)return aiReadiness.status;
- aiReadinessRequest=(async()=>{let status='unknown';try{const response=await fetch(new URL('/api/ai/status',location.origin),{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});if(response.ok)status=parseAiReadiness(await response.json())}catch{}aiReadiness={status,checkedAt:Date.now()};aiReadinessRequest=null;repaintAiReadiness();return status})();
+ aiReadinessRequest=(async()=>{let status='unknown',code=null;try{const response=await fetch(new URL('/api/ai/status',location.origin),{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});if(response.ok){const data=await response.json();status=parseAiReadiness(data);if(status==='unavailable')code=aiFailureCode(data.code,'AI_ENVIRONMENT')}}catch{}aiReadiness={status,checkedAt:Date.now(),code};aiReadinessRequest=null;repaintAiReadiness();return status})();
  return aiReadinessRequest;
 }
 function openAiCatalogueSearch(productId,query=''){
@@ -927,17 +938,18 @@ async function ask(q,productId=null){
  if(!token){const draft=chatInputFor(productId);if(draft)draft.value=message;chatFailures.set(key,'Gerçek AI asistanını kullanmak için giriş yap.');renderChat(productId);return}
  if(preview||maintenanceNotice){chatFailures.set(key,'AI bu ortamda kullanılamaz.');renderChat(productId);return}
  const session=token;checkingChats.add(key);chatFailures.delete(key);renderChat(productId);let ready;try{ready=await refreshAiReadiness(aiReadiness.status!=='configured')}finally{checkingChats.delete(key)}if(token!==session)return;
- if(ready!=='configured'){const draft=chatInputFor(productId);if(draft&&!draft.value)draft.value=message;chatFailures.set(key,'AI bağlantısı kullanılamıyor. Gerçek katalogda arama yapabilirsin.');renderChat(productId);return}
+ if(ready!=='configured'){const draft=chatInputFor(productId);if(draft&&!draft.value)draft.value=message;chatFailures.set(key,aiFailureText(aiReadiness.code||'AI_TRANSPORT')+' Gerçek katalogda arama yapabilirsin.');renderChat(productId);return}
  const conversation=messagesFor(productId),history=conversation.slice(-8).map(({role,content})=>({role,content}));
  conversation.push({role:'user',content:message});pendingChats.add(key);chatFailures.delete(key);
  const input=chatInputFor(productId);if(input)input.value='';renderChat(productId);
  try{
   const response=await fetch(new URL('/api/ai/chat',location.origin),{method:'POST',headers:{Authorization:'Bearer '+session,'Content-Type':'application/json'},credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000),body:JSON.stringify({message,productId,history})});
-  let data;try{data=await response.json()}catch{throw Error('AI sağlayıcısı bağlı değil veya sunucu yanıtı okunamadı.')}
-  if(!response.ok||data?.success!==true||data.source!=='workers-ai'||typeof data.answer!=='string'||!Array.isArray(data.productIds))throw Error(data?.message||'AI yanıtı alınamadı.');
+  let data;try{data=await response.json()}catch{throw Error('AI_TRANSPORT')}
+  if(!response.ok||data?.success!==true)throw Error(aiFailureCode(data?.code,response.status===401?'AI_AUTH_REQUIRED':'AI_TRANSPORT'));
+  if(data.source!=='workers-ai'||typeof data.answer!=='string'||!Array.isArray(data.productIds))throw Error('AI_MODEL_RESPONSE');
   if(token!==session||conversations.get(key)!==conversation)return;
   conversation.push({role:'assistant',content:data.answer.slice(0,4000),productIds:[...new Set(data.productIds)].filter(id=>productFromServer(id)?.stock>0).slice(0,6)});
- }catch(err){if(token===session&&conversations.get(key)===conversation){conversation.pop();chatFailures.set(key,err.message||'AI yanıtı alınamadı.');if(input&&input.isConnected&&(!productId||P5(activeDetailId)?.realId===productId||overlayFor(productId))&&!input.value)input.value=message}}
+ }catch(err){if(token===session&&conversations.get(key)===conversation){conversation.pop();chatFailures.set(key,aiFailureText(err?.message));if(input&&input.isConnected&&(!productId||P5(activeDetailId)?.realId===productId||overlayFor(productId))&&!input.value)input.value=message}}
  finally{if(token===session&&conversations.get(key)===conversation){pendingChats.delete(key);renderChat(productId)}}
 }
 function hello(){renderChat(null)}
