@@ -13,6 +13,7 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
  for(const width of [390,768,1024,1440]){
   const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
   let settings=structuredClone(data['settings/public']),role='customer',cart=[],fav=new Set(),calls=[],reviewReads=0,questions=0,authCalls=0,knownOrders=[],alerts=new Map(),follows=new Set(),wallet={balance:'12.50',loyaltyPoints:'20',currency:'TRY'};
+  let failPrivate=new Set(),expireWallet=false,slowAddresses=false,rejectCartAdd=false;
   const address={id:'isolated-address',title:'Ev',fullName:'Isolated Test',phone:'5551234567',addressLine:'Test adresi',district:'Test',city:'İstanbul',postalCode:'34000',countryCode:'TR',isDefault:true};
   await ctx.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async value=>{window.__shared=value},configurable:true})});
   await ctx.route('https://popitry.local.test/**',r=>r.request().url().includes('/storefront-runtime.js')?r.fulfill({contentType:'text/javascript',body:runtime}):r.request().url().includes('/integration.css')?r.fulfill({contentType:'text/css',body:responsive}):r.fulfill({contentType:'text/html',body:html}));
@@ -25,6 +26,11 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    if(method==='GET'&&k.startsWith('price-history/')){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(actual.some(p=>p.id===id));return r.fulfill({json:{success:true,source:'recorded_price_observations',productId:id,currency:'TRY',points:[{price:120,observedAt:'2026-12-26T10:00:00Z'},{price:95,observedAt:'2026-12-27T10:00:00Z'}]}})}
    if(method==='GET'&&k.startsWith('store-follows/count/')){const id=decodeURIComponent(k.split('/').at(-1));return r.fulfill({json:{success:true,storeId:id,count:2+(follows.has(id)?1:0)}})}
    assert.equal(headers.authorization,'Bearer isolated-test-token','private API must use the authenticated test session');
+   if(method==='GET'&&k==='wallet'&&expireWallet)return r.fulfill({status:401,contentType:'text/plain',body:'Expired'});
+   if(method==='GET'&&failPrivate.has(k))return r.fulfill({status:503,json:{success:false,message:'Isolated unavailable'}});
+   if(method==='GET'&&k==='addresses'&&slowAddresses)await new Promise(resolve=>setTimeout(resolve,200));
+   if(method==='POST'&&k==='cart/items'&&rejectCartAdd)return r.fulfill({status:409,json:{success:false,message:'Isolated stock conflict'}});
+
    if(k==='price-alerts'&&method==='GET')return r.fulfill({json:{items:[...alerts.values()],delivery:'in_app_status_only'}});
    if(k==='price-alerts'&&method==='POST'){const id=req.postDataJSON().productId;const p=actual.find(x=>x.id===id);assert.ok(p);alerts.set(id,{productId:id,targetPrice:Number(p.salePrice??p.price),createdAt:'2026-12-27T10:00:00Z',triggeredAt:null,triggeredPrice:null});calls.push('alert:add:'+id);return r.fulfill({json:{success:true}})}
    if(k.startsWith('price-alerts/')&&method==='DELETE'){const id=decodeURIComponent(k.split('/').at(-1));assert.ok(alerts.delete(id));calls.push('alert:remove:'+id);return r.fulfill({json:{success:true}})}
@@ -98,6 +104,34 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    await page.evaluate(()=>go('store'));await page.locator('#storeHeroTitle').click();await page.waitForSelector('[data-follow-index]');const storeId=await page.evaluate(()=>state.stores[0].id);await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(id=>state.follows.some(x=>x.storeId===id),storeId);assert.ok(follows.has(storeId));await page.locator('[data-follow-count="0"]').waitFor();await page.waitForFunction(()=>document.querySelector('[data-follow-count="0"]')?.textContent.includes('3 takipçi'));await page.locator('[data-follow-index="0"]').click();await page.waitForFunction(()=>state.follows.length===0);assert.equal(follows.size,0);
 
    await page.evaluate(()=>go('profile'));await page.evaluate(()=>setAccTab('overview'));if([390,1440].includes(width))await page.screenshot({path:'/tmp/orig-pop-profile-'+width+'.png'});
+   if(width===390){
+    await page.waitForFunction(()=>!busy);
+    const simple=await page.evaluate(()=>state.products.find(p=>p.stock>0&&!p.variants.length)?.id);
+    if(simple){
+     await page.evaluate(id=>openDetail(id),simple);rejectCartAdd=true;
+     await page.evaluate(()=>buyNowDetail());
+     assert.equal(await page.evaluate(()=>currentView),'detail','failed add must not open cart');
+     assert.equal(cart.length,0);rejectCartAdd=false;
+     await page.evaluate(()=>buyNowDetail());
+     await page.waitForFunction(()=>currentView==='cart'&&!busy);
+     assert.equal(cart.length,1);
+    }
+    failPrivate=new Set(['orders/my-orders','addresses','wallet','wishlist']);
+    await page.evaluate(async()=>{await refreshPrivate();setAccTab('overview')});
+    const overview=await page.locator('#accContent').textContent();
+    assert.match(overview,/Cüzdan bilgisi alınamadı/);assert.match(overview,/Sipariş bilgisi alınamadı/);
+    assert.doesNotMatch(overview,/Cüzdan kaydı bulunamadı|Aktif siparişin bulunmuyor/);
+    await page.evaluate(()=>setAccTab('addresses'));assert.match(await page.locator('#accContent').textContent(),/Adres bilgisi alınamadı/);
+    await page.evaluate(()=>setAccTab('collection'));assert.match(await page.locator('#accContent').textContent(),/Favori bilgisi alınamadı/);
+    failPrivate.clear();await page.evaluate(()=>refreshPrivate());
+    await page.evaluate(()=>{document.querySelector('#receiptBody').textContent='Previous private order';document.querySelector('#receiptModal').classList.add('open');document.querySelector('#chkAddrList').textContent='Previous private address';document.querySelector('#checkoutModal').classList.add('open')});
+    slowAddresses=true;expireWallet=true;await page.evaluate(()=>refreshPrivate().catch(()=>{}));
+    assert.equal(await page.evaluate(()=>state.user),null);
+    assert.deepEqual(await page.evaluate(()=>[state.addresses.length,state.orders.length,state.cart.length,state.wallet,selectedAddress]),[0,0,0,null,null]);
+    assert.equal(await page.locator('#receiptModal.open').count(),0);assert.equal(await page.locator('#checkoutModal.open').count(),0);
+    assert.equal(await page.locator('#receiptBody').textContent(),'');assert.equal(await page.locator('#chkAddrList').textContent(),'');
+    assert.equal(await page.locator('#accountLogin').count(),1);
+   }
   }
   if(width===1440){
    // Model a durable settings write in an isolated test endpoint, then reload from that persisted response.
