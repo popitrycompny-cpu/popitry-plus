@@ -1533,9 +1533,9 @@
         <div class="gallery-big"><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><button class="btn-primary btn-sm store-jump" onclick="go('store')">Mağaza →</button></div>
         <div id="detGalleryNav" class="detail-thumbs" hidden></div><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Ürün videosunu aç</a>
       </div>
-      <div class="surface" style="display:flex;flex-direction:column;justify-content:space-between;">
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:550;margin-bottom:6px;"><span id="detStore"></span><span class="star-val" id="detRating">—</span></div>
+      <div class="surface detail-summary" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="detail-facts">
+          <div class="detail-seller-row" style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:550;margin-bottom:6px;"><span id="detStore"></span><span class="star-val" id="detRating">—</span></div>
           <h1 style="font-size:26px;font-weight:600;letter-spacing:-0.025em;margin-bottom:8px;" id="detTitle">Ürün bilgisi yükleniyor</h1>
           <div class="price-row"><span class="price-now" style="font-size:24px;" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div>
           <div class="det-installment-bar"><span id="detInstallmentText"></span><span style="color:var(--green);font-weight:600;">Stok bilgisi yükleniyor</span></div>
@@ -1549,14 +1549,14 @@
               <div class="price-hist-stat"><span>En Yüksek</span><strong id="phMax">₺0</strong></div>
             </div>
           </div>
-          <div style="font-size:12px;font-weight:550;">Renk — <span id="detColorName">Seçenek</span></div>
+          <div class="detail-variant-label" style="font-size:12px;font-weight:550;">Renk — <span id="detColorName">Seçenek</span></div>
           <div class="swatches">
             <div class="swatch active" style="background:#1d1d1f" onclick="pickSwatch(this,'Uzay Siyahı')"></div>
             <div class="swatch" style="background:#e5ddd0" onclick="pickSwatch(this,'Kum Beji')"></div>
             <div class="swatch" style="background:#1e3a5f" onclick="pickSwatch(this,'Gece Mavisi')"></div>
           </div>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <div class="detail-purchase" style="display:flex;gap:7px;flex-wrap:wrap;">
           <button class="btn-primary" style="flex:1.4;padding:11px;" id="detAddBtn">Sepete Ekle</button>
           <button class="btn-blue" style="flex:1;padding:11px;" id="detailBuyNow" onclick="buyNowDetail()">Hemen Al</button>
           <button class="btn-secondary" id="detAlertBtn" title="Fiyat Alarmı" onclick="toggleDetailAlert()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg></button>

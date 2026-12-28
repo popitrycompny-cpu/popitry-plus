@@ -117,3 +117,137 @@ body[data-mercury-theme-button-radius] :is(.btn-primary,.btn-secondary,.btn-blue
 #aiPriceSummary svg{display:none!important}
 #aiPriceSummary:not([hidden]),#aiSelectionTotal:not([hidden]){display:flex}
 #aiPriceSummary[hidden],#aiSelectionTotal[hidden],#aiMatchBadge[hidden]{display:none!important}
+
+/* Compact phone layouts: keep the same desktop theme and navigation destinations.
+   Use smaller gaps, not unreadably small text, and keep primary touch controls large. */
+@media(max-width:820px){
+  .bottom-dock-wrap{bottom:max(7px,env(safe-area-inset-bottom))!important;padding-inline:8px}
+  .dock-pill{height:54px!important;min-width:0;max-width:400px!important;padding:3px 5px}
+  .dock-item{height:44px;padding-inline:3px;gap:2px;font-size:10px;min-width:0}
+  .dock-ai-orb{flex:0 0 44px;width:44px;height:44px;margin:0 2px}
+  .app{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  #compareBar{bottom:calc(60px + max(7px,env(safe-area-inset-bottom)))!important}
+  .toast{bottom:calc(69px + max(7px,env(safe-area-inset-bottom)))!important}
+}
+@media(max-width:640px){
+  .app{padding-inline:10px}
+  header.topbar{height:44px;gap:5px;padding:0 6px 0 12px;margin-bottom:8px}
+  .top-actions{gap:3px}
+  .hero-bento{gap:7px;margin-bottom:9px}
+  .hero-flagship{padding:12px;gap:9px;grid-template-columns:minmax(0,1fr) clamp(70px,23vw,92px)}
+  .hero-title{font-size:20px;line-height:1.1;margin:5px 0}
+  .hero-eyebrow{font-size:10px;padding:3px 8px}
+  .hero-sub{font-size:11.5px;line-height:1.35;margin-bottom:8px}
+  .hero-cta{gap:5px}
+  .hero-cta button{padding:7px 9px;min-height:32px}
+  .hero-side-col{gap:7px}
+  .hero-deal-card{grid-template-columns:57px minmax(0,1fr);padding:8px;gap:9px}
+  .hero-deal-card>div:nth-child(2){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 5px}
+  .hero-deal-card>div:nth-child(2)>.prod-badge{grid-column:1/-1;justify-self:start;margin:0!important}
+  .hero-deal-card>div:nth-child(2)>div:not(.price-row){grid-column:1/-1;font-size:13px!important;line-height:1.2;overflow-wrap:anywhere}
+  .hero-deal-card .btn-primary{min-height:30px;justify-self:end}
+  .hero-ai-mini{padding:7px 9px;gap:7px}
+  .hero-ai-mini .ai-orb{width:29px;height:29px}
+  .cmd-wrap{margin:9px auto 11px}.cmd-chips{margin-top:6px}
+  .sec-head{margin:13px 0 7px}
+  .mood-bar{margin-bottom:8px}
+  .surface,.acc-hero-card{padding:12px}
+  .prod-card{padding:6px;gap:4px}
+  .prod-img{border-radius:11px}
+  .prod-foot .btn-primary{min-height:30px}
+  .prod-meta .star-val{min-width:0;overflow-wrap:anywhere}
+  /* Single search result uses the full width; multiple results still have two columns. */
+  .unified-search{gap:9px}
+  .search-heading,.personal-head h1{font-size:21px;margin-bottom:7px}
+  .search-tabs{margin:8px 0;gap:5px}
+  .search-tabs .chip{min-height:34px}
+  #searchFilters{gap:7px;font-size:13px}
+  #searchFilters .field-input{padding:7px 9px;min-width:0}
+  #searchAiBubble{font-size:12px;margin-top:6px}
+  #searchResults>.prod-card:only-child{grid-column:1/-1;display:grid;grid-template-columns:clamp(96px,30vw,125px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:4px 9px;align-items:start}
+  #searchResults>.prod-card:only-child .prod-img{grid-column:1;grid-row:1/5;width:100%;align-self:center}
+  #searchResults>.prod-card:only-child :is(.prod-store,.prod-title,.prod-meta,.prod-foot){grid-column:2;min-width:0}
+  #searchResults>.prod-card:only-child .prod-title{min-height:0;font-size:13px}
+  #searchResults>.prod-card:only-child .prod-foot{align-self:end}
+  #searchResults>.search-entity:only-child{grid-column:1/-1}
+  #searchResults>div:not(.prod-card):only-child,#aiBoard>div:not(.prod-card):only-child{grid-column:1/-1;padding:7px 0!important;font-size:13px}
+  #quickViewBody>div{gap:10px!important}
+  #quickViewBody>div>img{height:clamp(140px,45vw,212px);aspect-ratio:auto!important;object-fit:contain!important;background:var(--card-img)}
+  #quickViewModal .pro-modal{max-height:calc(100dvh - 30px);overflow-y:auto}
+  /* Put actual buying actions before secondary information on phones. */
+  #view-detail .detail-hero{gap:8px;margin-bottom:10px}
+  #view-detail .detail-hero>.surface:first-child{padding:7px!important}
+  #view-detail .gallery-big{height:clamp(172px,56vw,250px);border-radius:12px}
+  #view-detail .store-jump,#detZoom{min-height:32px}
+  #detZoom{left:7px;bottom:7px}
+  .detail-thumbs{gap:5px;margin-top:6px}
+  .detail-thumbs img{width:48px;height:48px}
+  #view-detail .detail-summary{justify-content:flex-start!important}
+  .detail-facts{display:contents}
+  .detail-seller-row{gap:6px;flex-wrap:wrap;font-size:11px!important;margin-bottom:4px!important}
+  #detTitle{font-size:clamp(19px,5.5vw,23px)!important;line-height:1.18;margin-bottom:4px!important;overflow-wrap:anywhere}
+  #detPrice{font-size:23px!important}
+  .detail-summary .price-row{margin:5px 0 7px;flex-wrap:wrap}
+  .det-installment-bar{margin:2px 0 7px;padding:7px 9px}
+  .detail-variant-label:has(+.swatches:empty),.detail-summary .swatches:empty{display:none}
+  .detail-summary .swatches{margin:5px 0 6px}
+  #barQuantity{order:1;margin:5px 0 8px;gap:8px}
+  #barQuantity button{min-width:40px;min-height:38px}
+  .detail-purchase{order:2;gap:6px!important;display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 43px 43px}
+  .detail-purchase>button{min-height:43px;padding:8px 5px!important;font-size:12px;min-width:0}
+  #detShipping{order:3;margin:9px 0 0;padding:8px 9px;font-size:12px}
+  .detail-summary .price-hist-card{order:4;margin:8px 0 0;padding:8px}
+  .price-hist-head{gap:5px;flex-wrap:wrap}
+  .price-hist-head .status-pill{padding:3px 6px;font-size:10px}
+  #priceHistSvgWrap svg{height:48px!important}
+  .price-hist-stat{padding:5px;min-width:0}
+  .price-hist-stats{gap:4px}
+  .detail-description,.detail-ai{margin-bottom:10px}
+  .detail-description p{margin:7px 0;line-height:1.5}
+  #detSpecs>div{gap:8px;overflow-wrap:anywhere}
+  #detSpecs>div>*{min-width:0}
+  /* Chat grows only with messages; no blank stage before the text field. */
+  .pop-ai-layout{gap:9px}
+  #aiChatLog,#detAiLog{min-height:0;max-height:min(45dvh,340px);margin:8px 0;padding:2px;gap:6px}
+  #aiChatLog .bubble,#detAiLog .bubble{padding:8px 10px;font-size:13px;line-height:1.42}
+  .chat-tools{gap:5px;margin:6px 0}
+  .chat-tools button{min-height:32px}
+  .chat-composer{border-radius:14px;padding:6px;gap:6px}
+  .chat-composer textarea{min-height:46px;max-height:130px;font-size:16px;padding:5px;line-height:1.35;resize:vertical}
+  .chat-composer button{min-height:42px;padding:8px 12px}
+  .chat-privacy{margin-top:6px;font-size:11.5px}
+  #detAiCard h2{font-size:17px;line-height:1.25}
+  #aiBoard>div:not(.prod-card):only-child{padding-top:0!important}
+  /* Smaller personal feed, without cutting the product photo or obscuring actions. */
+  .personal-head{padding:10px;gap:7px;margin-bottom:7px}
+  .personal-head h1{margin:0}
+  .personal-head p{margin-top:2px}
+  .personal-count{margin:5px}
+  #view-reels .reels-shell{height:clamp(340px,calc(100dvh - 240px - env(safe-area-inset-bottom)),510px)!important;min-height:340px!important;margin-bottom:10px;border-radius:20px}
+  .reel-media{object-fit:contain;inset:38px 0 100px;height:calc(100% - 138px);transform:none;animation:none}
+  .reel-grad{background:linear-gradient(180deg,rgba(0,0,0,.65),transparent 26%,transparent 55%,rgba(0,0,0,.94) 100%)}
+  .reel-rail{right:9px;bottom:72px;gap:7px}
+  .reel-act-circle{width:38px;height:38px}
+  .reel-act{font-size:10px;gap:2px;min-height:44px}
+  .reel-bottom{left:12px;right:61px;bottom:13px}
+  .reel-title{font-size:16px;line-height:1.2}
+  .reel-desc{font-size:12px;line-height:1.35;margin:4px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .reel-price{font-size:16px}
+  .reel-price-bar{gap:5px}
+  .reel-buy-btn{min-height:36px;padding:7px 10px;font-size:12px}
+  .reel-top-head{top:20px;left:10px;right:10px}.reel-brand-pill{font-size:11px;padding:4px 7px}
+  .acc-hero-banner{padding:11px;gap:9px}
+  .acc-stat{padding:7px 3px!important}
+  .ios-row{padding:11px 12px;gap:8px}
+  footer.pop-footer{padding:13px;gap:10px;margin-top:18px}
+  .pop-footer-links{gap:9px 12px}
+}
+@media(max-width:360px){
+  header.topbar{padding-left:9px;gap:3px}
+  .top-actions{gap:1px}
+  .hero-flagship{padding:11px;gap:7px}
+  .hero-cta button{padding:6px 8px;font-size:10.5px}
+  .detail-purchase{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 39px 39px;gap:4px!important}
+  .detail-purchase>button{font-size:11.5px}
+  .reel-rail{right:6px}
+}
