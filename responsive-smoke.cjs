@@ -175,7 +175,7 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>820);
    assert.equal(await page.locator('#nojs h2').count(),0);assert.equal(await page.locator('.app').isVisible(),false);
    // Retry reads existing settings again; no simulated write escapes the test.
    settings=structuredClone(data['settings/public']);
-   await page.locator('#nojs button').click();await page.waitForSelector('#homeProducts .prod-card');
+   await page.locator('#nojs button').click();await page.waitForSelector(width<=900?'#hf .feed-photo':'#homeProducts .prod-card');
    assert.equal(await page.locator('#nojs').count(),0);assert.equal(await page.locator('.app').isVisible(),true);
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
