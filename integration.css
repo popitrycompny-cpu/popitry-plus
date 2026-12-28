@@ -459,4 +459,4 @@ html:has(#galleryZoom[open]){overflow:hidden}
 /* Fill the actual content column on tablets and the wider personal-feed
    source shell on desktop; don't leave the old 430/540px inner max-width. */
 @media(min-width:641px) and (max-width:900px){.app{padding-inline:14px}#view-home #widgetSection{max-width:none;width:100%}#view-reels .reels-outer,#view-reels .reels-shell{max-width:none;width:100%}}
-@media(min-width:901px){#view-reels .reels-outer{max-width:1020px;width:100%}}
+
