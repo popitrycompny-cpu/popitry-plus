@@ -128,3 +128,36 @@ test('eligible model call is exactly once and provider exceptions and malformed 
  }
  assert.equal(count,3);const result=await aiChat(req(),{...env,AI:{run:async()=>{count++;return {response:{answer:'Katalog yanıtı',productIds:['p-1']}}}}});assert.equal(result.status,200);assert.equal(count,4);
 });
+
+test('Cloudflare quota, model access, capacity and timeout errors have safe distinct diagnostics and never retry',async t=>{
+ const {env}=setup(t);
+ const cases=[
+  [Object.assign(Error('PRIVATE_PROVIDER_DETAIL'),{code:3036}),'AI_MODEL_QUOTA',429],
+  [Error('AiError: 5035: PRIVATE_PROVIDER_DETAIL'),'AI_MODEL_ACCESS',503],
+  [Object.assign(Error('PRIVATE_PROVIDER_DETAIL'),{code:'5018'}),'AI_MODEL_ACCESS',503],
+  [Error('3040: PRIVATE_PROVIDER_DETAIL'),'AI_MODEL_CAPACITY',503],
+  [Object.assign(Error('PRIVATE_PROVIDER_DETAIL'),{code:3007}),'AI_MODEL_TIMEOUT',503],
+  [Error('PRIVATE_PROVIDER_DETAIL contains 3036 without provider prefix'),'AI_MODEL_ERROR',503]
+ ];
+ for(const [error,code,status] of cases){
+  let calls=0;const response=await aiChat(req(),{...env,AI:{run:async()=>{calls++;throw error}}});
+  assert.equal(response.status,status);const body=await response.json();assert.equal(body.code,code);assert.equal(body.success,false);assert.equal(calls,1);assert.doesNotMatch(JSON.stringify(body),/PRIVATE_PROVIDER_DETAIL/);
+ }
+});
+test('model prompt has conservative UTF-8 input and output bounds, keeps selected product and rejects omitted recommendation ids',async t=>{
+ const {env}=setup(t);t.mock.restoreAll();
+ const expanded=Array.from({length:20},(_,i)=>({...product('p-'+(i+1),'Kulaklık '+i,100+i),description:'ş'.repeat(700),tags:Array.from({length:12},(_,j)=>'ç'.repeat(80)),attributes:{brand:'ö'.repeat(160)},specs:Array.from({length:12},(_,j)=>({label:'Ölçü '+j,value:'ğ'.repeat(160)}))}));
+ t.mock.method(globalThis,'fetch',async url=>{const path=new URL(url).pathname;
+  if(path.endsWith('/auth/profile'))return Response.json({user:{id:'real-user',role:'customer'}});
+  if(path.endsWith('/settings/public'))return Response.json({data:{}});
+  if(path.endsWith('/products/public'))return Response.json({data:expanded});
+  throw Error('Unexpected endpoint');
+ });
+ let count=0,uploaded;
+ const history=Array.from({length:8},(_,i)=>({role:i%2?'assistant':'user',content:'ü'.repeat(1200)}));
+ const r=await aiChat(req({message:'Kulaklık',productId:'p-1',history}),{...env,AI:{run:async(model,args)=>{count++;uploaded=args;return {response:{answer:'Katalog yanıtı',productIds:expanded.map(p=>p.id)}}}}});
+ assert.equal(r.status,200);assert.equal(count,1);assert.ok(Buffer.byteLength(JSON.stringify(uploaded.messages),'utf8')<=12000);
+ assert.ok(uploaded.max_tokens<=300);const content=JSON.parse(uploaded.messages.at(-1).content);
+ assert.equal(content.selectedProductId,'p-1');assert.equal(content.catalog[0].id,'p-1');assert.ok(content.catalog.length<20);
+ const result=await r.json();assert.ok(result.productIds.every(id=>content.catalog.some(p=>p.id===id)));
+});

@@ -1092,7 +1092,7 @@ const AI_FAILURE_COPY=Object.freeze({
  AI_AUTH_REQUIRED:'AI için yeniden giriş yap.',AI_AUTH_ROLE:'AI müşteri oturumu gerektirir.',AI_INPUT:'AI mesajı veya ürün bilgisi geçersiz.',AI_INPUT_LIMIT:'AI mesajı çok uzun.',
  AI_PROFILE:'Müşteri oturumu şu anda doğrulanamıyor.',AI_RATE_UNAVAILABLE:'AI kullanım sınırı şu anda doğrulanamıyor.',AI_RATE_LIMIT:'AI kullanım sınırına ulaşıldı. Biraz sonra tekrar dene.',
  AI_SETTINGS:'Mağaza ayarları şu anda okunamıyor.',AI_MAINTENANCE:'Mağaza bakımda.',AI_CATALOG:'Ürün kataloğu şu anda okunamıyor.',AI_PRODUCT_MISSING:'Ürün artık satışta değil.',
- AI_BUDGET:'Bütçeyi örneğin 1.000,50 TL altı şeklinde yaz.',AI_MODEL_ERROR:'AI sağlayıcısı şu anda yanıt veremiyor.',AI_MODEL_RESPONSE:'AI sağlayıcısından anlaşılır bir yanıt alınamadı.',AI_TRANSPORT:'AI bağlantısı şu anda tamamlanamadı.'
+ AI_BUDGET:'Bütçeyi örneğin 1.000,50 TL altı şeklinde yaz.',AI_MODEL_QUOTA:'Günlük ücretsiz AI kotası doldu. Katalog araması kullanılabilir.',AI_MODEL_ACCESS:'AI modeli hesap için şu anda erişilebilir değil.',AI_MODEL_CAPACITY:'AI sağlayıcısı şu anda yoğun. Biraz sonra tekrar dene.',AI_MODEL_TIMEOUT:'AI sağlayıcısı zamanında yanıt vermedi.',AI_MODEL_ERROR:'AI sağlayıcısı şu anda yanıt veremiyor.',AI_MODEL_RESPONSE:'AI sağlayıcısından anlaşılır bir yanıt alınamadı.',AI_TRANSPORT:'AI bağlantısı şu anda tamamlanamadı.'
 });
 function aiFailureCode(value,fallback='AI_TRANSPORT'){return typeof value==='string'&&Object.hasOwn(AI_FAILURE_COPY,value)?value:fallback}
 function aiFailureText(code){const safe=aiFailureCode(code);return AI_FAILURE_COPY[safe]+' ('+safe+')'}
