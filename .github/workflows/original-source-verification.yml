@@ -13,13 +13,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test storefront.test.mjs seller-workspace.test.cjs checkout-payment.test.mjs public-smoke.mjs post-deployment-smoke.test.mjs
+      - run: node --test storefront.test.mjs seller-workspace.test.cjs seller-handoff.test.cjs checkout-payment.test.mjs public-smoke.mjs post-deployment-smoke.test.mjs
       - name: Prepare temporary Chromium browser
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
       - name: Responsive desktop and mobile design, real public data and isolated workflow verification
         run: node responsive-smoke.cjs
+      - name: Isolated parent seller handoff browser fixture (feature gate remains off)
+        run: node seller-handoff-smoke.cjs
       - name: Save screenshots
         if: always()
         uses: actions/upload-artifact@v4

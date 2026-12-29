@@ -190,12 +190,132 @@ function mountFullSellerPanel(doc,{location=globalThis.location,win=globalThis.w
  function leave(){if(timeout!==null){win.clearTimeout(timeout);timeout=null;}frame?.remove();frame=null;title=null;pane.replaceChildren();pane.classList.remove('pw-full-seller');showMode(false);}
  return {active:()=>!pane.hidden,open,suspend,leave};
 }
+// Release-gated parent side of popitry-handoff-v1. Do not enable until the exact
+// Commerce status, issue/redeem and native seller child have passed staging E2E.
+const HANDOFF_V1_ENABLED=false;
+const HANDOFF_PARENT='https://popitry-plus.popitrycompny.workers.dev';
+const HANDOFF_CHILD='https://popitry-seller-web.pages.dev';
+const HANDOFF_SELLER_URL=HANDOFF_CHILD+'/?mode=seller&embed=popitry-handoff-v1';
+const HANDOFF_API=production+'auth/seller/embed/';
+const hExact=(d,keys)=>record(d)&&Object.keys(d).length===keys.length&&keys.every(k=>Object.hasOwn(d,k));
+const hB64=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
+const hHex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const hAllowed=(win,location)=>win.parent===win&&location.origin===HANDOFF_PARENT&&new URLSearchParams(location.search).get('preview')!=='mercury';
+function createParentSellerHandoff({win,location,frame,enabled=false,transport=globalThis.fetch,onPhase=()=>{},timer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout,makeAbort=()=>new AbortController()}={}){
+ let phase='idle',ready=null,registration=false,serverReady=false,expiresTimer=null,epoch=0,controller=null,source=null;
+ let disposed=false,requestUsed=false;
+ function publish(next,message=''){phase=next;onPhase({phase:next,message,registrationEnabled:registration});}
+ function clearDeadline(){if(expiresTimer!==null){clearTimer(expiresTimer);expiresTimer=null;}}
+ function current(e){return !disposed&&e===epoch&&hAllowed(win,location)&&source===frame.contentWindow;}
+ function fail(message){clearDeadline();ready=null;serverReady=false;registration=false;publish('failed',message);}
+ function maybeReady(){if(phase==='waiting'&&ready&&serverReady){clearDeadline();publish('ready');}}
+ function listener(event){
+  if(disposed||!hAllowed(win,location)||event.origin!==HANDOFF_CHILD||event.source!==frame.contentWindow)return;
+  const d=event.data;
+  if(hExact(d,['v','type','requestId','challenge'])&&d.v===1&&d.type==='popitry:seller:ready'&&hB64(d.requestId)&&hHex(d.challenge)){
+   if(phase!=='waiting'||ready)return;
+   source=event.source;ready={requestId:d.requestId,challenge:d.challenge};maybeReady();return;
+  }
+  if(!ready||!hExact(d,['v','type','requestId','state'])||d.v!==1||d.type!=='popitry:seller:state'||d.requestId!==ready.requestId||event.source!==source)return;
+  if(phase==='ticket'&&['authenticated','pending'].includes(d.state)){clearDeadline();publish(d.state);return;}
+  if(phase==='ticket'&&d.state==='failed'){fail('Satıcı oturumu doğrulanamadı. Yeniden giriş yapın.');return;}
+  if(['authenticated','pending'].includes(phase)&&d.state==='signed-out'){clearDeadline();ready=null;serverReady=false;registration=false;publish('signed-out');}
+ }
+ async function start(){
+  if(phase!=='idle'||!enabled||!hAllowed(win,location)||!frame)return false;
+  const e=++epoch;publish('waiting');win.addEventListener('message',listener);
+  // Install listener before src. No browser session is forwarded.
+  frame.src=HANDOFF_SELLER_URL;
+  expiresTimer=timer(()=>{if(!disposed&&e===epoch&&phase==='waiting'){controller?.abort();fail('Satıcı bağlantısı doğrulanamadı. Şifre girmeden yeniden deneyin.');}},15000);
+  try{
+   controller=makeAbort();
+   const r=await transport(HANDOFF_API+'status',{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
+   const d=await r.json();
+   if(disposed||e!==epoch||phase!=='waiting')return false;
+   if(!hAllowed(win,location)||r.status!==200||!hExact(d,['success','enabled','protocol','registrationEnabled'])||d.success!==true||d.enabled!==true||d.protocol!==1||typeof d.registrationEnabled!=='boolean')throw Error('Satıcı ortak giriş hizmeti hazır değil.');
+   serverReady=true;registration=d.registrationEnabled;maybeReady();return true;
+  }catch(_){if(!disposed&&e===epoch&&phase==='waiting')fail('Satıcı ortak giriş hizmeti doğrulanamadı. Şifrenizi girmeden yeniden deneyin.');return false;}
+  finally{controller=null;}
+ }
+ async function submit(kind,raw,registrationAllowed=false){
+  if(phase!=='ready'||!ready||!serverReady||requestUsed||!current(epoch)||!['login','register'].includes(kind))return false;
+  if(kind==='register'&&(!registration||registrationAllowed!==true)){publish('ready','Satıcı kayıtları kapalı.');return false;}
+  const email=text(raw?.email).trim().toLowerCase(),password=text(raw?.password);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||password.length< (kind==='register'?8:1)||password.length>256){publish('ready','E-posta ve şifrenizi kontrol edin.');return false;}
+  const body={requestId:ready.requestId,challenge:ready.challenge,email,password};
+  if(kind==='register'){
+   const name=text(raw?.name).trim(),storeName=text(raw?.storeName).trim(),phone=text(raw?.phone).trim();
+   if(name.length<2||name.length>120||storeName.length<2||storeName.length>120||phone.length>40||password!==text(raw?.confirmPassword)){publish('ready','Ad, mağaza adı ve şifreleri kontrol edin.');return false;}
+   Object.assign(body,{name,storeName,phone});
+  }
+  const e=epoch,requestId=ready.requestId;requestUsed=true;publish('issuing');clearDeadline();
+  controller=makeAbort();
+  expiresTimer=timer(()=>{if(current(e)&&phase==='issuing'){controller?.abort();fail(kind==='register'?'Kayıt sonucu doğrulanamadı. Aynı kaydı tekrar göndermeyin; giriş ile kontrol edin.':'Giriş yanıtı doğrulanamadı. Yeniden giriş yapın.');}},18000);
+  let serialized=JSON.stringify(body);body.password='';if(raw&&Object.hasOwn(raw,'password'))raw.password='';if(raw&&Object.hasOwn(raw,'confirmPassword'))raw.confirmPassword='';
+  try{
+   const response=await transport(HANDOFF_API+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:serialized,credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
+   serialized='';const receipt=await response.json();
+   if(!current(e)||phase!=='issuing'||ready?.requestId!==requestId)return false;
+   if(response.status!==(kind==='register'?201:200)||!hExact(receipt,['success','requestId','code','expiresIn'])||receipt.success!==true||receipt.requestId!==requestId||!hB64(receipt.code)||receipt.expiresIn!==60){
+    // Never expose raw unexpected body or retry ambiguous registration.
+    fail(kind==='register'?'Kayıt doğrulanamadı. Aynı kaydı tekrar göndermeden önce giriş yapın.':'Satıcı girişi doğrulanamadı. Yeniden deneyin.');return false;
+   }
+   clearDeadline();publish('ticket');
+   expiresTimer=timer(()=>{if(current(e)&&phase==='ticket')fail('Giriş kodunun süresi doldu. Yeniden giriş yapın.');},60000);
+   try{source.postMessage({v:1,type:'popitry:seller:ticket',requestId,code:receipt.code},HANDOFF_CHILD);}finally{receipt.code='';}
+   return true;
+  }catch(_){serialized='';if(current(e)&&['issuing','ticket'].includes(phase))fail(kind==='register'?'Kayıt sonucu belirsiz. Aynı kaydı tekrar göndermeyin; giriş ile kontrol edin.':'Satıcı giriş bağlantısı kesildi. Yeniden giriş yapın.');return false;}
+  finally{serialized='';if(e===epoch)controller=null;}
+ }
+ function close(){if(disposed)return;disposed=true;epoch++;clearDeadline();controller?.abort();controller=null;ready=null;source=null;registration=false;win.removeEventListener('message',listener);}
+ return {start,submit,close,phase:()=>phase,registrationEnabled:()=>registration};
+}
+
+function mountHandoffSellerPanel(doc,{location=globalThis.location,win=globalThis.window}={}){
+ const pane=doc.getElementById('pw-seller-workspace'),userPane=doc.getElementById('pw-account-user-pane'),buyerTab=doc.getElementById('pw-account-user-tab'),sellerTab=doc.getElementById('pw-account-seller-tab'),profileHead=doc.getElementById('ph');
+ if(!pane||!userPane||!buyerTab||!sellerTab||!profileHead)throw Error('Hesap düzeni bulunamadı.');
+ const node=(tag,label,klass)=>{const e=doc.createElement(tag);if(label!==undefined)e.textContent=label;if(klass)e.className=klass;return e;};
+ let bridge=null,frame=null,notice=null,listener=()=>{};
+ function showMode(seller){pane.hidden=!seller;userPane.hidden=seller;profileHead.classList.toggle('pw-seller-mode',seller);buyerTab.classList.toggle('on',!seller);sellerTab.classList.toggle('on',seller);buyerTab.setAttribute('aria-selected',String(!seller));sellerTab.setAttribute('aria-selected',String(seller));buyerTab.tabIndex=seller?-1:0;sellerTab.tabIndex=seller?0:-1;}
+ function open(onPhase){
+  if(!HANDOFF_V1_ENABLED||!hAllowed(win,location))return false;
+  listener=typeof onPhase==='function'?onPhase:()=>{};
+  if(bridge&&['authenticated','pending'].includes(bridge.phase())){showMode(true);listener({phase:bridge.phase(),message:'',registrationEnabled:false});return true;}
+  leave();
+  showMode(true);pane.classList.add('pw-full-seller');
+  const head=node('div',undefined,'pw-full-seller-bar'),title=node('h2','Mağazam');title.id='pw-seller-title';title.tabIndex=-1;head.append(title);pane.setAttribute('aria-labelledby',title.id);pane.append(head);
+  notice=node('p','Satıcı bağlantısı doğrulanıyor…','pw-full-seller-notice');notice.setAttribute('role','status');pane.append(notice);
+  frame=node('iframe',undefined,'pw-full-seller-frame');frame.title='Popitry Satıcı Paneli';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.setAttribute('referrerpolicy','no-referrer');frame.hidden=true;
+  pane.append(frame);
+  bridge=createParentSellerHandoff({win,location,frame,enabled:HANDOFF_V1_ENABLED,onPhase:(value)=>{
+   if(!bridge)return;
+   const live=['authenticated','pending'].includes(value.phase);
+   frame.hidden=!live;notice.textContent=live?(value.phase==='pending'?'Satıcı hesabı onay bekliyor.':'Satıcı paneliniz hazır.'):value.message||'Satıcı bağlantısı doğrulanıyor…';
+   listener(value);
+  }});
+  void bridge.start();return true;
+ }
+ function submit(kind,raw,registration){return bridge?bridge.submit(kind,raw,registration):Promise.resolve(false);}
+ function phase(){return bridge?.phase()||'idle';}
+ function registrationEnabled(){return bridge?.registrationEnabled()===true;}
+ function suspend(){if(['authenticated','pending'].includes(phase())){showMode(false);}else leave();}
+ function leave(){bridge?.close();bridge=null;frame?.remove();frame=null;notice=null;pane.replaceChildren();pane.classList.remove('pw-full-seller');showMode(false);}
+ return {active:()=>!pane.hidden,open,submit,phase,registrationEnabled,suspend,leave};
+}
+
 let mounted=null;
 function open(existingBuyer=false,registration=true){
  if(typeof document==='undefined')return;
  if(!mounted)mounted=mountFullSellerPanel(document);
  mounted.open(existingBuyer,registration);
 }
+function handoffEnabled(){return HANDOFF_V1_ENABLED;}
+function handoffAllowed(){return HANDOFF_V1_ENABLED&&hAllowed(globalThis.window,globalThis.location);}
+function openHandoff(onPhase){if(!handoffAllowed())return false;if(!mounted)mounted=mountHandoffSellerPanel(document);return mounted.open(onPhase);}
+function submitHandoff(kind,raw,registration){return mounted?.submit?mounted.submit(kind,raw,registration):Promise.resolve(false);}
+function handoffPhase(){return mounted?.phase?.()||'idle';}
+function handoffRegistrationEnabled(){return mounted?.registrationEnabled?.()===true;}
+function cancelHandoff(){if(mounted?.phase&&!['authenticated','pending'].includes(mounted.phase()))mounted.leave();}
 function suspend(){if(mounted)mounted.suspend();}
 function leave(){if(mounted)mounted.leave();}
 function mode(){return mounted?.active()?'seller':'user';}
@@ -276,5 +396,5 @@ function mount(doc){
   leave(){if(!active())return;version++;busy=false;main.replaceChildren();say('');showMode(false);void client.logout().catch(()=>{});}
  };
 }
-return {createClient,validateProduct,mountFullSellerPanel,open,suspend,leave,mode,production,staging};
+return {createClient,validateProduct,mountFullSellerPanel,createParentSellerHandoff,open,handoffEnabled,handoffAllowed,openHandoff,submitHandoff,handoffPhase,handoffRegistrationEnabled,cancelHandoff,suspend,leave,mode,production,staging};
 });
