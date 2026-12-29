@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=__dirname,PARENT='https://popitry-plus.popitrycompny.workers.dev',SELLER='https://popitry-seller-web.pages.dev',CHILD=SELLER+'/?mode=seller&embed=popitry-handoff-v1',LEGACY=SELLER+'/?mode=seller',API='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/';
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const html=read('index.html'),runtime=read('storefront-runtime.js'),seller=read('seller-workspace.js'),css=read('integration.css'),sellerCss=read('seller-workspace.css');
-assert.ok(seller.includes('const HANDOFF_V1_ENABLED=false;'),'shipping feature gate remains disabled');
+assert.ok(seller.includes('const HANDOFF_V1_ENABLED=true;'),'shipping activation candidate is enabled; server status remains required');
 const fixtureProduct={id:'fixture-product',name:'Isolated product',price:10,stock:{available:1},category:{id:'fixture-category',name:'Fixture category'},store:{id:'fixture-store',name:'Fixture store'},images:[]};
 const publicData={'settings/public':{success:true,data:{commerce:{sellerRegistrationEnabled:true},splashScreen:{enabled:false}}},'products/public?limit=100&page=1':{success:true,data:[fixtureProduct]},'categories/home':{success:true,data:[{id:'fixture-category',name:'Fixture category',slug:'fixture'}]},'stores/public':{success:true,data:[{id:'fixture-store',name:'Fixture store',slug:'fixture-store'}]},'banners/active':{success:true,data:[]},'products/trending?limit=30':{success:true,data:[],source:'recent_paid_deliveries'},'products/recommendations?limit=6':{success:true,data:[]},'payments/methods':{methods:[]}};
 function childDoc({rid,challenge,verifier,mode}){
@@ -26,7 +26,7 @@ async function install(browser,{width=390,enabled=true,mode='approved',serverEna
   const request=r.request(),u=request.url(),method=request.method();
   if(u.startsWith(PARENT+'/')){
    const pathname=new URL(u).pathname;
-   if(pathname==='/seller-workspace.js')return makeFile(r,'text/javascript',enabled?seller.replace('const HANDOFF_V1_ENABLED=false;','const HANDOFF_V1_ENABLED=true;'):seller);
+   if(pathname==='/seller-workspace.js')return makeFile(r,'text/javascript',enabled?seller:seller.replace('const HANDOFF_V1_ENABLED=true;','const HANDOFF_V1_ENABLED=false;'));
    if(pathname==='/storefront-runtime.js')return makeFile(r,'text/javascript',runtime);
    if(pathname==='/integration.css')return makeFile(r,'text/css',css);
    if(pathname==='/seller-workspace.css')return makeFile(r,'text/css',sellerCss);
