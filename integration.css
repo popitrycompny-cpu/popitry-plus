@@ -1018,3 +1018,79 @@ body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:no
 #ai2.ai-classic .ai-privacy{flex:0 0 auto;font-size:10px;max-width:780px;margin:5px 0 0}
 body.source-overlay:has(#ai2.ai-classic.open) .bottom-dock-wrap{display:none!important}
 @media(max-width:600px){#ai2.ai-classic #aiBoard{grid-template-columns:minmax(0,1fr)}#ai2.ai-classic>#ailog{padding:9px!important}#ai2.ai-classic>header{padding:6px 8px!important}#ai2.ai-classic .ai-privacy{font-size:9px}}
+
+/* Full-bleed Sana Özel, matching the requested translucent overlay reference.
+ * Keep each image, video and action sourced from the existing catalogue. */
+body:has(#view-reels.active #rx.natural-reels.open) :is(header.topbar,.main-nav,.bottom-dock-wrap){display:none!important}
+#rx.natural-reels .reel-stage{
+ display:block;position:relative;width:100%;height:100%;max-height:none;margin:0;padding:0;overflow:hidden;box-sizing:border-box
+}
+#rx.natural-reels .reel-visual-frame{
+ position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;background:#12151d
+}
+#rx.natural-reels .reel-ambient{display:none}
+#rx.natural-reels .reel-photo,#rx.natural-reels .reel-video{
+ position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;padding:0!important;object-fit:cover!important;object-position:center!important;transform:none!important
+}
+#rx.natural-reels .reel-visual-frame::after{
+ content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+ background:linear-gradient(to bottom,rgba(8,12,19,.44),transparent 22%,transparent 49%,rgba(8,12,19,.17) 70%,rgba(8,12,19,.72) 100%)
+}
+#rx.natural-reels .reels-topbar{
+ top:calc(10px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));max-width:550px;
+ gap:8px;padding:6px 8px;align-items:center;border:1px solid #ffffff3b;border-radius:28px;background:#11192566!important;backdrop-filter:blur(20px) saturate(1.15);box-shadow:0 5px 24px #0002
+}
+#rx.natural-reels .reels-topbar>div:nth-child(2){flex:1;flex-direction:column;align-items:center;gap:3px;min-width:0}
+#rx.natural-reels .reels-topbar strong{font-size:16px;line-height:1.2}
+#rx.natural-reels .reels-tabs{background:#ffffff13;border-color:#ffffff20;padding:2px;gap:0}
+#rx.natural-reels .reels-tabs button{font-size:11px;padding:5px 8px!important}
+#rx.natural-reels .reels-tabs button.on{background:#ffffff46!important;color:#fff!important}
+#rx.natural-reels .reels-close,#rx.natural-reels #rxMotionBtn{width:34px;height:34px;min-width:34px;background:#ffffff18;color:#fff;border-color:#ffffff29}
+#rx.natural-reels #personalCount{font-size:10px;padding:6px 8px;background:#ffffff16}
+#rx.natural-reels .reels-reason{top:calc(91px + env(safe-area-inset-top,0px));color:#fff;font-size:10px;text-shadow:0 1px 6px #000}
+#rx.natural-reels .reel-media-label{
+ top:calc(110px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));z-index:5;
+ background:#141b2796;backdrop-filter:blur(10px);border:1px solid #ffffff27;padding:5px 8px;font-size:10px
+}
+#rx.natural-reels .reel-action-rail{
+ position:absolute;inset:auto max(12px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) auto;
+ gap:13px;z-index:12;align-items:center;justify-content:end;padding:0
+}
+#rx.natural-reels .natural-reel-action{gap:4px;min-width:48px;color:#fff}
+#rx.natural-reels .natural-reel-action>span{
+ width:44px;height:44px;background:#1b27396b;border-color:#ffffff4a;box-shadow:0 3px 16px #0003;backdrop-filter:blur(18px) saturate(1.2)
+}
+#rx.natural-reels .natural-reel-action svg{width:23px;height:23px}
+#rx.natural-reels .natural-reel-action small{font-size:10px;color:#fff;text-shadow:0 1px 6px #000}
+#rx.natural-reels .reel-info{
+ position:absolute;inset:auto 76px calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));width:auto;max-width:430px;
+ padding:13px 14px;gap:6px;z-index:11;min-width:0;box-sizing:border-box;border:1px solid #ffffff42;border-radius:20px;
+ background:#182130a3;backdrop-filter:blur(20px) saturate(1.15);box-shadow:0 6px 28px #0003;text-shadow:0 1px 3px #0005;color:#fff
+}
+#rx.natural-reels .reel-store-avatar{width:28px;height:28px}
+#rx.natural-reels .reel-store-chip{font-size:12px}
+#rx.natural-reels .reel-info h2{font-size:clamp(15px,4vw,21px);line-height:1.23;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#rx.natural-reels .reel-description{font-size:12px;line-height:1.35;-webkit-line-clamp:2}
+#rx.natural-reels .reel-purchase-row{gap:6px;flex-wrap:wrap}
+#rx.natural-reels .reel-price{font-size:clamp(17px,4.2vw,22px);min-width:0}
+#rx.natural-reels .reel-buy{font-size:12px;min-height:38px;padding:8px 12px!important;text-shadow:none}
+#rx.natural-reels .reel-more{display:none!important}
+#rx.natural-reels .reel-visual-frame:has(.reel-video:not([hidden]))~.reel-info,
+#rx.natural-reels .reel-visual-frame:has(.reel-video:not([hidden]))~.reel-action-rail{bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+#rx.natural-reels .reels-desktop-step{top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));transform:none;flex-direction:row}
+@media(max-width:360px){
+ #rx.natural-reels .reels-topbar{left:6px;right:6px;gap:4px;padding:5px 6px}
+ #rx.natural-reels .reels-tabs button{padding:5px 5px!important;font-size:10px}
+ #rx.natural-reels #personalCount{padding:5px 6px}
+ #rx.natural-reels .reel-info{left:8px;right:62px;padding:10px;gap:5px;border-radius:16px}
+ #rx.natural-reels .reel-action-rail{right:7px;gap:9px}
+ #rx.natural-reels .natural-reel-action>span{width:38px;height:38px}
+ #rx.natural-reels .natural-reel-action svg{width:20px;height:20px}
+ #rx.natural-reels .reel-description{font-size:11px;-webkit-line-clamp:1}
+ #rx.natural-reels .reel-buy{min-height:36px;padding:7px 10px!important}
+}
+@media(max-height:580px){
+ #rx.natural-reels .reel-action-rail{gap:6px}
+ #rx.natural-reels .reel-info{padding:9px;gap:4px}
+ #rx.natural-reels .reel-description{-webkit-line-clamp:1}
+}
