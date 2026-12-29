@@ -89,10 +89,10 @@ function relevantProducts(products,query,productId,budget=Infinity){
  const rest=products.filter(p=>p.id!==productId&&p.stock>0&&p.price<=budget).sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id));
  return [...(selected?[selected]:[]),...rest.slice(0,selected?19:20)];
 }
-async function readBody(request){
+async function readBody(request,limit=24000){
  const reader=request.body?.getReader();if(!reader)throw Error('EMPTY');
  const chunks=[];let size=0;
- while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>24000){await reader.cancel();throw Error('LIMIT')}chunks.push(value)}
+ while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('LIMIT')}chunks.push(value)}
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
  return JSON.parse(new TextDecoder().decode(bytes));
 }
@@ -168,8 +168,73 @@ export async function aiChat(request,env){
   return json({success:true,answer:clean(raw.answer,4000),productIds:[...new Set(raw.productIds.filter(id=>typeof id==='string'&&valid.has(id)))].slice(0,6),source:'workers-ai'});
  }catch{return diagnostic('AI_TRANSPORT')}
 }
+// Separate owner-only advisory surface. The existing Adminium session remains
+// authoritative; no customer auth, database rows, credentials, code tools or
+// new provider keys are accepted. A server-side Pages adapter may call this
+// only after the Free account and shared daily allowance have been verified.
+const ADMIN_AI_ORIGIN='https://popitry-mercur-admin.pages.dev';
+const ADMIN_AUTH_URL='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/adminium-api/api/auth/me';
+const ADMINIUM_PUBLISHABLE_KEY='sb_publishable_BOcuwjz6IVhXDnEozivW7g__3ef4xFw';
+const ADMIN_AI_ERRORS={
+ AI_ADMIN_AUTH:['Geçerli Popitry yönetici oturumu gerekli.',401],
+ AI_ADMIN_ROLE:['Bu yapay zekâ asistanı yalnızca yöneticiye açıktır.',403],
+ AI_ADMIN_SENSITIVE:['Kişisel bilgi, parola, anahtar veya özel kaydı çıkarıp tekrar sor.',400],
+ AI_ADMIN_CONFIG:['Yönetici AI bağlantısı veya ücretsiz hesap doğrulaması eksik.',503]
+};
+const adminAiFail=code=>ADMIN_AI_ERRORS[code]?fail(ADMIN_AI_ERRORS[code][0],ADMIN_AI_ERRORS[code][1],code):diagnostic(code);
+function adminAiExplicitDeny(user){
+ const p=user.permissions;
+ const a=p?.resources?.ai??p?.ai;
+ return (Array.isArray(p?.deny)&&p.deny.includes('ai.chat'))||p?.['ai.chat']===false||a?.chat===false||a?.all===false;
+}
+// Reject conspicuous secrets and private fields; this is not a comprehensive
+// DLP detector. No database/customer/store/source context is fetched.
+function sensitiveAdminPrompt(text){
+ return /[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?90|0)?\s*5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|\bBearer\s+[^\s]{12,}|\b(?:password|passwd|api[_ -]?key|secret|token|şifre|parola)\s*[:=]\s*[^\s]{3,}|-----BEGIN .*PRIVATE KEY-----|\b(?:sb_secret_|ghp_|github_pat_|sk-)[A-Za-z0-9_-]{8,}|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|\b\d{13,19}\b/i.test(text);
+}
+export async function adminAi(request,env,path){
+ const status=path==='/api/admin-ai/status';
+ if(request.method!==(status?'GET':'POST'))return diagnostic('AI_METHOD');
+ if(request.headers.get('origin')!==ADMIN_AI_ORIGIN)return diagnostic('AI_ORIGIN');
+ const authorization=request.headers.get('authorization')||'';
+ if(!/^Bearer [^\s]{16,2048}$/.test(authorization))return adminAiFail('AI_ADMIN_AUTH');
+ // No production configuration flag is added in this draft. The free account
+ // attestation is a release gate, not a substitute for account-level quota.
+ if(env.POPITRY_ADMIN_AI_ENABLED!=='true'||env.POPITRY_ADMIN_AI_FREE_ACCOUNT_CONFIRMED!=='true'||aiEnvironmentError(request,env))return adminAiFail('AI_ADMIN_CONFIG');
+ let profile;
+ try{
+  const response=await fetch(ADMIN_AUTH_URL,{headers:{Authorization:authorization,apikey:ADMINIUM_PUBLISHABLE_KEY,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if([401,403].includes(response.status))return adminAiFail('AI_ADMIN_AUTH');
+  if(!response.ok)return diagnostic('AI_PROFILE');
+  profile=(await response.json())?.user;
+ }catch{return diagnostic('AI_PROFILE')}
+ if(!profile||typeof profile.id!=='string'||!ID.test(profile.id))return diagnostic('AI_PROFILE');
+ if(!['super_admin','admin'].includes(profile.role)||profile.status!=='active'||profile.is_active!==true||profile.is_banned!==false||adminAiExplicitDeny(profile))return adminAiFail('AI_ADMIN_ROLE');
+ if(status)return json({success:true,source:'workers-ai',status:'configured',inferenceVerified:false,advisoryOnly:true,requiresAuthentication:true});
+ if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return diagnostic('AI_CONTENT_TYPE');
+ let body;try{body=await readBody(request,8000)}catch(e){return diagnostic(e.message==='LIMIT'?'AI_INPUT_LIMIT':'AI_INPUT')}
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['message','history'].includes(k))||typeof body.message!=='string'||!body.message.trim()||body.message.length>2000||!Array.isArray(body.history)||body.history.length>8)return diagnostic('AI_INPUT');
+ if(body.history.some(x=>!x||typeof x!=='object'||Object.keys(x).some(k=>!['role','content'].includes(k))||!['user','assistant'].includes(x.role)||typeof x.content!=='string'||x.content.length>1200))return diagnostic('AI_INPUT');
+ const history=body.history.slice(-4).map(x=>({role:x.role,content:x.content.trim()})).filter(x=>x.content);
+ if(sensitiveAdminPrompt(body.message)||history.some(x=>sensitiveAdminPrompt(x.content)))return adminAiFail('AI_ADMIN_SENSITIVE');
+ const messages=[
+  {role:'system',content:'Sen Popitry yönetim ve geliştirme danışmanısın. Türkçe, kısa ve uygulanabilir cevap ver. Her zaman öneri sun; işlem gerçekleştirme, komut çalıştırma, kodu veya canlı ayarları değiştirme. Gerçek kaynak, veri, sipariş, müşteri, satıcı, finans veya yayın bilgisine erişimin yok. Sonuç uydurma, kişisel veri isteme. Genel geliştirme, tasarım, yönetim ve güvenli test yaklaşımını açıklayabilirsin. Örnek kod yalnızca öneridir, otomatik uygulanmaz.'},
+  ...history,{role:'user',content:body.message.trim()}
+ ];
+ if(new TextEncoder().encode(JSON.stringify(messages)).byteLength>8000)return diagnostic('AI_INPUT_LIMIT');
+ for(const key of ['admin:'+profile.id,'all']){
+  let result;try{result=await env.AI_RATE_LIMIT.limit({key})}catch{return diagnostic('AI_RATE_UNAVAILABLE')}
+  if(typeof result?.success!=='boolean')return diagnostic('AI_RATE_UNAVAILABLE');
+  if(!result.success)return diagnostic('AI_RATE_LIMIT');
+ }
+ let result;try{result=await env.AI.run(model,{messages,max_tokens:300,temperature:0.2})}catch(error){return diagnostic(providerDiagnostic(error))}
+ const content=clean(result?.response,4000);
+ if(!content||sensitiveAdminPrompt(content))return diagnostic('AI_MODEL_RESPONSE');
+ return json({success:true,source:'workers-ai',advisoryOnly:true,content});
+}
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ if(path==='/api/admin-ai/status'||path==='/api/admin-ai/chat')return adminAi(request,env,path);
  if(path==='/api/ai/status')return aiStatus(request,env);
  if(path==='/api/ai/chat')return aiChat(request,env);
  if(path.startsWith('/api/'))return fail('Bulunamadı.',404);
