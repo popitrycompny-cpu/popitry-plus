@@ -1404,3 +1404,7 @@ body.dark .category-placeholder.category-symbol{background:linear-gradient(145de
 
 /* Disabled account purchase controls must look unavailable, not merely reject clicks. */
 #cartCheckoutButton:disabled,#couponApplyButton:disabled,#couponQuickPill:disabled,#favAddAll:disabled{opacity:.48;cursor:not-allowed}
+
+/* Unverified campaign controls/claims remain visibly unavailable. */
+#dealFilters button:disabled,#homeMoodPills button:disabled,#view-categories button[onclick="filterOnlySale(true, this)"]:disabled,#view-store button[onclick="filterStoreProds('sale', this)"]:disabled{opacity:.5;cursor:not-allowed}
+#homeProducts .prod-badge[hidden],#view-home .prod-badge[hidden],#detOld[hidden],#detDiscount[hidden],#aiSaveLabel[hidden],#view-home .price-old[hidden]{display:none!important}
