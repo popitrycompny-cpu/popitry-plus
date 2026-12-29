@@ -27,6 +27,11 @@ const ERRORS={
  AI_INPUT:['AI mesajı veya ürün bilgisi geçersiz.',400],
  AI_INPUT_LIMIT:['AI mesajı çok uzun.',413],
  AI_PROFILE:['Müşteri oturumu şu anda doğrulanamıyor.',503],
+ AI_PROFILE_TIMEOUT:['Müşteri oturumu zamanında doğrulanamadı.',503],
+ AI_PROFILE_NETWORK:['Müşteri oturumu sunucusuna ulaşılamadı.',503],
+ AI_PROFILE_HTTP:['Müşteri oturumu sunucusu şu anda yanıt veremiyor.',503],
+ AI_PROFILE_REDIRECT:['Müşteri oturumu bağlantısı doğrulanamadı.',503],
+ AI_PROFILE_CONTRACT:['Müşteri oturumu yanıtı doğrulanamadı.',503],
  AI_RATE_UNAVAILABLE:['AI kullanım sınırı şu anda doğrulanamıyor.',503],
  AI_RATE_LIMIT:['AI kullanım sınırına ulaşıldı. Biraz sonra tekrar dene.',429],
  AI_SETTINGS:['Mağaza ayarları şu anda okunamıyor.',503],
@@ -96,9 +101,17 @@ async function readBody(request){
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
  return JSON.parse(new TextDecoder().decode(bytes));
 }
-async function api(path,headers={}){
- const response=await fetch(commerce+path,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
- let data;try{data=await response.json()}catch{data=null}return {response,data};
+async function api(path,headers={},timeoutMs=10000){
+ // Workers compatibility_date 2026-12-01 rejects redirect:'error' before I/O.
+ // Manual mode NEVER follows Location or forwards an authorization bearer.
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(commerce+path,{headers,redirect:'manual',cache:'no-store',signal:controller.signal});
+  if(!response.ok)return {response,data:null};
+  let data;try{data=await response.json()}catch(error){if(controller.signal.aborted||error?.name==='TimeoutError'||error?.name==='AbortError')throw new DOMException('Request timed out','TimeoutError');data=null}
+  return {response,data};
+ }catch(error){if(controller.signal.aborted||error?.name==='TimeoutError'||error?.name==='AbortError')throw new DOMException('Request timed out','TimeoutError');throw error}
+ finally{clearTimeout(timer)}
 }
 async function catalog(){
  const products=[];
@@ -121,12 +134,17 @@ export async function aiChat(request,env){
  const message=clean(body?.message,2000),productId=body?.productId==null?null:clean(body.productId,128);
  if(!message||productId!==null&&!ID.test(productId)||!Array.isArray(body?.history))return diagnostic('AI_INPUT');
  const history=body.history.slice(-8).filter(x=>['user','assistant'].includes(x?.role)&&typeof x.content==='string').map(x=>({role:x.role,content:clean(x.content,1200)}));
- let profile;try{profile=await api('auth/profile',{Authorization:authorization})}catch{return diagnostic('AI_PROFILE')}
- if(profile.response.status===401||profile.response.status===403)return diagnostic('AI_AUTH_REQUIRED');
- if(!profile.response.ok||!profile.data?.user?.id)return diagnostic('AI_PROFILE');
- if(profile.data.user.role!=='customer')return diagnostic('AI_AUTH_ROLE');
+ let profile;try{profile=await api('auth/profile',{Authorization:authorization},20000)}catch(error){return diagnostic(error?.name==='TimeoutError'?'AI_PROFILE_TIMEOUT':'AI_PROFILE_NETWORK')}
+ const {response,data}=profile;
+ if(response.status===401||response.status===403)return diagnostic('AI_AUTH_REQUIRED');
+ if(response.status===0||response.type==='opaqueredirect'||response.status>=300&&response.status<400)return diagnostic('AI_PROFILE_REDIRECT');
+ if(!response.ok)return diagnostic('AI_PROFILE_HTTP');
+ // Exact deployed Commerce v60 profile receipt. Never trust client role or token claims.
+ const user=data?.user;
+ if(data?.success!==true||typeof user?.id!=='string'||!ID.test(user.id)||typeof user.role!=='string'||typeof user.isActive!=='boolean'||typeof user.isBanned!=='boolean')return diagnostic('AI_PROFILE_CONTRACT');
+ if(user.role!=='customer'||user.isActive!==true||user.isBanned!==false)return diagnostic('AI_AUTH_ROLE');
  // The model is never called unless both genuine limiter checks succeed.
- for(const key of ['user:'+String(profile.data.user.id),'all']){
+ for(const key of ['user:'+user.id,'all']){
   let result;try{result=await env.AI_RATE_LIMIT.limit({key})}catch{return diagnostic('AI_RATE_UNAVAILABLE')}
   if(typeof result?.success!=='boolean')return diagnostic('AI_RATE_UNAVAILABLE');
   if(!result.success)return diagnostic('AI_RATE_LIMIT');
