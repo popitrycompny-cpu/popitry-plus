@@ -985,36 +985,34 @@ body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:no
  #rx.natural-reels .natural-reel-action>span{width:33px;height:33px}
 }
 
-/* Restore the compact source-native AI chat. Scoped to this overlay; keep the
-   supplied inline design stylesheet and the product detail chat unchanged. */
-#view-ai.active #ai2.ai-classic.open{display:flex!important;box-sizing:border-box!important;height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;justify-content:flex-start!important}
-#ai2.ai-classic>header{flex:0 0 auto!important;padding:8px 12px!important;margin-bottom:8px!important;gap:8px}
-#ai2.ai-classic>header>div{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;text-align:center;gap:2px}
-#ai2.ai-classic #ai2Title{font-size:15px!important;line-height:1.3}
-#ai2.ai-classic #aiHeaderSub{font-size:10px;line-height:1.25}
-#ai2.ai-classic:not(.ai-context-active) #aiHeaderSub{display:none}
-#ai2.ai-classic #aix,#ai2.ai-classic #ainew{font-size:12px!important;white-space:nowrap;padding:8px 10px!important;min-height:36px}
-#ai2.ai-classic>#ailog{flex:1 1 0!important;min-height:0!important;overflow:auto!important;margin-bottom:6px!important;padding:12px!important;overscroll-behavior:contain}
-#ai2.ai-classic .ai-real-status{flex:0 0 auto;flex-wrap:wrap;justify-content:flex-start;text-align:left;margin:0;gap:5px 8px}
-#ai2.ai-classic .ai-real-status p{margin:0;font-size:11px}
-#ai2.ai-classic .ai-real-status button{min-height:30px;padding:5px 9px!important}
-#ai2.ai-classic .ai-real-status button[hidden]{display:none!important}
-#ai2.ai-classic .ai-welcome{align-items:flex-start;text-align:left;padding:8px 4px 4px;gap:6px}
-#ai2.ai-classic .ai-avatar{display:none}
-#ai2.ai-classic .ai-welcome h2{font-size:17px;letter-spacing:-.015em}
-#ai2.ai-classic .ai-welcome p{font-size:13px;max-width:none}
-#ai2.ai-classic .ai-quick-actions{display:flex;flex-wrap:wrap;gap:7px;width:100%;margin:0 0 8px;align-self:stretch}
-#ai2.ai-classic .ai-quick-actions button{display:inline-flex;align-items:center;min-height:36px;font-size:12px;line-height:1.3;border-radius:999px!important;padding:7px 12px!important;box-shadow:none}
-#ai2.ai-classic .ai-recommends{flex:0 0 auto;max-height:none;overflow:visible;padding:10px 0 0;border:0;border-top:1px solid var(--hairline);border-radius:0;background:transparent;gap:7px}
-#ai2.ai-classic .ai-recommends[data-empty=true]{display:none!important}
-#ai2.ai-classic .ai-recommends>.ai-recommendations-heading{display:block}
-#ai2.ai-classic .ai-recommends h2{font-size:14px;margin:0 0 3px}
-#ai2.ai-classic #aiBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#ai2.ai-classic #aiBoard>.prod-card{max-width:none}
-#ai2.ai-classic>#aich{flex:0 0 auto!important;max-width:780px!important;padding:3px 1px 7px!important;white-space:nowrap}
-#ai2.ai-classic>#aich button{font-size:12px!important;min-height:34px;padding:7px 11px!important}
-#ai2.ai-classic>form{flex:0 0 auto!important;min-height:44px;padding:5px 5px 5px 14px!important}
-#ai2.ai-classic>form button{min-height:34px;font-size:12px!important;padding:7px 13px!important}
-#ai2.ai-classic .ai-privacy{flex:0 0 auto;font-size:10px;max-width:780px;margin:5px 0 0}
-body.source-overlay:has(#ai2.ai-classic.open) .bottom-dock-wrap{display:none!important}
-@media(max-width:600px){#ai2.ai-classic #aiBoard{grid-template-columns:minmax(0,1fr)}#ai2.ai-classic>#ailog{padding:9px!important}#ai2.ai-classic>header{padding:6px 8px!important}#ai2.ai-classic .ai-privacy{font-size:9px}}
+
+
+/* Preserve the recent premium AI studio, tightening only its mobile viewport.
+   The scroll container and status rows cannot collapse into a clipped pill. */
+#ai2.ai-premium>#ailog{overscroll-behavior:contain}
+#ai2.ai-premium>#ailog>*{flex-shrink:0}
+#ai2.ai-premium .ai-real-status{flex:0 0 auto;flex-wrap:wrap;min-height:24px;gap:5px 8px;line-height:1.35}
+#ai2.ai-premium .ai-real-status p{margin:0;font-size:11px;overflow-wrap:anywhere}
+#ai2.ai-premium .ai-real-status button[hidden]{display:none!important}
+#ai2.ai-premium .ai-real-status>button{min-height:32px;flex:none}
+#ai2.ai-premium #aiChatLog{flex:0 0 auto}
+@media(max-width:900px){
+ #ai2.ai-premium.open{padding-top:calc(8px + env(safe-area-inset-top,0px))!important;gap:7px!important}
+ #ai2.ai-premium.open:not(.ai-context-active){padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+ #ai2.ai-premium>header{padding:7px 9px!important;gap:7px}
+ #ai2.ai-premium .ai-premium-header>div{gap:2px}
+ #ai2.ai-premium #ai2Title{font-size:16px!important}
+ #ai2.ai-premium #aiHeaderSub{font-size:10px;line-height:1.25}
+ #ai2.ai-premium>#ailog{padding:6px 3px!important}
+ #ai2.ai-premium .ai-welcome{padding:12px 9px 8px;gap:6px}
+ #ai2.ai-premium .ai-avatar{width:42px;height:42px;font-size:22px}
+ #ai2.ai-premium .ai-welcome h2{font-size:19px;line-height:1.3}
+ #ai2.ai-premium .ai-welcome p{font-size:13px;line-height:1.4}
+ #ai2.ai-premium .ai-quick-actions{gap:8px;margin:0 auto 6px}
+ #ai2.ai-premium .ai-quick-actions button{padding:10px!important;gap:4px}
+ #ai2.ai-premium .ai-quick-actions button>span{width:30px;height:30px;font-size:18px}
+ #ai2.ai-premium .ai-quick-actions strong{font-size:13px;line-height:1.25}
+ #ai2.ai-premium .ai-quick-actions small{font-size:10px;line-height:1.3}
+ #ai2.ai-premium>form{min-height:44px;padding:5px 5px 5px 14px!important}
+ #ai2.ai-premium>form button{min-height:36px;padding:7px 14px!important;font-size:12px!important}
+}
