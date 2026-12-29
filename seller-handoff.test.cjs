@@ -15,8 +15,8 @@ function fixture({enabled=true,origin=PARENT,framed=false,search='',status={succ
 }
 async function readyFixture(opt){const x=fixture(opt);await x.client.start();x.emit(ready);return x}
 const credentials=()=>({email:'fixture@example.invalid',password:'fixture-only'});
-test('production default off and no nested/preview/foreign session',async()=>{
- assert.equal(handoffEnabled(),false);
+test('shipping activation on, explicit disabled fixture and no nested/preview/foreign session',async()=>{
+ assert.equal(handoffEnabled(),true);
  for(const opt of [{enabled:false},{framed:true},{origin:'https://other.invalid'},{search:'?preview=mercury'}]){const x=fixture(opt);assert.equal(await x.client.start(),false);assert.equal(x.calls.length,0);assert.equal(x.frame.src,'');}
 });
 test('ready requires matching source/origin/shape and server capability',async()=>{
