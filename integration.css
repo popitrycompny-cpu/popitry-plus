@@ -1108,7 +1108,7 @@ body:has(#view-reels.active #rx.natural-reels.open) :is(header.topbar,.main-nav,
 #rx.natural-reels .reel-media-label{top:calc(18px + env(safe-area-inset-top,0px));left:60px}
 #rx.natural-reels .reels-desktop-step{top:43%;right:max(16px,env(safe-area-inset-right,0px));transform:translateY(-50%);flex-direction:column}
 @media(max-width:900px){
- body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:flex!important;z-index:240!important}
+ body:has(#view-reels.active #rx.natural-reels.open) div.bottom-dock-wrap{display:flex!important;z-index:240!important}
  #rx.natural-reels .reels-close{display:none!important}
  #rx.natural-reels .reel-media-label{top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px))}
  #rx.natural-reels .reel-info,#rx.natural-reels .reel-action-rail,
