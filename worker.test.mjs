@@ -12,9 +12,11 @@ function req(body={message:'Kulaklık öner',productId:null,history:[]},headers=
 function setup(t,{role='customer',status=200,rate=true,maintenance=false,output={answer:'Katalogdan öneri.',productIds:['p-1','p-2','p-3','fake']}}={}){
  const calls=[],prompts=[],keys=[];
  t.mock.method(globalThis,'fetch',async (url,options)=>{
-  assert.equal(options.redirect,'error');assert.ok(String(url).startsWith('https://xakkmdhjsfajsgqbeqdt.supabase.co/'));
+  // Emulates documented Workers compatibility-date 2026-12-01: redirect:error rejects before I/O.
+  if(options.redirect==='error')throw new TypeError('Unsupported redirect mode');
+  assert.equal(options.redirect,'manual');assert.ok(String(url).startsWith('https://xakkmdhjsfajsgqbeqdt.supabase.co/'));
   const path=new URL(url).pathname;calls.push(path);
-  if(path.endsWith('/auth/profile')){assert.equal(options.headers.Authorization,auth);return Response.json({user:{id:'real-user',role,email:'hidden@example.invalid'}},{status})}
+  if(path.endsWith('/auth/profile')){assert.equal(options.headers.Authorization,auth);return Response.json({success:true,user:{id:'real-user',role,isActive:true,isBanned:false,email:'hidden@example.invalid'}},{status})}
   assert.equal(options.headers.Authorization,undefined);
   if(path.endsWith('/settings/public'))return Response.json({data:{maintenanceMode:maintenance}});
   if(path.endsWith('/products/public'))return Response.json({data:rows});
@@ -96,15 +98,19 @@ test('diagnostic codes classify every pre-model gate without leaking private det
 test('profile, settings and catalogue transport/schema/role failures are separately diagnosable',async t=>{
  const {env,prompts}=setup(t);
  t.mock.restoreAll();
- for(const [failure,expected,status] of [['auth-expired','AI_AUTH_REQUIRED',401],['auth-role','AI_AUTH_ROLE',403],['auth-http','AI_PROFILE',503],['auth-json','AI_PROFILE',503],['auth-transport','AI_PROFILE',503],['settings-http','AI_SETTINGS',503],['settings-transport','AI_SETTINGS',503],['catalog-http','AI_CATALOG',503],['catalog-transport','AI_CATALOG',503]]){
+ for(const [failure,expected,status] of [['auth-expired','AI_AUTH_REQUIRED',401],['auth-forbidden','AI_AUTH_REQUIRED',401],['auth-role','AI_AUTH_ROLE',403],['auth-http','AI_PROFILE_HTTP',503],['auth-json','AI_PROFILE_CONTRACT',503],['auth-transport','AI_PROFILE_NETWORK',503],['auth-timeout','AI_PROFILE_TIMEOUT',503],['auth-redirect','AI_PROFILE_REDIRECT',503],['auth-opaque','AI_PROFILE_REDIRECT',503],['auth-inactive','AI_AUTH_ROLE',403],['auth-missing-active','AI_PROFILE_CONTRACT',503],['settings-http','AI_SETTINGS',503],['settings-transport','AI_SETTINGS',503],['catalog-http','AI_CATALOG',503],['catalog-transport','AI_CATALOG',503]]){
   t.mock.method(globalThis,'fetch',async url=>{
    const path=new URL(url).pathname;
    if(path.endsWith('/auth/profile')){
     if(failure==='auth-transport')throw Error('PRIVATE_TEST');
+    if(failure==='auth-timeout')throw new DOMException('PRIVATE_TEST','TimeoutError');
+    if(failure==='auth-redirect')return new Response(null,{status:302,headers:{Location:'https://do-not-follow.invalid/PRIVATE_TEST'}});
+    if(failure==='auth-opaque')return {status:0,type:'opaqueredirect',ok:false};
+    if(failure==='auth-forbidden')return Response.json({}, {status:403});
     if(failure==='auth-json')return new Response('PRIVATE_TEST');
     if(failure==='auth-expired')return Response.json({}, {status:401});
     if(failure==='auth-http')return Response.json({}, {status:500});
-    return Response.json({user:{id:'real-user',role:failure==='auth-role'?'seller':'customer'}});
+    return Response.json({success:true,user:{id:'real-user',role:failure==='auth-role'?'seller':'customer',...(failure==='auth-missing-active'?{}:{isActive:failure!=='auth-inactive'}),isBanned:false}});
    }
    if(path.endsWith('/settings/public')){
     if(failure==='settings-transport')throw Error('PRIVATE_TEST');
@@ -148,7 +154,7 @@ test('model prompt has conservative UTF-8 input and output bounds, keeps selecte
  const {env}=setup(t);t.mock.restoreAll();
  const expanded=Array.from({length:20},(_,i)=>({...product('p-'+(i+1),'Kulaklık '+i,100+i),description:'ş'.repeat(700),tags:Array.from({length:12},(_,j)=>'ç'.repeat(80)),attributes:{brand:'ö'.repeat(160)},specs:Array.from({length:12},(_,j)=>({label:'Ölçü '+j,value:'ğ'.repeat(160)}))}));
  t.mock.method(globalThis,'fetch',async url=>{const path=new URL(url).pathname;
-  if(path.endsWith('/auth/profile'))return Response.json({user:{id:'real-user',role:'customer'}});
+  if(path.endsWith('/auth/profile'))return Response.json({success:true,user:{id:'real-user',role:'customer',isActive:true,isBanned:false}});
   if(path.endsWith('/settings/public'))return Response.json({data:{}});
   if(path.endsWith('/products/public'))return Response.json({data:expanded});
   throw Error('Unexpected endpoint');
