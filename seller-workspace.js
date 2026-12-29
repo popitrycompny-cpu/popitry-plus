@@ -277,7 +277,7 @@ function mountHandoffSellerPanel(doc,{location=globalThis.location,win=globalThi
  const node=(tag,label,klass)=>{const e=doc.createElement(tag);if(label!==undefined)e.textContent=label;if(klass)e.className=klass;return e;};
  let bridge=null,frame=null,notice=null,listener=()=>{};
  function showMode(seller){pane.hidden=!seller;userPane.hidden=seller;profileHead.classList.toggle('pw-seller-mode',seller);buyerTab.classList.toggle('on',!seller);sellerTab.classList.toggle('on',seller);buyerTab.setAttribute('aria-selected',String(!seller));sellerTab.setAttribute('aria-selected',String(seller));buyerTab.tabIndex=seller?-1:0;sellerTab.tabIndex=seller?0:-1;}
- function open(onPhase){
+ function open(onPhase,entry){
   if(!HANDOFF_V1_ENABLED||!hAllowed(win,location))return false;
   listener=typeof onPhase==='function'?onPhase:()=>{};
   if(bridge&&['authenticated','pending'].includes(bridge.phase())){showMode(true);listener({phase:bridge.phase(),message:'',registrationEnabled:false});return true;}
@@ -286,10 +286,12 @@ function mountHandoffSellerPanel(doc,{location=globalThis.location,win=globalThi
   const head=node('div',undefined,'pw-full-seller-bar'),title=node('h2','Mağazam');title.id='pw-seller-title';title.tabIndex=-1;head.append(title);pane.setAttribute('aria-labelledby',title.id);pane.append(head);
   notice=node('p','Satıcı bağlantısı doğrulanıyor…','pw-full-seller-notice');notice.setAttribute('role','status');pane.append(notice);
   frame=node('iframe',undefined,'pw-full-seller-frame');frame.title='Popitry Satıcı Paneli';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.setAttribute('referrerpolicy','no-referrer');frame.hidden=true;
+  if(entry) pane.append(entry);
   pane.append(frame);
   bridge=createParentSellerHandoff({win,location,frame,enabled:HANDOFF_V1_ENABLED,onPhase:(value)=>{
    if(!bridge)return;
    const live=['authenticated','pending'].includes(value.phase);
+   if(live)entry?.remove();
    frame.hidden=!live;notice.textContent=live?(value.phase==='pending'?'Satıcı hesabı onay bekliyor.':'Satıcı paneliniz hazır.'):value.message||'Satıcı bağlantısı doğrulanıyor…';
    listener(value);
   }});
@@ -311,7 +313,7 @@ function open(existingBuyer=false,registration=true){
 }
 function handoffEnabled(){return HANDOFF_V1_ENABLED;}
 function handoffAllowed(){return HANDOFF_V1_ENABLED&&hAllowed(globalThis.window,globalThis.location);}
-function openHandoff(onPhase){if(!handoffAllowed())return false;if(!mounted)mounted=mountHandoffSellerPanel(document);return mounted.open(onPhase);}
+function openHandoff(onPhase,entry){if(!handoffAllowed())return false;if(!mounted)mounted=mountHandoffSellerPanel(document);return mounted.open(onPhase,entry);}
 function submitHandoff(kind,raw,registration){return mounted?.submit?mounted.submit(kind,raw,registration):Promise.resolve(false);}
 function handoffPhase(){return mounted?.phase?.()||'idle';}
 function handoffRegistrationEnabled(){return mounted?.registrationEnabled?.()===true;}
