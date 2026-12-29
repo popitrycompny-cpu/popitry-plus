@@ -39,8 +39,8 @@ const read=async k=>{const r=await fetch(base+k,{signal:AbortSignal.timeout(1800
    const req=r.request(),method=req.method(),rawKey=req.url().slice(base.length),headers=req.headers(),parsed=new URL(req.url()),cursorMode=parsed.searchParams.get('cursorMode')==='1';
    const catalogProduct=parsed.pathname.endsWith('/products/public'),catalogCategory=parsed.pathname.endsWith('/categories/home');
    const k=cursorMode&&catalogProduct?'products/public?limit=100&page=1':cursorMode&&catalogCategory?'categories/home':rawKey;
-   const receipt=d=>cursorMode&&(catalogProduct||catalogCategory)?{...d,pagination:'cursor-v1',limit:100,hasMore:false,nextCursor:null}:d;
-   if(cursorFixture&&cursorMode&&(catalogProduct||catalogCategory)){
+   const receipt=d=>cursorMode&&cursorFixture!=='legacy'&&(catalogProduct||catalogCategory)?{...d,pagination:'cursor-v1',limit:100,hasMore:false,nextCursor:null}:d;
+   if(cursorFixture&&cursorFixture!=='legacy'&&cursorMode&&(catalogProduct||catalogCategory)){
     assert.equal(method,'GET');const cursor=parsed.searchParams.get('cursor')||'',offset=cursor?Number(cursor.split('-').at(-1))+1:0;assert.ok(Number.isInteger(offset)&&offset>=0);
     if(cursorFixture==='fail'&&catalogProduct&&offset===100){await new Promise(resolve=>setTimeout(resolve,150));return r.fulfill({status:503,json:{success:false,message:'Isolated cursor page unavailable'}})}
     const count=catalogProduct?305:301,end=Math.min(count,offset+100),prefix=catalogProduct?'fixture-product':'fixture-category',rows=[];
@@ -368,6 +368,16 @@ assert.equal(await page.locator('.main-nav').isVisible(),width>900);assert.equal
    await cp.evaluate(()=>go('search'));await cp.waitForSelector('#view-search.active');cursorFixture='fail';await cp.locator('#searchRefresh').click();await cp.waitForSelector('#searchStatus[data-kind=loading]');await cp.waitForSelector('#searchStatus[data-kind=error]');assert.equal(await cp.evaluate(()=>state.products.length),205,'failed continuation cannot commit partial product state');assert.equal(await cp.evaluate(()=>state.categories.length),301);cursorFixture='normal';await cp.locator('#searchRefresh').click();await cp.waitForSelector('#searchStatus[data-kind=ok]');assert.equal(await cp.evaluate(()=>state.products.length),205);
    console.log('isolated cursor browser acceptance '+width+': 205 products, 301 categories, omitted-demo middle page traversed; loading/error retained complete state');
   }finally{await cp.close();cursorFixture=''}}
+  if([390,1440].includes(width)){cursorFixture='legacy';const legacy=await ctx.newPage();try{
+   await legacy.goto('https://popitry.local.test/#search');await legacy.waitForFunction(()=>!document.body.classList.contains('static'));await legacy.waitForSelector('#view-search.active');
+   const snapshot=await legacy.evaluate(()=>({products:state.products.length,categories:state.categories.length,complete:catalogCoverage}));
+   assert.equal(snapshot.products,actual.length,'real public v60 products retained');assert.equal(snapshot.categories,data['categories/home'].data.length,'real public v60 categories retained');assert.deepEqual(snapshot.complete,{products:false,categories:false});
+   const label=legacy.locator('#searchStatus[data-kind=limited]');await label.waitFor();assert.match(await label.textContent(),/tüm katalog kapsamını doğrulayamıyor/);assert.ok(await legacy.locator('#searchResults .prod-card').count()>0);const labelBox=await label.boundingBox();assert.ok(labelBox.height<80&&labelBox.width<=width+2,'legacy note not a cover or blocking modal');assert.equal(await legacy.locator('#accountAuthDialog[open]').count(),0);
+   await legacy.screenshot({path:'/tmp/orig-pop-legacy-catalog-search-'+width+'.png'});
+   await legacy.evaluate(()=>go('categories'));await legacy.waitForSelector('#view-categories.active');assert.equal(await legacy.locator('#catSidebar .ct').count(),snapshot.categories+1);const catLabel=legacy.locator('#categoryCoverageStatus');assert.equal(await catLabel.isVisible(),true);assert.match(await catLabel.textContent(),/tüm kategori kapsamını doğrulayamıyor/);assert.ok((await catLabel.boundingBox()).height<80);assert.ok(await legacy.locator('#catProducts .prod-card').count()>0);assert.ok(await legacy.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'legacy note does not overflow viewport');
+   await legacy.screenshot({path:'/tmp/orig-pop-legacy-catalog-categories-'+width+'.png'});
+   console.log('actual v60 legacy response fixture '+width+': '+snapshot.products+' public products, '+snapshot.categories+' public categories; explicit incomplete coverage, accessible real results');
+  }finally{await legacy.close();cursorFixture=''}}
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,shape,found,reviewReads,questions,authCalls,calls,errors}));await ctx.close();
  }
  await browser.close();
