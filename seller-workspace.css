@@ -60,3 +60,9 @@
 .pw-full-seller .pw-full-seller-retry[hidden] {display:none!important}
 .pw-full-seller-frame {display:block;width:100%;min-width:0;border:0;border-radius:12px;background:var(--bg-muted,#111);height:max(420px,calc(100vh - 180px));height:max(420px,calc(100dvh - 180px))}
 @media(max-width:900px){.pw-seller.pw-full-seller{padding:3px;gap:6px;border-radius:10px}.pw-full-seller-frame{border-radius:8px;height:max(380px,calc(100vh - 215px));height:max(380px,calc(100dvh - 215px))}.pw-full-seller .pw-full-seller-bar{padding:4px}.pw-full-seller .pw-full-seller-notice{padding:0 4px}}
+
+/* Keep the embedded seller navigation above the fixed customer dock on mobile. */
+@media(max-width:600px){
+ body:not(.pw-seller-auth-open) #pw-seller-workspace.pw-full-seller{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ body:not(.pw-seller-auth-open) #pw-seller-workspace .pw-full-seller-frame{height:max(380px,calc(100vh - 290px));height:max(380px,calc(100dvh - 290px - env(safe-area-inset-bottom,0px)));scroll-margin-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}

@@ -85,6 +85,7 @@ async function install(browser,{width=390,enabled=true,mode='approved',serverEna
    await f.getByText('Fixture seller app',{exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('#accountAuthDialog').open);
    assert.equal(x.calls.filter(c=>c.key.endsWith('/login')).length,1);assert.equal(x.calls.filter(c=>c.key.endsWith('/redeem')).length,1);
    assert.equal(await page.evaluate(()=>state.user),null,'customer remains guest');assert.equal(await page.locator('iframe[title="Popitry Satıcı Paneli"]').isVisible(),true);
+   if(width===390){const bounds=await page.evaluate(()=>{const f=document.querySelector('iframe[title="Popitry Satıcı Paneli"]').getBoundingClientRect(),d=document.querySelector('nav.dock-pill').getBoundingClientRect();return {frameBottom:f.bottom,dockTop:d.top,dockHeight:d.height}});assert.ok(bounds.dockHeight>0,'mobile customer dock is visible');assert.ok(bounds.frameBottom<=bounds.dockTop,'seller navigation must remain above the fixed customer dock');}
    const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage},url:location.href}));assert.doesNotMatch(storage,/fixture-pass|fixture-child-only|fixture-customer-only/);
    assert.equal(await f.evaluate(()=>window.fixtureTickets),1);const count=x.calls.length;
    await page.locator('#pw-account-user-tab').click();await x.guest();assert.equal(x.child(),f,'existing child frame retained');assert.equal(x.calls.length,count,'no recurring authentication');assert.deepEqual(x.errors,[]);await x.ctx.close();
