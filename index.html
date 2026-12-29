@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=30c0ce872374"><link rel="stylesheet" href="./seller-workspace.css?v=d63934c71f51"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=9d74af473e97"><link rel="stylesheet" href="./seller-workspace.css?v=d63934c71f51"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2787,13 +2787,13 @@
   </section>
 
   <!-- VIEW 3: AI STYLE ASSISTANT -->
-  <section id="view-ai" class="view"><div id="ai2" class="ai-premium" role="dialog" aria-modal="true" aria-labelledby="ai2Title">
-<header class="ai-premium-header"><button type="button" id="aix" onclick="closeAiOverlay()">← Kapat</button><div><span class="ai-premium-kicker">✦ POPITRY ASSISTANT</span><b id="ai2Title">Alışveriş asistanı</b><small id="aiHeaderSub">Katalog ve ürün bağlamı</small></div><button type="button" id="ainew" onclick="clearOverlayChat()">Temizle</button></header>
-<div id="ailog" class="ai-conversation"><div id="aiContextCard" class="ai-product-context" hidden><img id="aiContextImage" alt=""><div><span>Ürün bağlamı</span><strong id="aiContextName"></strong><small id="aiContextPrice"></small></div><button type="button" onclick="closeAiOverlay()">Ürüne dön</button></div><div class="ai-real-status"><p id="aiStatus" role="status"></p><button type="button" hidden onclick="loginForChat(aiOverlayContext)">Giriş yap</button></div><div id="aiChatLog" role="log" aria-live="polite"></div></div>
-<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel"></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside>
+  <section id="view-ai" class="view"><div id="ai2" class="ai-reference" role="dialog" aria-modal="true" aria-labelledby="ai2Title">
+<header class="ai-reference-header"><button type="button" id="aix" aria-label="AI sohbetini kapat" onclick="closeAiOverlay()">←</button><div><b id="ai2Title">Popitry AI</b><small id="aiHeaderSub">Ürün bağlamı</small></div><button type="button" id="ainew" hidden onclick="clearOverlayChat()">Temizle</button></header>
+<div id="ailog" class="ai-conversation"><div id="aiContextCard" class="ai-product-context" hidden><img id="aiContextImage" alt=""><div><span>Ürün bağlamı</span><strong id="aiContextName"></strong><small id="aiContextPrice"></small></div><button type="button" onclick="closeAiOverlay()">Ürüne dön</button></div><div id="aiChatLog" role="log" aria-live="polite"></div>
+<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel"></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside></div>
 <div id="aich"><button type="button" onclick="sendAiPrompt('Siyah minimalist kombin')">Siyah minimalist kombin</button><button type="button" onclick="sendAiPrompt('₺2.000 altı hediye')">₺2.000 altı hediye</button><button type="button" onclick="sendAiPrompt('Kulaklık öner')">Kulaklık öner</button><button type="button" onclick="sendAiPrompt('Fiyat ve alternatifleri nasıl?')">Fiyat ve alternatifler</button></div>
-<form id="generalAiForm"><input id="aiInput" maxlength="2000" placeholder="Ne arıyorsun?" aria-label="AI mesajı" autocomplete="off" required><button type="submit">Gönder ↑</button></form>
-<p class="ai-privacy">Yalnızca doğrulanmış katalog bağlamı kullanılır. Özel bilgi paylaşma.</p></div></section>
+<form id="generalAiForm"><input id="aiInput" maxlength="2000" placeholder="Bir ürün, hediye veya bütçe" aria-label="AI mesajı" autocomplete="off" required><button type="submit" aria-label="Mesajı gönder">↑</button></form>
+<div class="ai-real-status"><p id="aiStatus" role="status"></p><button type="button" hidden onclick="loginForChat(aiOverlayContext)">Giriş yap</button></div><p class="ai-privacy">Gerçek katalog bilgileri kullanılır. Özel bilgi paylaşma.</p></div></section>
 
   <section id="view-search" class="view">
 <div id="view-find" class="search-natural">
@@ -3152,5 +3152,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=a4516ca4cf8d"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=be6a90aa184f"></script></body>
 </html>
