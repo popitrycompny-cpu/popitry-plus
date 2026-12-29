@@ -49,7 +49,8 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
  const safeCampaignRead="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve()}catch{}";
  const safeCampaignSeen="try{sessionStorage.setItem(key,signature)}catch{}";
- assert.ok(script.includes(safeCampaignRead)&&script.includes(safeCampaignSeen));assert.doesNotMatch(script.replace(safeCampaignRead,'').replace(safeCampaignSeen,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
+ const guestRead="localStorage.getItem(GUEST_FAVORITES_KEY)",guestWrite="localStorage.setItem(GUEST_FAVORITES_KEY,JSON.stringify(guestFavoriteIds))";
+ assert.ok(script.includes(safeCampaignRead)&&script.includes(safeCampaignSeen));assert.ok(script.includes(guestRead)&&script.includes(guestWrite));assert.doesNotMatch(script.replace(safeCampaignRead,'').replace(safeCampaignSeen,'').replace(guestRead,'').replace(guestWrite,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
  assert.doesNotMatch(html,/id="nojs"[\s\S]*DEMO-1042/);
  assert.match(script,/orders\/create/);
  assert.match(script,/if\(!token\)/);
@@ -504,3 +505,26 @@ test('Lower priced detail alternatives are in-stock catalogue records in the sam
  assert.deepEqual(Array.from(results,x=>x.id),[3,2]);assert.equal(fn({id:1,price:100},results).length,0);
  assert.ok(html.includes('Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
 });
+
+
+test('Guest favorites store only bounded public IDs on this device and never carry account data',()=>{
+ const start=script.indexOf('const GUEST_FAVORITES_KEY='),end=script.indexOf('function toast(',start);
+ assert.ok(start>=0&&end>start,'guest favorites implementation exists');
+ const data=new Map(),writes=[];const context={preview:false,token:'',state:{products:[{id:1,realId:'real-1'},{id:2,realId:'real-2'}],favorites:[]},localStorage:{getItem:key=>data.get(key)??null,setItem:(key,v)=>{writes.push([key,v]);data.set(key,v)}},sanitizeCatalogIds:(xs,limit)=>Array.isArray(xs)?[...new Set(xs.filter(x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(x)))].slice(0,limit):[],validHeroProductId:id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id),P5:id=>context.state.products.find(p=>p.id===id),productFromServer:id=>context.state.products.find(p=>p.realId===id)};
+ const run=vm.runInNewContext(script.slice(start,end)+'\n({refreshGuestFavorites,changeGuestFavorite,guestFavoriteIds,GUEST_FAVORITES_KEY})',context);
+ run.refreshGuestFavorites();assert.equal(context.state.favorites.length,0);
+ assert.equal(run.changeGuestFavorite(1).changed,true);
+ assert.deepEqual(Array.from(context.state.favorites),[1]);
+ assert.deepEqual(JSON.parse(data.get(run.GUEST_FAVORITES_KEY)),['real-1']);
+ assert.equal(run.changeGuestFavorite(999).changed,false);
+ context.token='account-token';context.state.favorites=[2];assert.equal(run.changeGuestFavorite(1).changed,false);assert.deepEqual(context.state.favorites,[2]);assert.equal(writes.length,1);
+ context.token='';run.refreshGuestFavorites();assert.deepEqual(Array.from(context.state.favorites),[1]);
+ assert.equal(run.changeGuestFavorite(1).changed,true);assert.deepEqual(JSON.parse(data.get(run.GUEST_FAVORITES_KEY)),[]);
+ context.preview=true;assert.equal(run.changeGuestFavorite(2).changed,false);assert.equal(writes.length,2);
+ context.preview=false;data.set(run.GUEST_FAVORITES_KEY,'{malformed');run.refreshGuestFavorites(true);assert.equal(context.state.favorites.length,0);
+ data.set(run.GUEST_FAVORITES_KEY,JSON.stringify(['unknown','real-2','real-2',{},'bad token']));run.refreshGuestFavorites(true);assert.deepEqual(Array.from(context.state.favorites),[2]);
+ context.localStorage.setItem=()=>{throw Error('blocked')};assert.equal(run.changeGuestFavorite(2).persistent,false);assert.equal(context.state.favorites.length,0);
+});
+
+
+test('Guest ordinary toggle does not invoke auth or server',async()=>{let auth=0,server=0;const context={token:'',preview:false,maintenanceNotice:null,state:{products:[{id:1,realId:'real-1'}],favorites:[],settings:{}},P5:id=>({id,realId:'real-1'}),requireAuth:()=>{auth++;return false},task:async f=>f(),request:()=>{server++;throw Error('no request')},changeGuestFavorite:()=>{context.state.favorites=[1];return {changed:true,remove:false,persistent:true}},renderPublic(){},document:{querySelectorAll:()=>[]},currentView:'home',toast(){}};const toggle=script.slice(script.indexOf('async function toggleFav('),script.indexOf('async function addToCart('));await vm.runInNewContext(toggle+'\ntoggleFav(1)',context);assert.equal(auth,0);assert.equal(server,0);assert.deepEqual(context.state.favorites,[1])});
