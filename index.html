@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=e0f9845a1a36"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=6fde718d5657"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2741,8 +2741,9 @@
       </div>
     </div>
 
-    <div class="sec-head"><h2>Kategoriler</h2><button class="sec-link" onclick="go('categories')">Tümü</button></div>
+    <div class="sec-head"><h2>Kategoriler</h2><button class="sec-link" onclick="selectCat(0);go('categories')">Tümü</button></div>
     <div class="cat-row" id="homeCats"></div>
+    <section id="homeDiscovery" class="home-discovery" aria-label="Popitry keşif bağlantıları" hidden></section>
 
     <div class="sec-head"><h2>Öne Çıkanlar</h2><button class="sec-link" onclick="go('categories')">Filtrele</button></div>
     <div class="mood-bar">
@@ -3006,7 +3007,7 @@
 
   <!-- VIEW: REELS (Instagram Reels-Style Vertical Product Showcase) -->
   <section id="view-reels" class="view"><div id="rx" class="natural-reels" role="region" aria-label="Sana Özel">
- <header class="reels-topbar"><button class="reels-close" type="button" onclick="closeReelsView()" aria-label="Kapat">←</button><div><strong>Sana Özel</strong><div class="reels-tabs" role="group" aria-label="Ürün akışı"><button type="button" data-personal-tab="you" class="on" aria-pressed="true" onclick="setPersonalTab('you')">Senin için</button><button type="button" data-personal-tab="sale" aria-pressed="false" onclick="setPersonalTab('sale')">İndirimde</button><button type="button" data-personal-tab="trending" aria-pressed="false" onclick="setPersonalTab('trending')">Popüler</button></div></div><div class="reels-top-tools"><button type="button" id="rxMotionBtn" onclick="toggleSourceMotion()" aria-label="Oynat veya duraklat" hidden>⏸</button><span id="personalCount"></span></div></header>
+ <header class="reels-topbar"><button class="reels-close" type="button" onclick="closeReelsView()" aria-label="Kapat">←</button><div><strong>Sana Özel</strong><div class="reels-tabs" role="group" aria-label="Ürün akışı"><button type="button" data-personal-tab="you" class="on" aria-pressed="true" onclick="setPersonalTab('you')">Senin için</button><button type="button" data-personal-tab="sale" aria-pressed="false" onclick="setPersonalTab('sale')">İndirimde</button><button type="button" data-personal-tab="trending" aria-pressed="false" onclick="setPersonalTab('trending')">Popüler</button></div></div><div class="reels-top-tools"><button type="button" id="rxAudioBtn" onclick="toggleReelAudio()" aria-label="Sesi aç" aria-pressed="false" hidden>🔇</button><button type="button" id="rxMotionBtn" onclick="toggleSourceMotion()" aria-label="Oynat veya duraklat" hidden>⏸</button><span id="personalCount"></span></div></header>
  <p id="personalReason" class="reels-reason" role="status"></p>
  <div class="reels-desktop-step"><button type="button" aria-label="Önceki ürün" onclick="scrollReelBy(-1)">↑</button><button type="button" aria-label="Sonraki ürün" onclick="scrollReelBy(1)">↓</button></div>
  <div id="personalGrid" class="prod-grid" hidden></div><div id="personalReels"><div id="reelsTrack" tabindex="0" aria-label="Ürünleri kaydırarak keşfet"></div></div>
@@ -3169,5 +3170,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=ef79b05a7d98"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=7e4e4c3bc143"></script></body>
 </html>
