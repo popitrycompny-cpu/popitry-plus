@@ -20,7 +20,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Responsive desktop and mobile design, real public data and isolated workflow verification
         run: node responsive-smoke.cjs
-      - name: Isolated parent seller handoff browser fixture (feature gate remains off)
+      - name: Isolated parent seller handoff browser fixture (shipping on and forced off)
         run: node seller-handoff-smoke.cjs
       - name: Save screenshots
         if: always()

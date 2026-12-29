@@ -192,7 +192,7 @@ function mountFullSellerPanel(doc,{location=globalThis.location,win=globalThis.w
 }
 // Release-gated parent side of popitry-handoff-v1. Do not enable until the exact
 // Commerce status, issue/redeem and native seller child have passed staging E2E.
-const HANDOFF_V1_ENABLED=false;
+const HANDOFF_V1_ENABLED=true;
 const HANDOFF_PARENT='https://popitry-plus.popitrycompny.workers.dev';
 const HANDOFF_CHILD='https://popitry-seller-web.pages.dev';
 const HANDOFF_SELLER_URL=HANDOFF_CHILD+'/?mode=seller&embed=popitry-handoff-v1';
