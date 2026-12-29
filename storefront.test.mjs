@@ -645,3 +645,19 @@ test('Storefront polish uses truthful category-only suggestions, prioritizes pri
  assert.match(script,/Aynı kategoride daha düşük fiyatlı ürün bulunamadı/);
  assert.match(script,/Aynı kategorideki diğer ürünler/);
 });
+
+test('Unverified same-category headphone and charger never create a paired-add offer',()=>{
+ const p={id:1,realId:'headphone-a',title:'Bluetooth Kulaklık',price:799,stock:40,catId:'electronics',subId:'phones',specs:[],attributes:{},description:'Kulaklık',images:[],variants:[],storeId:'store-a',store:'Popitry'};
+ const charger={...p,id:2,realId:'charger',title:'USB-C Şarj Adaptörü',price:599};
+ const headphone={...p,id:3,realId:'headphone-b',title:'Diğer Kulaklık',price:699};
+ const nodes=Object.fromEntries(['dx','detAlternativeList','detPairPanel','detStoreCard'].map(id=>[id,{innerHTML:'',hidden:false}]));
+ const start=script.indexOf('function detailLowerAlternatives'),end=script.indexOf('async function shareProduct',start);
+ const render=vm.runInNewContext(script.slice(start,end)+'\nrenderSourceDetailExtras',{state:{products:[p,charger,headphone],stores:[]},$:(id)=>nodes[id],empty:String,escHTML:String,fmt:x=>'₺'+x,safeHttpsUrl:()=>null,specLabel:String,specValue:String});
+ for(const mate of [charger,headphone]) {
+  render(p,[mate]);assert.equal(nodes.detPairPanel.hidden,false);
+  assert.match(nodes.detPairPanel.innerHTML,new RegExp(mate.title));
+  assert.doesNotMatch(nodes.detPairPanel.innerHTML,/sourcePairBtn|addSourcePair|İkisini ekle/);assert.match(nodes.detPairPanel.innerHTML,/ayrı ayrı/);
+ }
+ assert.match(nodes.detAlternativeList.innerHTML,/₺599/);assert.match(nodes.detAlternativeList.innerHTML,/₺699/);
+ assert.doesNotMatch(script,/function addSourcePair\(/,'no unused unverified purchase helper remains');
+});
