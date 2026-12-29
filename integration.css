@@ -1408,3 +1408,39 @@ body.dark .category-placeholder.category-symbol{background:linear-gradient(145de
 /* Unverified campaign controls/claims remain visibly unavailable. */
 #dealFilters button:disabled,#homeMoodPills button:disabled,#view-categories button[onclick="filterOnlySale(true, this)"]:disabled,#view-store button[onclick="filterStoreProds('sale', this)"]:disabled{opacity:.5;cursor:not-allowed}
 #homeProducts .prod-badge[hidden],#view-home .prod-badge[hidden],#detOld[hidden],#detDiscount[hidden],#aiSaveLabel[hidden],#view-home .price-old[hidden]{display:none!important}
+
+/* Customer polish: clear category structure and meaningful guest empty navigation. */
+.pw-guest-discovery,.fav-empty-discovery{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pw-guest-discovery a,.fav-empty-discovery a{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border:1px solid var(--hairline);border-radius:12px;background:var(--bg-elevated);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
+.pw-guest-discovery a:first-child,.fav-empty-discovery a{background:var(--ink);color:var(--bg-elevated);border-color:var(--ink)}
+.pw-guest-discovery a:focus-visible,.fav-empty-discovery a:focus-visible{outline:2px solid var(--violet,#6742d6);outline-offset:3px}
+.fav-empty-discovery{grid-column:1/-1;flex-direction:column;padding:16px 12px 22px;color:var(--ink);gap:6px}
+.fav-empty-discovery p{color:var(--muted);margin:0 0 8px;line-height:1.5;font-size:13px}
+@media(min-width:901px){
+ #view-categories #catSidebar{grid-template-columns:minmax(0,1fr)!important;max-height:min(640px,65vh);gap:6px!important}
+ #view-categories #catSidebar .category-tree-tile[data-depth]:not([data-depth="0"]){margin-left:12px;width:calc(100% - 12px)!important;min-height:54px;border-radius:10px!important}
+ #view-categories #catSidebar .category-tree-tile[data-depth]:not([data-depth="0"]):not([data-depth="1"]){margin-left:24px;width:calc(100% - 24px)!important}
+ #view-categories #catSidebar .category-tree-tile[data-depth="0"]{background:color-mix(in srgb,var(--violet,#6742d6) 4%,var(--bg-elevated))!important;min-height:57px}
+ #view-categories #catSidebar .category-tree-tile[data-depth="0"][aria-pressed=true]{background:color-mix(in srgb,var(--violet,#6742d6) 7%,var(--bg-elevated))!important}
+}
+@media(min-width:901px) and (min-height:900px){
+ /* At 900px retain the proven buying viewport; grow only into extra height. */
+ #view-detail .detail-reference-layout .detail-gallery .gallery-big{max-height:min(352px,calc(100vh - 590px),42vh)}
+}
+/* Keep the original full-bleed images; give overlaid controls a safe gutter and legible material. */
+#rx.natural-reels .natural-reel-action>span{background:#12131cd4;border-color:#ffffff55;box-shadow:0 3px 12px #0005}
+#rx.natural-reels .reels-close,#rx.natural-reels #rxMotionBtn,#rx.natural-reels .reels-desktop-step button{background:rgba(18,19,28,.82);border-color:#ffffff60;box-shadow:0 2px 8px #0004}
+#rx.natural-reels .natural-reel-action small{text-shadow:0 1px 3px #000,0 0 5px #000,0 0 9px #000}
+@media(min-width:901px){
+ #rx.natural-reels .reel-action-rail,#rx.natural-reels .reels-desktop-step{right:max(24px,env(safe-area-inset-right,0px))}
+ #rx.natural-reels #rxAudioBtn{right:calc(max(24px,env(safe-area-inset-right,0px)) + 47px)}
+}
+/* Readable desktop AI close affordance and a closer welcome/composer relationship. */
+@media(min-width:901px){
+ #ai2.ai-reference>header{flex-basis:44px!important}
+ #ai2.ai-reference #aix{display:grid;place-items:center;min-width:44px;min-height:44px;background:var(--bg-elevated)!important;color:var(--ink)!important;border:1px solid var(--hairline)!important;border-radius:50%;font-size:20px!important}
+ #ai2.ai-reference #aix:focus-visible{outline:2px solid var(--violet,#6742d6);outline-offset:3px}
+ #ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false] .ai-reference-start{transform:translateY(min(6vh,54px))}
+ #ai2.ai-reference .ai-reference-pills button{min-height:44px}
+ #ai2.ai-reference .ai-real-status p{font-size:12px;color:var(--muted)}
+}

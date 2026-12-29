@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=dea41f367af9"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=c281289f8d42"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2877,7 +2877,7 @@
           <p class="detail-alert-state" id="detAlertState" role="status"></p></div>
 
         </div>
-    <nav class="detail-jump" aria-label="Ürün bilgileri"><button onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button onclick="jumpDetail('detSpecsSection')">Özellikler</button><button onclick="jumpDetail('detailReviewsSection')">Yorumlar</button><button onclick="jumpDetail('detailQaSection')">Soru &amp; Cevap</button><button onclick="jumpDetail('detailRelatedSection')">Benzer ürünler</button></nav>
+    <nav class="detail-jump" aria-label="Ürün bilgileri"><button onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button onclick="jumpDetail('detSpecsSection')">Özellikler</button><button onclick="jumpDetail('detailReviewsSection')">Yorumlar</button><button onclick="jumpDetail('detailQaSection')">Soru &amp; Cevap</button><button onclick="jumpDetail('detailRelatedSection')">Aynı kategori</button></nav>
         <div id="dx"></div>
 <div class="surface" style="margin-bottom:16px;" id="detSpecsSection">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Teknik Özellikler</h3><button class="btn-secondary btn-sm" id="specToggleBtn" onclick="toggleAllSpecs()">Tümünü Göster</button></div>
@@ -2894,15 +2894,13 @@
 
         <div class="detail-review-link"><button type="button" class="btn-secondary" onclick="jumpDetail('detailReviewsSection')">Müşteri Yorumları · Tümünü Gör</button></div>
         <section class="surface detail-related-panel">
-    <div class="sec-head" id="detailRelatedSection"><h3>Benzer Ürünler</h3></div>
+    <div class="sec-head" id="detailRelatedSection"><h3>Aynı kategorideki ürünler</h3></div>
     <div class="prod-grid" id="relatedProducts"></div>
         </section>
         <section id="detStoreCard" class="surface detail-store-card"></section>
       </div>
       <aside class="detail-extra-column" aria-label="Ürün hakkında ek bilgiler">
-        <section class="surface detail-reference-card" id="detAlternatives"><header><h2>Daha Uygun Alternatifleri Bul</h2><p>Aynı kategorideki gerçek Popitry ürünlerini incele.</p></header><div id="detAlternativeList" aria-live="polite"></div><small class="detail-source-note">Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.</small></section>
-        <section class="surface detail-reference-card detail-ar-card"><header><h2>Kamera ile Deneyimle</h2><p>Yalnızca doğrulanmış model ve desteklenen cihaz ile.</p></header><div class="detail-media-stage"><a id="detArLink" class="btn-primary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><p id="detArStatus" class="detail-source-note" role="status"></p></div></section>
-        <section class="surface detail-reference-card detail-spin-card"><header><h2>360° Görünüm</h2><p>Ürünün doğrulanmış görüntü karelerini incele.</p></header><div class="detail-media-stage"><img id="detSpinPreview" alt="" hidden><button type="button" id="det360Btn" class="btn-primary btn-sm" onclick="openSpinViewer()" disabled>360° Görünümü Aç</button><p id="detSpinStatus" class="detail-source-note" role="status"></p></div><small id="detMediaStatus" class="detail-source-note"></small></section>
+        <section class="surface detail-reference-card" id="detAlternatives"><header><h2>Aynı kategoride daha düşük fiyatlı ürünler</h2><p>Katalogdaki diğer ürünleri fiyatlarına göre keşfet.</p></header><div id="detAlternativeList" aria-live="polite"></div><small class="detail-source-note">Bunlar birbirinin yerine geçebilen ürünler olarak doğrulanmış değildir; dış mağaza fiyat karşılaştırması da yapılmaz.</small></section>
         <section class="surface detail-reference-card" id="detVariantChoicesCard" hidden><header><h2>Ürün Seçenekleri</h2><p>Gerçek renk, beden ve stok bilgisi.</p></header><div id="detVariantChoices"></div></section>
 <section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri; kampanya indirimi kanıtı değildir.</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
             <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">Kaydedilen fiyat gözlemleri</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
@@ -2913,7 +2911,10 @@
               <div class="price-hist-stat"><span>En Yüksek</span><strong id="phMax">₺0</strong></div>
             </div>
           </div>
-          </section>      <div class="surface" id="detailReviewsSection">
+          </section>
+        <section class="surface detail-reference-card detail-ar-card"><header><h2>Kamera ile Deneyimle</h2><p>Yalnızca doğrulanmış model ve desteklenen cihaz ile.</p></header><div class="detail-media-stage"><a id="detArLink" class="btn-primary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><p id="detArStatus" class="detail-source-note" role="status"></p></div></section>
+        <section class="surface detail-reference-card detail-spin-card"><header><h2>360° Görünüm</h2><p>Ürünün doğrulanmış görüntü karelerini incele.</p></header><div class="detail-media-stage"><img id="detSpinPreview" alt="" hidden><button type="button" id="det360Btn" class="btn-primary btn-sm" onclick="openSpinViewer()" disabled>360° Görünümü Aç</button><p id="detSpinStatus" class="detail-source-note" role="status"></p></div><small id="detMediaStatus" class="detail-source-note"></small></section>
+      <div class="surface" id="detailReviewsSection">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Kullanıcı Yorumları</h3><span class="chip" id="revCount">0</span></div>
         <div class="detail-review-summary" id="detReviewSummary" hidden></div>
         <div id="reviewList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
@@ -3170,5 +3171,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=85aaa1588a33"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=b0a95c7b93f8"></script></body>
 </html>

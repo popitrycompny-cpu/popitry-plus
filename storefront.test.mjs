@@ -503,7 +503,7 @@ test('Lower priced detail alternatives are in-stock catalogue records in the sam
  const fn=vm.runInNewContext(script.slice(script.indexOf('function detailLowerAlternatives'),script.indexOf('function detailCatalogRow'))+'\ndetailLowerAlternatives');
  const p={id:1,catId:'a',price:100};const results=fn(p,[{id:1,catId:'a',stock:1,price:80},{id:2,catId:'a',stock:1,price:90},{id:3,catId:'a',stock:1,price:70},{id:4,catId:'a',stock:0,price:20},{id:5,catId:'b',stock:9,price:10},{id:6,catId:'a',stock:1,price:100}]);
  assert.deepEqual(Array.from(results,x=>x.id),[3,2]);assert.equal(fn({id:1,price:100},results).length,0);
- assert.ok(html.includes('Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
+ assert.ok(html.includes('Bunlar birbirinin yerine geçebilen ürünler olarak doğrulanmış değildir; dış mağaza fiyat karşılaştırması da yapılmaz.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
 });
 
 
@@ -631,4 +631,33 @@ test('Quick view never repeats a raw previous price even if one is passed to the
  const p={id:1,title:'Fixture',store:'Real',price:1000,old:1100,stock:1,img:''},nodes={quickViewBody:{},quickViewModal:{style:{},classList:{add(){}}}};
  const fn=vm.runInNewContext(script.slice(script.indexOf('function openQuickView('),script.indexOf('function closeQuickView('))+'\nopenQuickView',{PopitryDB:{data:{products:[p]}},document:{getElementById:id=>nodes[id]},escHTML:String,fmt:x=>'₺'+x});
  fn(1);assert.match(nodes.quickViewBody.innerHTML,/₺1000/);assert.doesNotMatch(nodes.quickViewBody.innerHTML,/₺1100|price-old/);
+});
+
+
+test('Storefront polish uses truthful category-only suggestions, prioritizes price info, and retains guest discovery without mandatory auth',()=>{
+ assert.match(html,/<h2>Aynı kategoride daha düşük fiyatlı ürünler<\/h2>/);
+ assert.match(html,/Bunlar birbirinin yerine geçebilen ürünler olarak doğrulanmış değildir/);
+ assert.doesNotMatch(html,/Daha Uygun Alternatifleri Bul|<h3>Benzer Ürünler<\/h3>/);
+ assert.ok(html.indexOf('id="detailPriceSection"')<html.indexOf('detail-reference-card detail-ar-card'));
+ assert.ok(html.indexOf('id="detailPriceSection"')<html.indexOf('detail-reference-card detail-spin-card'));
+ assert.match(script,/class="pw-guest-discovery"/);
+ assert.match(script,/class="fav-empty-discovery"/);
+ assert.match(script,/Aynı kategoride daha düşük fiyatlı ürün bulunamadı/);
+ assert.match(script,/Aynı kategorideki diğer ürünler/);
+});
+
+test('Unverified same-category headphone and charger never create a paired-add offer',()=>{
+ const p={id:1,realId:'headphone-a',title:'Bluetooth Kulaklık',price:799,stock:40,catId:'electronics',subId:'phones',specs:[],attributes:{},description:'Kulaklık',images:[],variants:[],storeId:'store-a',store:'Popitry'};
+ const charger={...p,id:2,realId:'charger',title:'USB-C Şarj Adaptörü',price:599};
+ const headphone={...p,id:3,realId:'headphone-b',title:'Diğer Kulaklık',price:699};
+ const nodes=Object.fromEntries(['dx','detAlternativeList','detPairPanel','detStoreCard'].map(id=>[id,{innerHTML:'',hidden:false}]));
+ const start=script.indexOf('function detailLowerAlternatives'),end=script.indexOf('async function shareProduct',start);
+ const render=vm.runInNewContext(script.slice(start,end)+'\nrenderSourceDetailExtras',{state:{products:[p,charger,headphone],stores:[]},$:(id)=>nodes[id],empty:String,escHTML:String,fmt:x=>'₺'+x,safeHttpsUrl:()=>null,specLabel:String,specValue:String});
+ for(const mate of [charger,headphone]) {
+  render(p,[mate]);assert.equal(nodes.detPairPanel.hidden,false);
+  assert.match(nodes.detPairPanel.innerHTML,new RegExp(mate.title));
+  assert.doesNotMatch(nodes.detPairPanel.innerHTML,/sourcePairBtn|addSourcePair|İkisini ekle/);assert.match(nodes.detPairPanel.innerHTML,/ayrı ayrı/);
+ }
+ assert.match(nodes.detAlternativeList.innerHTML,/₺599/);assert.match(nodes.detAlternativeList.innerHTML,/₺699/);
+ assert.doesNotMatch(script,/function addSourcePair\(/,'no unused unverified purchase helper remains');
 });
