@@ -328,6 +328,10 @@ test('AI errors use only fixed local diagnostic text; remote provider or transpo
  const source=script.slice(script.indexOf('const AI_FAILURE_COPY='),script.indexOf('function parseAiReadiness('));
  const context=vm.runInNewContext(source+'\naiFailureText');
  assert.match(context('AI_MODEL_ERROR'),/AI_MODEL_ERROR/);
+ assert.match(context('AI_MODEL_QUOTA'),/Günlük ücretsiz AI kotası doldu/);
+ assert.match(context('AI_MODEL_ACCESS'),/AI_MODEL_ACCESS/);
+ assert.match(context('AI_MODEL_CAPACITY'),/AI_MODEL_CAPACITY/);
+ assert.match(context('AI_MODEL_TIMEOUT'),/AI_MODEL_TIMEOUT/);
  assert.match(context('AI_PROFILE'),/Müşteri oturumu/);
  assert.match(context('AI_RATE_UNAVAILABLE'),/AI_RATE_UNAVAILABLE/);
  assert.match(context('private-token-secret'),/AI_TRANSPORT/);
