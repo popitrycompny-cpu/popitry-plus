@@ -504,3 +504,35 @@ test('Lower priced detail alternatives are in-stock catalogue records in the sam
  assert.deepEqual(Array.from(results,x=>x.id),[3,2]);assert.equal(fn({id:1,price:100},results).length,0);
  assert.ok(html.includes('Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
 });
+
+
+test('All real categories remain discoverable with cycle-safe hierarchy and distinct icons; ancestor counts include grandchildren exactly once',()=>{
+ const core=script.slice(script.indexOf('function categorySymbol('),script.indexOf('const THEME_BASELINE'))+script.slice(script.indexOf('function categoryParentMap('),script.indexOf('function searchFilterSelection('));
+ const f=vm.runInNewContext(core+'\n({categorySymbol,categoryTreeRows,recountCategories,categoryMatchesIn})');
+ const cats=[{id:'root',name:'Elektronik'},{id:'mid',name:'Ses',parentId:'root'},{id:'deep',name:'Kulaklık',parentId:'mid'},{id:'other',name:'Giyim'},{id:'orphan',name:'Kitap',parentId:'missing'},{id:'cycle-a',name:'A',parentId:'cycle-b'},{id:'cycle-b',name:'B',parentId:'cycle-a'}];
+ const rows=Array.from(f.categoryTreeRows(cats),r=>[r.c.id,r.depth,r.parent]);
+ assert.deepEqual(rows.slice(0,3),[['root',0,''],['mid',1,'Elektronik'],['deep',2,'Ses']]);
+ assert.equal(new Set(rows.map(r=>r[0])).size,cats.length);assert.ok(rows.some(r=>r[0]==='orphan'));assert.ok(rows.some(r=>r[0]==='cycle-b'));
+ const products=[{catId:'root',subId:'deep'},{catId:'deep'},{catId:'other'},{catId:'unknown'}];
+ f.recountCategories(cats,products);assert.deepEqual(cats.slice(0,5).map(c=>c.count),[2,2,2,1,0]);
+ assert.equal(f.categoryMatchesIn(products[0],cats[0],cats),true);assert.equal(f.categoryMatchesIn(products[1],cats[1],cats),true);assert.equal(f.categoryMatchesIn(products[2],cats[1],cats),false);
+ assert.match(f.categorySymbol({name:'Elektronik'}),/<svg/);assert.notEqual(f.categorySymbol({name:'Elektronik'}),f.categorySymbol({name:'Giyim'}));assert.notEqual(f.categorySymbol({name:'Evcil Hayvan'}),f.categorySymbol({name:'Ev'}));assert.match(f.categorySymbol({name:'__unknown__'}),/<svg/);
+ assert.match(script,/rankHomeCategories\(items,state.settings.homeHeader\?\.homeCategoryIds\)/);
+});
+
+test('Home discovery brand rail reads actual product brand fields without invented brands or price claims',()=>{
+ const f=vm.runInNewContext(script.slice(script.indexOf('function productBrand('),script.indexOf('function categoryParentMap('))+script.slice(script.indexOf('function catalogBrands('),script.indexOf('function openHomeBrand('))+'\n({productBrand,catalogBrands})');
+ const brands=Array.from(f.catalogBrands([{brand:'Real'},{attributes:{brand:'Real'}},{brand:'Other'},{brand:''},{attributes:{brand:{name:'Invalid'}}}]),x=>[x.name,x.count]);
+ assert.deepEqual(brands,[['Real',2],['Other',1]]);
+ assert.match(script,/header\.showCategories===false/);assert.match(script,/header\.showFeaturedProducts===false\?\[\]:catalogBrands/);
+ assert.match(script,/openHomeStores\(\)\{runSmartSearch\(''\);setSearchMode\('stores'\)\}/);
+ assert.match(script,/button\.onclick=\(\)=>openHomeBrand\(i\)/);
+});
+
+test('Reel videos only use real safe video URL, reset muted before autoplay, and provide honest photo fallback',()=>{
+ const scope=script.slice(script.indexOf('function updateActiveReelVideo('),script.indexOf('function handleReelsScroll('));assert.match(scope,/active\.muted=true;active\.play\(\)/);
+ assert.match(scope,/v\.pause\(\);v\.muted=true;delete v\.dataset\.activated/);
+ assert.match(script,/video:p\.videoVerified===true\?supportedReelVideo\(p\.videoUrl\):''/);assert.match(script,/const video=supportedReelVideo\(p\.video\)/);
+ assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
+ const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function syncReelMediaButtons('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
+});
