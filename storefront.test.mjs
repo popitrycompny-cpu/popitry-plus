@@ -503,7 +503,7 @@ test('Lower priced detail alternatives are in-stock catalogue records in the sam
  const fn=vm.runInNewContext(script.slice(script.indexOf('function detailLowerAlternatives'),script.indexOf('function detailCatalogRow'))+'\ndetailLowerAlternatives');
  const p={id:1,catId:'a',price:100};const results=fn(p,[{id:1,catId:'a',stock:1,price:80},{id:2,catId:'a',stock:1,price:90},{id:3,catId:'a',stock:1,price:70},{id:4,catId:'a',stock:0,price:20},{id:5,catId:'b',stock:9,price:10},{id:6,catId:'a',stock:1,price:100}]);
  assert.deepEqual(Array.from(results,x=>x.id),[3,2]);assert.equal(fn({id:1,price:100},results).length,0);
- assert.ok(html.includes('Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
+ assert.ok(html.includes('Bunlar birbirinin yerine geçebilen ürünler olarak doğrulanmış değildir; dış mağaza fiyat karşılaştırması da yapılmaz.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
 });
 
 
