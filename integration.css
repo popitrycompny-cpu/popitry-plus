@@ -1299,3 +1299,44 @@ body[data-mercury-theme-primary] #view-detail .detail-reference-layout :is(.btn-
 body[data-mercury-theme-secondary] #view-detail .detail-reference-layout :is(.btn-secondary:not(.alert-on),#detFavBtn,#detailBuyNow){background:var(--mercury-secondary);color:var(--mercury-secondary-ink);border-color:var(--mercury-secondary)}
 body[data-mercury-theme-card-radius] #view-detail .detail-reference-layout :is(.surface,.prod-card){border-radius:var(--mercury-card-radius)}
 body[data-mercury-theme-button-radius] #view-detail .detail-reference-layout :is(.btn-primary,.btn-secondary,.btn-blue,.chip,#detZoom,#detFavBtn,#detAddBtn,#detailBuyNow){border-radius:var(--mercury-button-radius)}
+
+/* Refined buying surface: prioritize product information and useful actions, not empty cards. */
+#view-detail .detail-reference-layout .detail-gallery{position:relative;gap:0}
+#view-detail .detail-reference-layout .detail-gallery .gallery-big #detImg{padding:0}
+#view-detail .detail-reference-layout .detail-gallery:has(#detGalleryNav[hidden]):has(#detVideo[hidden]) .detail-media-capabilities{position:absolute;z-index:6;bottom:9px;left:50%;transform:translateX(-50%);padding:0}
+#view-detail .detail-reference-layout .detail-gallery:has(#detGalleryNav[hidden]):has(#detVideo[hidden]) #detZoom{min-height:34px;border-radius:999px;background:var(--bg-elevated);padding:6px 13px!important;font-size:12px}
+#view-detail .detail-reference-layout .detail-gallery:has(#detGalleryNav[hidden]) #detGalleryNav,#view-detail .detail-reference-layout .detail-gallery #detVideo[hidden]{display:none!important}
+#view-detail .detail-reference-layout .detail-summary{padding:clamp(14px,2vw,20px);gap:12px}
+#view-detail .detail-reference-layout .detail-facts{grid-template-columns:minmax(0,1fr);gap:9px}
+#view-detail .detail-reference-layout .detail-name-block{grid-column:1/-1}
+#view-detail .detail-reference-layout #detTitle{font-size:clamp(22px,2.3vw,30px)!important;line-height:1.17;letter-spacing:-.025em}
+#view-detail .detail-reference-layout .detail-price-block{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;max-width:none;text-align:left;gap:5px 12px;padding:4px 0}
+#view-detail .detail-reference-layout .detail-price-block>small{display:none}
+#view-detail .detail-reference-layout .detail-price-block .price-row{justify-content:flex-start;gap:5px}
+#view-detail .detail-reference-layout .detail-price-block .price-now{font-size:clamp(24px,2.3vw,30px)!important}
+#view-detail .detail-reference-layout .detail-price-block .det-installment-bar{font-size:11px;text-align:left;align-items:start}
+#view-detail .detail-reference-layout .detail-utility{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
+#view-detail .detail-reference-layout .detail-utility>button{min-height:40px}
+#view-detail .detail-reference-layout .detail-purchase{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+#view-detail .detail-reference-layout .detail-purchase>button{border-radius:13px;padding-inline:9px!important;min-height:48px}
+#view-detail .detail-reference-layout #detAddBtn::after{content:none}
+#view-detail .detail-reference-card:has(#detArUnavailable:not([hidden])) .detail-media-stage,#view-detail .detail-reference-card:has(#det360Btn:disabled) .detail-media-stage{background:none;justify-items:start;text-align:left;padding:0;gap:5px}
+#view-detail .detail-reference-card:has(#detArUnavailable:not([hidden])),#view-detail .detail-reference-card:has(#det360Btn:disabled){gap:6px}
+#view-detail .detail-media-stage button:disabled{min-height:30px;border-radius:8px;padding:5px 9px!important;opacity:.7;font-size:11px}
+#view-detail .detail-spin-card:has(#det360Btn:disabled) #detMediaStatus{margin-top:1px}
+#view-detail .detail-reference-layout .detail-gallery:has(#detGalleryNav[hidden]):has(#detVideo[hidden]) .detail-media-capabilities:has(#detZoom:disabled){display:none}
+@media(max-width:900px){
+ #view-detail .detail-reference-layout .detail-summary{padding:14px;gap:11px}
+ #view-detail .detail-reference-layout .detail-name-block{gap:3px}
+ #view-detail .detail-reference-layout #detTitle{font-size:22px!important}
+ #view-detail .detail-reference-layout .detail-price-block .price-now{font-size:25px!important}
+ #view-detail .detail-reference-layout .detail-purchase>button{min-height:45px}
+}
+@media(max-width:360px){
+ #view-detail .detail-reference-layout #detTitle{font-size:20px!important}
+ #view-detail .detail-reference-layout .detail-price-block .price-now{font-size:23px!important}
+}
+body[data-mercury-theme-button-radius] #view-detail .detail-reference-layout :is(.btn-primary,.btn-secondary,.btn-blue,.chip,#detZoom,#detFavBtn,#detAddBtn,#detailBuyNow){border-radius:var(--mercury-button-radius)}
+
+/* Keep the primary desktop buying controls in the first viewport on ordinary catalogue items. */
+@media(min-width:901px){#view-detail .detail-reference-layout .detail-gallery .gallery-big{max-height:min(310px,42vh)}#view-detail .detail-reference-layout .detail-summary{gap:10px}#view-detail .detail-reference-layout .detail-facts{gap:7px}#view-detail .detail-reference-layout .detail-price-block{padding-block:2px}}

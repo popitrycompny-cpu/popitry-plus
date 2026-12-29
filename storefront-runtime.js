@@ -142,22 +142,23 @@ function playIntro(value) {
  if(!host||!intro||preview||maintenanceNotice||(location.hash&&location.hash!=='#home'))return Promise.resolve();
  // A published campaign is shown once per tab and never delays a bookmarked screen.
  const key='popitry:intro:v2',signature=JSON.stringify(intro);
- try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}
+ try{if(sessionStorage.getItem(key)===signature)return Promise.resolve()}catch{}
  return new Promise(resolve=>{
    const layer=document.createElement('div');layer.className='pw-intro pw-intro-poster';layer.hidden=true;
    layer.setAttribute('role','region');layer.setAttribute('aria-label','Mağaza açılışı');
    const image=document.createElement('img');image.alt=intro.title||'Popitry kampanya görseli';image.referrerPolicy='no-referrer';image.className='pw-intro-poster-image';
    const skip=document.createElement('button');skip.type='button';skip.textContent='Geç';skip.className='pw-intro-skip';
    layer.append(image,skip);host.replaceChildren(layer);
-   let ended=false,end;
+   let ended=false,shown=false,loadDeadline,displayDeadline;
    const onKey=e=>{if(e.key==='Escape')finish()};
    function finish(){
-     if(ended)return;ended=true;clearTimeout(end);document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
+     if(ended)return;ended=true;clearTimeout(loadDeadline);clearTimeout(displayDeadline);document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
      if(host.contains(layer))host.textContent='Mağaza yükleniyor…';resolve();
    }
    skip.onclick=finish;document.addEventListener('keydown',onKey);
-   end=setTimeout(finish,intro.duration);
-   image.onload=()=>{if(ended)return;layer.hidden=false;layer.classList.add('pw-intro-picture')};image.onerror=finish;image.src=intro.image
+   // Bound a failed/slow image independently of the configured visible duration.
+   loadDeadline=setTimeout(finish,4000);
+   image.onload=()=>{if(ended||shown)return;if(location.hash&&location.hash!=='#home'){finish();return}shown=true;clearTimeout(loadDeadline);layer.hidden=false;layer.classList.add('pw-intro-picture');try{sessionStorage.setItem(key,signature)}catch{}displayDeadline=setTimeout(finish,intro.duration)};image.onerror=finish;image.src=intro.image
  });
 }
 let firstPaint=Promise.resolve();
@@ -1092,7 +1093,7 @@ const AI_FAILURE_COPY=Object.freeze({
  AI_AUTH_REQUIRED:'AI için yeniden giriş yap.',AI_AUTH_ROLE:'AI müşteri oturumu gerektirir.',AI_INPUT:'AI mesajı veya ürün bilgisi geçersiz.',AI_INPUT_LIMIT:'AI mesajı çok uzun.',
  AI_PROFILE:'Müşteri oturumu şu anda doğrulanamıyor.',AI_RATE_UNAVAILABLE:'AI kullanım sınırı şu anda doğrulanamıyor.',AI_RATE_LIMIT:'AI kullanım sınırına ulaşıldı. Biraz sonra tekrar dene.',
  AI_SETTINGS:'Mağaza ayarları şu anda okunamıyor.',AI_MAINTENANCE:'Mağaza bakımda.',AI_CATALOG:'Ürün kataloğu şu anda okunamıyor.',AI_PRODUCT_MISSING:'Ürün artık satışta değil.',
- AI_BUDGET:'Bütçeyi örneğin 1.000,50 TL altı şeklinde yaz.',AI_MODEL_ERROR:'AI sağlayıcısı şu anda yanıt veremiyor.',AI_MODEL_RESPONSE:'AI sağlayıcısından anlaşılır bir yanıt alınamadı.',AI_TRANSPORT:'AI bağlantısı şu anda tamamlanamadı.'
+ AI_BUDGET:'Bütçeyi örneğin 1.000,50 TL altı şeklinde yaz.',AI_MODEL_QUOTA:'Günlük ücretsiz AI kotası doldu. Katalog araması kullanılabilir.',AI_MODEL_ACCESS:'AI modeli hesap için şu anda erişilebilir değil.',AI_MODEL_CAPACITY:'AI sağlayıcısı şu anda yoğun. Biraz sonra tekrar dene.',AI_MODEL_TIMEOUT:'AI sağlayıcısı zamanında yanıt vermedi.',AI_MODEL_ERROR:'AI sağlayıcısı şu anda yanıt veremiyor.',AI_MODEL_RESPONSE:'AI sağlayıcısından anlaşılır bir yanıt alınamadı.',AI_TRANSPORT:'AI bağlantısı şu anda tamamlanamadı.'
 });
 function aiFailureCode(value,fallback='AI_TRANSPORT'){return typeof value==='string'&&Object.hasOwn(AI_FAILURE_COPY,value)?value:fallback}
 function aiFailureText(code){const safe=aiFailureCode(code);return AI_FAILURE_COPY[safe]+' ('+safe+')'}
