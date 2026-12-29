@@ -1422,7 +1422,10 @@ body.dark .category-placeholder.category-symbol{background:linear-gradient(145de
  #view-categories #catSidebar .category-tree-tile[data-depth]:not([data-depth="0"]):not([data-depth="1"]){margin-left:24px;width:calc(100% - 24px)!important}
  #view-categories #catSidebar .category-tree-tile[data-depth="0"]{background:color-mix(in srgb,var(--violet,#6742d6) 4%,var(--bg-elevated))!important;min-height:57px}
  #view-categories #catSidebar .category-tree-tile[data-depth="0"][aria-pressed=true]{background:color-mix(in srgb,var(--violet,#6742d6) 7%,var(--bg-elevated))!important}
- #view-detail .detail-reference-layout .detail-gallery .gallery-big{max-height:min(352px,42vh)}
+}
+@media(min-width:901px) and (min-height:900px){
+ /* At 900px retain the proven buying viewport; grow only into extra height. */
+ #view-detail .detail-reference-layout .detail-gallery .gallery-big{max-height:min(352px,calc(100vh - 590px),42vh)}
 }
 /* Keep the original full-bleed images; give overlaid controls a safe gutter and legible material. */
 #rx.natural-reels .natural-reel-action>span{background:#12131cd4;border-color:#ffffff55;box-shadow:0 3px 12px #0005}
