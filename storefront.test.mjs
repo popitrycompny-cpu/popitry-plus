@@ -316,8 +316,8 @@ test('Discovery navigation uses one actual Search page, native filter sheet and 
  assert.match(html,/<dialog id="searchFilters"/);assert.doesNotMatch(html,/id="spotModal"|id="spotInput"/);
 });
 test('Reel only accepts an explicit safe HTTPS supported video URL and actual save/share routes',()=>{
- const supported=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});
- assert.equal(supported('https://media.example.invalid/actual.mp4'),'https://media.example.invalid/actual.mp4');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
+ const supported=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});
+ assert.equal(supported('https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111'),'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111');assert.equal(supported('https://media.example.invalid/actual.mp4'),'');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
  assert.match(script,/video=supportedReelVideo\(p.video\)/);assert.match(script,/action==='share'\)shareProduct\(id\)/);assert.match(script,/action==='save'\)toggleFav\(id\)/);assert.doesNotMatch(script,/reelLikeCount|fakeLikes|demoReel/);
 });
 
@@ -420,7 +420,7 @@ test('Product gallery uses real photo count, safe capability links and actual di
  assert.ok(html.includes('id="detGalleryDots"'));assert.ok(html.includes('id="detGalleryBadge"'));
  assert.match(css,/detail-gallery\[data-many="true"\]/);assert.match(css,/grid-template-areas:"thumbs photo actions"/);
  const excerpt=script.slice(script.indexOf('let galleryIndex=0;'),script.indexOf('let spinIndex=0,'));
- const fixture=new Function(excerpt+`
+ const fixture=new Function('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+excerpt+`
  return product=>{
   const nodes={};const gallery={dataset:{}};
   for(const id of ['detGalleryNav','detGalleryDots','detZoom','detVideo','detGalleryBadge','detImg','detailNoImage','detGalleryCount','detGalleryPrev','detGalleryNext'])nodes[id]={hidden:false,innerHTML:'',textContent:'',dataset:{},closest:()=>gallery,removeAttribute:k=>delete nodes[id][k]};
@@ -429,7 +429,7 @@ test('Product gallery uses real photo count, safe capability links and actual di
   selectGallery(20);return {initial,src:nodes.detImg.src,count:nodes.detGalleryCount.textContent};
  }; var $,P5,document,activeDetailId,escHTML;
  `)();
- const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://example.invalid/product-video.mp4'};
+ const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111'};
  const r=fixture(product),no=fixture({images:[],title:'No media',old:100,price:100}),single=fixture({images:[product.images[0]],title:'Single photo',old:99,price:99});
  assert.deepEqual(r.initial,{many:'true',hiddenDots:false,hiddenThumbs:false,discount:'%25 indirim',video:product.video,src:product.images[0],hiddenZoom:false});
  assert.equal(r.src,product.images[1]);assert.equal(r.count,'2 / 2');
@@ -534,5 +534,5 @@ test('Reel videos only use real safe video URL, reset muted before autoplay, and
  assert.match(scope,/v\.pause\(\);v\.muted=true;delete v\.dataset\.activated/);
  assert.match(script,/video:p\.videoVerified===true\?supportedReelVideo\(p\.videoUrl\):''/);assert.match(script,/const video=supportedReelVideo\(p\.video\)/);
  assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
- const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function syncReelMediaButtons('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
+ const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
 });
