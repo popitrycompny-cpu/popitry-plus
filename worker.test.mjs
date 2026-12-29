@@ -161,3 +161,61 @@ test('model prompt has conservative UTF-8 input and output bounds, keeps selecte
  assert.equal(content.selectedProductId,'p-1');assert.equal(content.catalog[0].id,'p-1');assert.ok(content.catalog.length<20);
  const result=await r.json();assert.ok(result.productIds.every(id=>content.catalog.some(p=>p.id===id)));
 });
+
+const adminOrigin='https://popitry-mercur-admin.pages.dev';
+const adminToken='Bearer isolated-admin-opaque-token';
+const adminWorkerOrigin=origin;
+const adminReq=(path='/api/admin-ai/chat',body={message:'Türkçe kod incelemesi nasıl yapılır?',history:[]},headers={},method='POST')=>new Request(adminWorkerOrigin+path,{method,headers:{Origin:adminOrigin,Authorization:adminToken,'Content-Type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})});
+function adminFixture(t,{user={id:'owner-qa',role:'super_admin',status:'active',is_active:true,is_banned:false,email:'private@example.invalid',phone:'+905555555555'},http=200,rate=true}={}){
+ const fetches=[],limiter=[],inferences=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+   fetches.push({url,opts});assert.equal(url,'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/adminium-api/api/auth/me');
+   assert.equal(opts.headers.Authorization,adminToken);assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');
+   return Response.json({user},{status:http});
+ });
+ const env={POPITRY_AI_ENABLED:'true',POPITRY_AI_ORIGIN:adminWorkerOrigin,POPITRY_ADMIN_AI_ENABLED:'true',POPITRY_ADMIN_AI_FREE_ACCOUNT_CONFIRMED:'true',
+   AI_RATE_LIMIT:{limit:async({key})=>{limiter.push(key);return {success:rate}}},
+   AI:{run:async(model,args)=>{inferences.push({model,args});return {response:'İzole testlerde kaynak kodunu incele.'}}}};
+ return {env,fetches,limiter,inferences};
+}
+test('admin assistant rejects unauthenticated, wrong-origin and disabled billing without private data or inference',async t=>{
+ const {env,fetches,limiter,inferences}=adminFixture(t);
+ assert.equal((await worker.fetch(adminReq(undefined,undefined,{Authorization:''}),env)).status,401);
+ assert.equal((await worker.fetch(adminReq(undefined,undefined,{Origin:'https://other.invalid'}),env)).status,403);
+ assert.equal((await worker.fetch(adminReq(undefined,{message:'x',history:[]},{},'GET'),env)).status,405);
+ assert.equal((await worker.fetch(adminReq(),{...env,POPITRY_ADMIN_AI_FREE_ACCOUNT_CONFIRMED:'false'})).status,503);
+ assert.equal((await worker.fetch(adminReq(),{...env,POPITRY_ADMIN_AI_ENABLED:'false'})).status,503);
+ assert.equal(fetches.length,0);assert.equal(limiter.length,0);assert.equal(inferences.length,0);
+});
+test('valid Adminium session must belong to an active owner or admin, not seller/customer/manager/viewer or explicitly denied role',async t=>{
+ for(const [role,active,banned,status,permissions,http,expected] of [
+  ['customer',true,false,'active',{},200,403],['seller',true,false,'active',{},200,403],['manager',true,false,'active',{},200,403],['viewer',true,false,'active',{},200,403],
+  ['admin',false,false,'active',{},200,403],['admin',true,true,'active',{},200,403],['admin',true,false,'banned',{},200,403],['admin',true,false,'active',{deny:['ai.chat']},200,403],['admin',true,false,'active',{},401,401]]){
+  t.mock.restoreAll();const x=adminFixture(t,{http,user:{id:'qa-owner',role,status,is_active:active,is_banned:banned,permissions}});
+  assert.equal((await worker.fetch(adminReq(),x.env)).status,expected);
+  assert.equal(x.fetches.length,1);assert.equal(x.inferences.length,0);assert.equal(x.limiter.length,0);
+ }
+});
+test('admin status proves configuration only and never calls model, admin and super-admin genuine advisory response uses shared limiter',async t=>{
+ for(const role of ['admin','super_admin']){
+  t.mock.restoreAll();const x=adminFixture(t,{user:{id:'owner-qa',role,status:'active',is_active:true,is_banned:false,email:'private@example.invalid',phone:'+905555555555'}});
+  const read=await worker.fetch(adminReq('/api/admin-ai/status',undefined,{},'GET'),x.env);assert.equal(read.status,200);const status=await read.json();assert.equal(status.status,'configured');assert.equal(status.inferenceVerified,false);assert.equal(x.inferences.length,0);assert.equal(x.limiter.length,0);
+  const r=await worker.fetch(adminReq(undefined,{message:'Ürün yönetiminde test stratejisi öner.',history:[{role:'user',content:'Önceki genel soru'}]}),x.env);
+  assert.equal(r.status,200);const data=await r.json();assert.equal(data.source,'workers-ai');assert.equal(data.advisoryOnly,true);
+  assert.equal(x.inferences.length,1);assert.deepEqual(x.limiter,['admin:owner-qa','all']);assert.deepEqual(x.fetches.map(x=>x.url),Array(2).fill('https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/adminium-api/api/auth/me'));
+  const call=x.inferences[0];assert.equal(call.model,'@cf/meta/llama-3.3-70b-instruct-fp8-fast');assert.ok(call.args.max_tokens<=300);assert.ok(Buffer.byteLength(JSON.stringify(call.args.messages),'utf8')<=8000);assert.doesNotMatch(JSON.stringify(call.args),/private@example|905555555555|isolated-admin|owner-qa|tools/);
+  assert.equal(call.args.tools,undefined);assert.match(call.args.messages[0].content,/işlem gerçekleştirme/i);
+ }
+});
+test('admin assistant rejects credentials, private fields and large input; limiter outages fail closed and never retry',async t=>{
+ const x=adminFixture(t);
+ for(const body of [{message:'Müşteri epostası private@example.invalid',history:[]},{message:'Bearer abcdefghijklmnopqrstuvwxyz',history:[]},{message:'Genel soru',history:[{role:'user',content:'api_key=sk-testabc123456789'}]},{message:'Genel soru',history:[],rawRows:[{email:'private@example.invalid'}]},{message:'ş'.repeat(5000),history:[]}]){
+  const r=await worker.fetch(adminReq(undefined,body),x.env);assert.ok([400,413].includes(r.status));assert.doesNotMatch(await r.text(),/private@example|sk-testabc|abcdefghijklmnopqrstuvwxyz/);
+ }
+ assert.equal(x.inferences.length,0);assert.equal(x.limiter.length,0);
+ for(const binding of [null,{limit:async()=>{throw Error('private-provider')}},{limit:async()=>({success:false})}]){
+  const r=await worker.fetch(adminReq(),{...x.env,AI_RATE_LIMIT:binding});assert.ok([429,503].includes(r.status));assert.doesNotMatch(await r.text(),/private-provider/);
+ }
+ assert.equal(x.inferences.length,0);
+ let calls=0;const result=await worker.fetch(adminReq(),{...x.env,AI:{run:async()=>{calls++;throw Object.assign(Error('PRIVATE_PROVIDER'),{code:3036})}}});assert.equal(result.status,429);assert.equal(calls,1);assert.doesNotMatch(await result.text(),/PRIVATE_PROVIDER/);
+});
