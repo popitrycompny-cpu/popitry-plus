@@ -338,13 +338,13 @@ test('AI errors use only fixed local diagnostic text; remote provider or transpo
 test('Published splash settings require opt-in, bound timing and accept only HTTPS artwork',()=>{
  const extract=(start,end)=>script.slice(script.indexOf(start),script.indexOf(end,script.indexOf(start)));
  const parse=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','function playIntro')+';introSettings',{URL});
- assert.equal(parse({enabled:false}),null);assert.equal(parse({enabled:'true'}),null);
- const splash=parse({enabled:true,image:'https://example.com/art.png',durationSeconds:3,title:' Yeni sezon ',backgroundColor:'#345678'});
+ assert.equal(parse({enabled:false}),null);assert.equal(parse({enabled:'true'}),null);assert.equal(parse({enabled:true}),null);assert.equal(parse({enabled:true,showOnWeb:'true'}),null);
+ const splash=parse({enabled:true,showOnWeb:true,image:'https://example.com/art.png',durationSeconds:3,title:' Yeni sezon ',backgroundColor:'#345678'});
  assert.equal(splash.image,'https://example.com/art.png');assert.equal(splash.title,'Yeni sezon');assert.equal(splash.start,'#345678');assert.equal(splash.duration,3000);
- assert.equal(parse({enabled:true,durationSeconds:99}).duration,15000);
- assert.equal(parse({enabled:true,durationSeconds:-10}).duration,1000);
- assert.equal(parse({enabled:true,image:'javascript:void(0)'}).image,'');
- assert.equal(parse({enabled:true,gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
+ assert.equal(parse({enabled:true,showOnWeb:true,durationSeconds:99}).duration,15000);
+ assert.equal(parse({enabled:true,showOnWeb:true,durationSeconds:-10}).duration,1000);
+ assert.equal(parse({enabled:true,showOnWeb:true,image:'javascript:void(0)'}).image,'');
+ assert.equal(parse({enabled:true,showOnWeb:true,gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
 });
 
 test('Published settings refresh on Home navigation after the real task releases busy, and on focus without claiming stale data is current', async()=>{
@@ -453,7 +453,7 @@ test('Campaign intro keeps real portrait artwork in a responsive card, never blo
  const elements=[],ticks=[],store=new Map(); const element=tag=>({tag,children:[],className:'',style:{setProperty(){}},classList:{add(){},toggle(){}},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=[...els]},setAttribute(){},contains(x){return this.children.includes(x)},hidden:false});
  const host=element('host'),location={hash:''};Object.defineProperty(host,'textContent',{set(){this.children=[]}});const ctx={URL,state:{settings:{siteName:'Popitry'}},$:(id)=>id==='nojs'?host:null,preview:false,maintenanceNotice:null,location,sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{createElement:t=>{const e=element(t);elements.push(e);return e},addEventListener(){},removeEventListener(){}},setTimeout:(cb,ms)=>{ticks.push({cb,ms});return ticks.length},clearTimeout(){}};
  const play=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','let firstPaint=')+';playIntro',ctx);
- const config={enabled:true,image:'https://example.com/portrait.png',durationSeconds:3};
+ const config={enabled:true,showOnWeb:true,image:'https://example.com/portrait.png',durationSeconds:3};
  location.hash='#magazam';await Promise.race([play(config),Promise.resolve()]);assert.equal(host.children.length,0,'direct seller navigation must never be blocked by an intro');
  location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-card');assert.ok(elements.some(e=>e.textContent==='Alışverişe başla'));assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
  const cta=elements.find(e=>e.textContent==='Alışverişe başla');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
@@ -476,10 +476,10 @@ test('Product summary uses bounded actual product highlights, filters empty non-
 test('Guest profile and protected actions never force navigation or authentication',()=>{
  assert.match(html,/<dialog id="accountAuthDialog"/);
  const account=script.slice(script.indexOf('function renderAccount(){'),script.indexOf("if(activeAccTab==='overview')",script.indexOf('function renderAccount(){')));
- assert.match(account,/id="guestLoginButton"/);assert.doesNotMatch(account,/box\.innerHTML=accountAuthMarkup\('login'\)/);
+ assert.doesNotMatch(account,/guestLoginButton|guestRegisterButton/);assert.match(html,/onclick="openProfileIdentity\(\)"/);assert.match(script,/function openProfileIdentity\(\)\{if\(!state.user\)\{showAuth\(\x27login\x27\)/);assert.doesNotMatch(account,/box\.innerHTML=accountAuthMarkup\('login'\)/);
  const guard=script.slice(script.indexOf('function requireAuth('),script.indexOf('async function task(',script.indexOf('function requireAuth(')));assert.match(guard,/explicit=false/);assert.match(guard,/showGuestAuthPrompt\(/);assert.doesNotMatch(guard,/showView\('profile'\)|aiClose\(|rxClose\(|closeQuickView\(/);assert.match(guard,/if\(token\)return true/);
  assert.match(script,/function closeAuth\(/);assert.match(script,/function showSellerAuth\(/);assert.match(script,/Oturum doğrulanamadı; yeniden giriş yapın/);
 });
 
 
-test('source-native compact AI overlay keeps product recommendations inside its single scroll region, optional guest action and provider truth',()=>{const ai=html.slice(html.indexOf('id="view-ai"'),html.indexOf('id="view-search"'));assert.match(ai,/id="ai2" class="ai-classic"/);assert.match(ai,/<b id="ai2Title">Popitry AI<\/b>/);assert.match(ai,/id="ailog"[\s\S]*id="aiRecommendations"[\s\S]*<\/aside><\/div>\s*<div id="aich">/);assert.match(ai,/onclick="loginForChat\(aiOverlayContext\)"/);assert.match(script,/AI yanıtı için istersen giriş yap/);assert.match(script,/Katalogda ara · AI değil/);assert.match(script,/new URL\('\/api\/ai\/chat',location.origin\)/);});
+test('recent premium AI studio retains header, recommendation pane and optional guest sign-in without provider fabrication',()=>{const ai=html.slice(html.indexOf('id="view-ai"'),html.indexOf('id="view-search"'));assert.match(ai,/id="ai2" class="ai-premium"/);assert.match(ai,/<b id="ai2Title">Alışveriş asistanı<\/b>/);assert.match(ai,/id="aiChatLog"[^>]*><\/div><\/div>\s*<aside id="aiRecommendations"/);assert.match(ai,/hidden onclick="loginForChat\(aiOverlayContext\)"/);assert.match(script,/AI yanıtı için istersen giriş yap/);assert.match(script,/Katalogda ara · AI değil/);assert.match(script,/new URL\('\/api\/ai\/chat',location.origin\)/);});

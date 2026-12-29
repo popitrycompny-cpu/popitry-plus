@@ -85,3 +85,11 @@
 #toast.pw-guest-auth-prompt.show{pointer-events:auto;z-index:1000;display:flex;align-items:center;gap:10px;max-width:min(90vw,520px);width:max-content;border-radius:16px;text-align:left}
 #guestAuthPromptAction{flex:none;padding:8px 10px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .pw-full-seller:has(#sellerInlineEntry) .pw-full-seller-notice{display:none}
+
+/* Explicit Mağazam entry uses one viewport-sized native dialog while the
+   single-login child remains hidden; the real panel replaces this after auth. */
+body:has(#sellerInlineEntry[open]){overflow:hidden!important}
+#sellerInlineEntry{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;overflow:auto;border:0;background:#fff;color:#111;overscroll-behavior:contain;box-sizing:border-box}
+#sellerInlineEntry:not([open]){display:none}
+#sellerInlineEntry::backdrop{background:#fff}
+#sellerInlineEntry .pw-seller-inline-card{width:100%;max-width:510px;margin:0 auto;padding:clamp(24px,5vw,54px) clamp(20px,5vw,32px);border:0;border-radius:0;box-shadow:none;background:#fff;color:#111}
