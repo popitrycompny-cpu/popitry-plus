@@ -47,8 +47,9 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  assert.match(script,/id="mw"/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
- const safeCampaignPreference="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}";
- assert.ok(script.includes(safeCampaignPreference));assert.doesNotMatch(script.replace(safeCampaignPreference,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
+ const safeCampaignRead="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve()}catch{}";
+ const safeCampaignSeen="try{sessionStorage.setItem(key,signature)}catch{}";
+ assert.ok(script.includes(safeCampaignRead)&&script.includes(safeCampaignSeen));assert.doesNotMatch(script.replace(safeCampaignRead,'').replace(safeCampaignSeen,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
  assert.doesNotMatch(html,/id="nojs"[\s\S]*DEMO-1042/);
  assert.match(script,/orders\/create/);
  assert.match(script,/if\(!token\)/);
