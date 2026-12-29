@@ -954,3 +954,37 @@ body.pw-seller-auth-open.pw-seller-register-open #pw-seller-workspace .pw-full-s
 
 /* Shared role-selecting auth form, release-gated by seller-workspace. */
 .pw-seller-bridge-fields{border:0;padding:0;margin:0;min-width:0}.pw-seller-bridge-fields:disabled{opacity:.65}.pw-seller-bridge-fields .pw-auth-primary:disabled{cursor:not-allowed}#sellerBridgeRetry[hidden]{display:none!important}
+
+/* Restore the compact source-native AI chat. Scoped to this overlay; keep the
+   supplied inline design stylesheet and the product detail chat unchanged. */
+#view-ai.active #ai2.ai-classic.open{display:flex!important;box-sizing:border-box!important;height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;justify-content:flex-start!important}
+#ai2.ai-classic>header{flex:0 0 auto!important;padding:8px 12px!important;margin-bottom:8px!important;gap:8px}
+#ai2.ai-classic>header>div{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;text-align:center;gap:2px}
+#ai2.ai-classic #ai2Title{font-size:15px!important;line-height:1.3}
+#ai2.ai-classic #aiHeaderSub{font-size:10px;line-height:1.25}
+#ai2.ai-classic:not(.ai-context-active) #aiHeaderSub{display:none}
+#ai2.ai-classic #aix,#ai2.ai-classic #ainew{font-size:12px!important;white-space:nowrap;padding:8px 10px!important;min-height:36px}
+#ai2.ai-classic>#ailog{flex:1 1 0!important;min-height:0!important;overflow:auto!important;margin-bottom:6px!important;padding:12px!important;overscroll-behavior:contain}
+#ai2.ai-classic .ai-real-status{flex:0 0 auto;flex-wrap:wrap;justify-content:flex-start;text-align:left;margin:0;gap:5px 8px}
+#ai2.ai-classic .ai-real-status p{margin:0;font-size:11px}
+#ai2.ai-classic .ai-real-status button{min-height:30px;padding:5px 9px!important}
+#ai2.ai-classic .ai-real-status button[hidden]{display:none!important}
+#ai2.ai-classic .ai-welcome{align-items:flex-start;text-align:left;padding:8px 4px 4px;gap:6px}
+#ai2.ai-classic .ai-avatar{display:none}
+#ai2.ai-classic .ai-welcome h2{font-size:17px;letter-spacing:-.015em}
+#ai2.ai-classic .ai-welcome p{font-size:13px;max-width:none}
+#ai2.ai-classic .ai-quick-actions{display:flex;flex-wrap:wrap;gap:7px;width:100%;margin:0 0 8px;align-self:stretch}
+#ai2.ai-classic .ai-quick-actions button{display:inline-flex;align-items:center;min-height:36px;font-size:12px;line-height:1.3;border-radius:999px!important;padding:7px 12px!important;box-shadow:none}
+#ai2.ai-classic .ai-recommends{flex:0 0 auto;max-height:none;overflow:visible;padding:10px 0 0;border:0;border-top:1px solid var(--hairline);border-radius:0;background:transparent;gap:7px}
+#ai2.ai-classic .ai-recommends[data-empty=true]{display:none!important}
+#ai2.ai-classic .ai-recommends>.ai-recommendations-heading{display:block}
+#ai2.ai-classic .ai-recommends h2{font-size:14px;margin:0 0 3px}
+#ai2.ai-classic #aiBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ai2.ai-classic #aiBoard>.prod-card{max-width:none}
+#ai2.ai-classic>#aich{flex:0 0 auto!important;max-width:780px!important;padding:3px 1px 7px!important;white-space:nowrap}
+#ai2.ai-classic>#aich button{font-size:12px!important;min-height:34px;padding:7px 11px!important}
+#ai2.ai-classic>form{flex:0 0 auto!important;min-height:44px;padding:5px 5px 5px 14px!important}
+#ai2.ai-classic>form button{min-height:34px;font-size:12px!important;padding:7px 13px!important}
+#ai2.ai-classic .ai-privacy{flex:0 0 auto;font-size:10px;max-width:780px;margin:5px 0 0}
+body.source-overlay:has(#ai2.ai-classic.open) .bottom-dock-wrap{display:none!important}
+@media(max-width:600px){#ai2.ai-classic #aiBoard{grid-template-columns:minmax(0,1fr)}#ai2.ai-classic>#ailog{padding:9px!important}#ai2.ai-classic>header{padding:6px 8px!important}#ai2.ai-classic .ai-privacy{font-size:9px}}

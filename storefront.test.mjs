@@ -480,3 +480,6 @@ test('Guest profile is distinct from the full-screen authentication dialog and p
  assert.match(script,/function requireAuth[^\n]+showAuth\('login'\)/);
  assert.match(script,/function closeAuth\(/);assert.match(script,/function showSellerAuth\(/);assert.match(script,/Oturum doğrulanamadı; yeniden giriş yapın/);
 });
+
+
+test('source-native compact AI overlay keeps product recommendations inside its single scroll region, optional guest action and provider truth',()=>{const ai=html.slice(html.indexOf('id="view-ai"'),html.indexOf('id="view-search"'));assert.match(ai,/id="ai2" class="ai-classic"/);assert.match(ai,/<b id="ai2Title">Popitry AI<\/b>/);assert.match(ai,/id="ailog"[\s\S]*id="aiRecommendations"[\s\S]*<\/aside><\/div>\s*<div id="aich">/);assert.match(ai,/onclick="loginForChat\(aiOverlayContext\)"/);assert.match(script,/AI yanıtı için istersen giriş yap/);assert.match(script,/Katalogda ara · AI değil/);assert.match(script,/new URL\('\/api\/ai\/chat',location.origin\)/);});
