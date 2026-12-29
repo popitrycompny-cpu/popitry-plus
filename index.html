@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=6fde718d5657"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=ec07b9066b50"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2734,7 +2734,7 @@
       <div class="cmd-chips">
         <button class="chip" onclick="runSmartSearch('₺3.000 altı kulaklık')">₺3.000 altı kulaklık</button>
         <button class="chip" onclick="runSmartSearch('minimalist kombin')">Minimalist kombin</button>
-        <button class="chip" onclick="go('deals')">Fiyatı düşenler</button>
+        <button class="chip" onclick="go('deals')">İndirimdeki ürünler</button>
         <button class="chip" onclick="openSpotlight()">⌘K Hızlı Arama</button>
         <button class="chip" onclick="go('deals')">Fırsatlar</button>
         <button class="chip" onclick="go('favorites')">Koleksiyon</button>
@@ -2819,8 +2819,8 @@
       </div>
       <div class="deals-kpis">
         <div class="deals-kpi"><strong id="dealCountKpi">0</strong><span>Fırsat</span></div>
-        <div class="deals-kpi"><strong>—</strong><span>En Yüksek</span></div>
-        <div class="deals-kpi"><strong id="dealSaveKpi">₺0</strong><span>Tasarruf</span></div>
+        <div class="deals-kpi"><strong id="dealMaxKpi">—</strong><span>En Yüksek</span></div>
+        <div class="deals-kpi"><strong id="dealSaveKpi">₺0</strong><span>Toplam fiyat farkı</span></div>
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;" id="dealFilters">
@@ -2840,7 +2840,7 @@
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
           <span class="chip" id="favTotalValue">₺0</span>
           <span class="chip" id="favCountLabel">0 Ürün</span>
-          <button class="btn-primary btn-sm" onclick="addAllFavsToCart()">Tümünü Sepete Ekle</button>
+          <button class="btn-primary btn-sm" id="favAddAll" onclick="addAllFavsToCart()" disabled>Tümünü Sepete Ekle</button>
         </div>
       </div>
       <div class="prod-grid" id="favProducts"></div>
@@ -2984,20 +2984,20 @@
       <div class="surface"><h2 style="font-size:19px;font-weight:600;margin-bottom:12px;" id="cartHeader">Sepetim</h2><div id="cartItems"></div></div>
       <div class="surface">
         <h3 style="font-size:16px;font-weight:600;margin-bottom:10px;">Sipariş Özeti</h3>
-        <div class="sum-row"><span>Ara Toplam</span><strong id="subTotal">₺0</strong></div>
-        <div class="sum-row"><span>İndirim</span><strong id="discTotal" style="color:var(--coral)">₺0</strong></div>
-        <div class="sum-row"><span>Kargo</span><strong style="color:var(--green)">Ücretsiz</strong></div>
+        <div class="sum-row"><span>Ara Toplam</span><strong id="subTotal">—</strong></div>
+        <div class="sum-row"><span>İndirim</span><strong id="discTotal" style="color:var(--coral)">—</strong></div>
+        <div class="sum-row"><span>Kargo</span><strong id="shipTotal">—</strong></div>
         <div style="background:var(--bg);padding:9px 11px;border-radius:11px;border:1px solid var(--hairline);margin:10px 0;">
           <div style="font-size:11.5px;font-weight:550;" id="cartShipGoal">Kargo, teslimat adresine göre hesaplanır</div>
-          <div class="ship-track"><div class="ship-bar" id="cartShipBar" style="width:100%"></div></div>
+          <div class="ship-track"><div class="ship-bar" id="cartShipBar" style="width:0%"></div></div>
         </div>
-        <div style="margin-bottom:7px;"><button class="chip" id="couponQuickPill" onclick="document.getElementById('couponInput').focus()">Kupon kodu</button></div>
+        <div style="margin-bottom:7px;"><button class="chip" id="couponQuickPill" disabled onclick="document.getElementById('couponInput').focus()">Kupon kodu</button></div>
         <div style="display:flex;gap:7px;margin-bottom:10px;">
-          <input id="couponInput" class="field-input" style="border-radius:999px;padding:7px 12px;" placeholder="Kupon kodu">
-          <button class="btn-secondary btn-sm" onclick="applyCoupon()">Uygula</button>
+          <input id="couponInput" disabled class="field-input" style="border-radius:999px;padding:7px 12px;" placeholder="Kupon kodu">
+          <button class="btn-secondary btn-sm" id="couponApplyButton" onclick="applyCoupon()" disabled>Uygula</button>
         </div>
-        <div class="sum-total"><span>Toplam</span><span id="grandTotal">₺0</span></div>
-        <button class="btn-primary" style="width:100%;margin-top:14px;padding:12px;" onclick="openCheckoutModal()">Siparişi Tamamla</button>
+        <div class="sum-total"><span>Tahmini toplam</span><span id="grandTotal">—</span></div>
+        <button class="btn-primary" id="cartCheckoutButton" style="width:100%;margin-top:14px;padding:12px;" onclick="openCheckoutModal()" disabled>Siparişi Tamamla</button>
       </div>
     </div>
     <div class="sec-head"><h3>Bunlar da İlginizi Çekebilir</h3></div>
@@ -3170,5 +3170,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=1fa352e3d102"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=209491dcdfa2"></script></body>
 </html>

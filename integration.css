@@ -1401,3 +1401,6 @@ body.dark .category-placeholder.category-symbol{background:linear-gradient(145de
 /* Video-only explicit sound control. The approved image-reel layout is untouched. */
 #rx.natural-reels #rxAudioBtn{position:absolute!important;top:calc(12px + env(safe-area-inset-top,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 47px);z-index:30;pointer-events:auto;width:40px;height:40px;min-width:40px;display:grid;place-items:center;padding:0!important;border:1px solid #ffffff4a;border-radius:50%;font-size:17px;line-height:1;background:#18213091;color:#fff;backdrop-filter:blur(15px)}
 #rx.natural-reels #rxAudioBtn[hidden]{display:none!important}
+
+/* Disabled account purchase controls must look unavailable, not merely reject clicks. */
+#cartCheckoutButton:disabled,#couponApplyButton:disabled,#couponQuickPill:disabled,#favAddAll:disabled{opacity:.48;cursor:not-allowed}

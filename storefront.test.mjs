@@ -217,7 +217,7 @@ test('CMS hero assets and actions are strictly opt-in, public HTTPS allowlisted,
 test('Favorites and reviews distinguish an explicit disabled flag from an ordinary empty result',()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id)) nodes.set(id,{style:{},textContent:'',innerHTML:''});return nodes.get(id)};
  const state={user:{id:'customer'},settings:{commerce:{}},products:[{id:1,price:5}],favorites:[],reviews:{1:[]}};
- const privateRead={favorites:false},context={state,PopitryDB:{data:state},privateRead,activeDetailId:1,$:get,document:{getElementById:get},empty:s=>s,fmt:String,cardHTML:p=>'product-'+p.id,escHTML:String};
+ const privateRead={favorites:false},context={state,PopitryDB:{data:state},privateRead,preview:false,activeDetailId:1,$:get,document:{getElementById:get},empty:s=>s,fmt:String,cardHTML:p=>'product-'+p.id,escHTML:String};
  const functions=script.slice(script.indexOf('function renderFavorites()'),script.indexOf('function setRevStar'));
  const run=vm.runInNewContext(functions+'\n({renderFavorites,renderReviews})',context);
  run.renderFavorites();assert.match(get('favProducts').innerHTML,/alınamadı/);
@@ -558,4 +558,59 @@ test('Reel videos only use real safe video URL, reset muted before autoplay, and
  assert.match(script,/video:p\.videoVerified===true\?supportedReelVideo\(p\.videoUrl\):''/);assert.match(script,/const video=supportedReelVideo\(p\.video\)/);
  assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
  const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
+});
+
+test('Cart summary never advertises unquoted free shipping and disables unavailable purchase controls',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'stale',innerHTML:'',style:{},disabled:false,value:'OLD'});return nodes.get(id)};
+ let rows=[];const state={user:null,cart:[],products:[]},privateRead={cart:false};
+ const ctx={state,privateRead,preview:false,cartRows:()=>rows,$:get,empty:s=>s,fmt:n=>'₺'+n,cardHTML:()=>'',escHTML:String,safeImage:()=>'',coupon:'',totals:()=>({sub:10000,discount:0,shipping:1000,tax:200,total:11200})};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderCart('),script.indexOf('async function changeQty('))+'\nrenderCart',ctx);
+ fn();assert.equal(get('shipTotal').textContent,'—');assert.equal(get('cartCheckoutButton').disabled,true);assert.equal(get('couponApplyButton').disabled,true);assert.equal(get('couponInput').disabled,true);assert.equal(get('couponInput').value,'');assert.equal(get('cartShipBar').style.width,'0%');
+ state.user={id:'fixture'};privateRead.cart=true;fn();assert.equal(get('cartCheckoutButton').disabled,true);
+ rows=[{ui:1,quantity:1,unit:10000,p:{img:'',title:'Fixture'}}];state.cart=[{productId:'fixture'}];fn();assert.equal(get('shipTotal').textContent,'Tahmini ₺10');assert.equal(get('cartCheckoutButton').disabled,false);assert.equal(get('couponApplyButton').disabled,false);
+ privateRead.cart=false;fn();assert.equal(get('shipTotal').textContent,'—');assert.equal(get('grandTotal').textContent,'—');assert.equal(get('cartShipBar').style.width,'0%');
+ assert.match(html,/id="shipTotal">—<\/strong>/);assert.doesNotMatch(html,/<span>Kargo<\/span><strong style="color:var\(--green\)">Ücretsiz/);
+});
+test('Actual deal max and aggregate savings use real products; empty and unavailable AI results explain why',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:''});return nodes.get(id)};const products=[{id:1,realId:'a',old:100,price:75},{id:2,realId:'b',old:200,price:180},{id:3,realId:'c',old:50,price:50}];
+ const state={products,recommendations:{available:false,source:'unavailable',data:[]}},ctx={state,PopitryDB:{data:state},currentDealFilter:'all',document:{getElementById:get},fmt:n=>'₺'+n,empty:s=>s,cardHTML:p=>'product-'+p.id};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function filterDeals('),script.indexOf('function renderRecent('))+'\nfilterDeals',ctx);
+ fn('all');assert.equal(get('dealMaxKpi').textContent,'%25');assert.equal(get('dealSaveKpi').textContent,'₺45');assert.equal(get('dealCountKpi').textContent,'2');
+ fn('save700');assert.match(get('dealProducts').innerHTML,/indirimli ürün bulunamadı/i);assert.equal(get('dealMaxKpi').textContent,'—');
+ fn('ai');assert.match(get('dealProducts').innerHTML,/AI önerileri şu anda kullanılamıyor/);
+ state.recommendations={available:true,source:'ai_inference',data:[{id:'b'}]};fn('ai');assert.equal(get('dealCountKpi').textContent,'1');assert.match(get('dealProducts').innerHTML,/product-2/);
+});
+test('Similar and lower-price products require same deepest genuine category, never merely same seller',()=>{
+ const start=script.indexOf('function detailLowerAlternatives('),end=script.indexOf('function detailCatalogRow');assert.ok(start>=0&&end>start,'specific category matcher exists');
+ const run=vm.runInNewContext(script.slice(start,end)+'\n({detailSimilarProducts,detailLowerAlternatives})');
+ const p={id:1,catId:'tech',subId:'audio',storeId:'one',price:100};
+ const list=[p,{id:2,catId:'tech',subId:'power',storeId:'one',stock:1,price:20},{id:3,catId:'books',storeId:'one',stock:1,price:10},{id:4,catId:'tech',subId:'audio',storeId:'two',stock:1,price:80},{id:5,catId:'audio',storeId:'two',stock:1,price:90},{id:6,catId:'tech',subId:'audio',stock:0,price:5}];
+ assert.deepEqual(Array.from(run.detailSimilarProducts(p,list),x=>x.id),[4,5]);assert.deepEqual(Array.from(run.detailLowerAlternatives(p,list),x=>x.id),[4,5]);assert.deepEqual(Array.from(run.detailSimilarProducts({id:8},list)),[]);
+});
+test('Home AI collection does not misrepresent a seller AI tag as actual inference',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:''});return nodes.get(id)};
+ const state={products:[{id:1,realId:'tagged',tags:['ai'],price:100},{id:2,realId:'real',tags:[],price:50}],settings:{homeHeader:{}},recommendations:{available:false,source:'unavailable',data:[]}};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderHomeProducts('),script.indexOf('const SOURCE_HOME_WIDGETS'))+'\nrenderHomeProducts',{state,homeMood:'ai',$:get,empty:s=>s,cardHTML:x=>'product-'+x.id,homeFeed:()=>{}});
+ fn();assert.match(get('homeProducts').innerHTML,/AI önerileri şu anda kullanılamıyor/);assert.doesNotMatch(get('homeProducts').innerHTML,/product-1/);
+ state.recommendations={available:true,source:'ai_inference',data:[{id:'real'}]};fn();assert.equal(get('homeProducts').innerHTML,'product-2');
+});
+
+test('Guest, preview, stale and empty favorites cannot batch add to account cart',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},textContent:'',innerHTML:'',disabled:false});return nodes.get(id)};
+ const state={user:null,settings:{commerce:{}},products:[{id:1,price:5,stock:2,variants:[]}],favorites:[1]};const privateRead={favorites:false},ctx={state,PopitryDB:{data:state},privateRead,preview:false,guestFavoritesPersistent:true,refreshGuestFavorites:()=>{},$:get,document:{getElementById:get},empty:String,fmt:String,cardHTML:()=>'',escHTML:String};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderFavorites()'),script.indexOf('function detailReviewStats('))+'\nrenderFavorites',ctx);
+ fn();assert.equal(get('favAddAll').disabled,true);state.user={id:'fixture'};fn();assert.equal(get('favAddAll').disabled,true);privateRead.favorites=true;fn();assert.equal(get('favAddAll').disabled,false);state.favorites=[];fn();assert.equal(get('favAddAll').disabled,true);state.favorites=[1];state.settings.commerce.wishlistEnabled=false;fn();assert.equal(get('favAddAll').disabled,true);
+});
+
+test('Public share URL routing resolves exact known product/store references and ignores arbitrary hashes',()=>{
+ const source=script.slice(script.indexOf('function restorePublicHash('),script.indexOf('function bindDiscoveryHistory('));
+ assert.ok(source.includes('function restorePublicHash('));
+ const views=[],toasts=[],state={stores:[{id:'s',slug:'real-store'}],store:null};const history={state:null,replaceState(s){this.state=s}};let product={id:7,realId:'real-product'};
+ const context={state,history,location:{hash:'#product/real-product'},document:{body:{classList:{contains:()=>false}}},catalogAt:1,currentView:'favorites',activeDetailId:null,publicHashReturn:null,restoringDiscovery:false,productFromServer:id=>id===product.realId?product:null,P5:()=>product,discoverySnapshot:()=>({view:'favorites'}),toast:s=>toasts.push(s)};
+ context.openDetail=id=>{views.push(['product',id]);context.currentView='detail';context.activeDetailId=id};context.selectStore=i=>{views.push(['store',i]);context.currentView='store';state.store=state.stores[i]};
+ const restore=vm.runInNewContext(source+'\nrestorePublicHash',context);
+ assert.equal(restore('#unrelated'),false);assert.equal(restore('#product/real-product'),true);assert.deepEqual(views,[['product',7]]);assert.equal(history.state.popitryPublicLink,true);
+ assert.equal(restore('#product/real-product'),true);assert.equal(views.length,1,'popstate and hashchange cannot open duplicate views');
+ context.location.hash='#store/real-store';assert.equal(restore('#store/real-store'),true);assert.deepEqual(views.at(-1),['store',0]);
+ assert.equal(restore('#product/%zz'),true);assert.match(toasts.at(-1),/satışta değil/);assert.equal(views.length,2);
 });
