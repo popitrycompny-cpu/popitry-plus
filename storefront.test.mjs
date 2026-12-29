@@ -47,8 +47,9 @@ test('Mobile source feed uses real catalog records once and honors explicit enab
  assert.match(script,/id="mw"/);
 });
 test('No seed data, local database, fictitious invoice, demo user or simulated order',()=>{
- const safeCampaignPreference="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}";
- assert.ok(script.includes(safeCampaignPreference));assert.doesNotMatch(script.replace(safeCampaignPreference,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
+ const safeCampaignRead="try{if(sessionStorage.getItem(key)===signature)return Promise.resolve()}catch{}";
+ const safeCampaignSeen="try{sessionStorage.setItem(key,signature)}catch{}";
+ assert.ok(script.includes(safeCampaignRead)&&script.includes(safeCampaignSeen));assert.doesNotMatch(script.replace(safeCampaignRead,'').replace(safeCampaignSeen,''),/localStorage|sessionStorage|seedDemo|SEED_PRODUCTS|DEMO-1042|Deniz Yılmaz|4242|Math\.sin|%98 Uyum/);
  assert.doesNotMatch(html,/id="nojs"[\s\S]*DEMO-1042/);
  assert.match(script,/orders\/create/);
  assert.match(script,/if\(!token\)/);
@@ -455,8 +456,9 @@ test('Campaign poster uses only real artwork, never blocks deep-link and appears
  const play=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','let firstPaint=')+';playIntro',ctx);
  const config={enabled:true,showOnWeb:true,image:'https://example.com/portrait.png',durationSeconds:3};
  location.hash='#magazam';await Promise.race([play(config),Promise.resolve()]);assert.equal(host.children.length,0,'direct seller navigation must never be blocked by an intro');
- location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-poster-image');assert.equal(layer.hidden,true);layer.children[0].onload();assert.equal(layer.hidden,false);assert.ok(elements.some(e=>e.textContent==='Geç'));assert.equal(elements.some(e=>e.textContent==='Alışverişe başla'),false);assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
+ location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-poster-image');assert.equal(layer.hidden,true);assert.equal(store.size,0,'no impression recorded before a real image appears');assert.equal(ticks.filter(x=>x.ms===3000).length,0,'display timer does not run during image load');assert.equal(ticks.filter(x=>x.ms===4000).length,1,'bounded image load deadline');layer.children[0].onload();assert.equal(store.size,1);assert.equal(layer.hidden,false);assert.ok(elements.some(e=>e.textContent==='Geç'));assert.equal(elements.some(e=>e.textContent==='Alışverişe başla'),false);assert.equal(ticks.filter(x=>x.ms===3000).length,1,'display deadline begins on actual image load, not network start');
  const cta=elements.find(e=>e.textContent==='Geç');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
+ const retryConfig={...config,image:'https://example.com/retry.png'};const broken=play(retryConfig);host.children[0].children[0].onerror();await broken;const retry=play(retryConfig);assert.equal(host.children.length,1,'failed image remains eligible for later navigation');host.children[0].children[0].onload();host.children[0].children[1].onclick();await retry;
 });
 
 
