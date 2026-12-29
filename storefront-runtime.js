@@ -128,8 +128,8 @@ function mapSettings(data){
 
 // Public settings are authoritative on each full page load. Do not replay the intro on in-app navigation.
 function introSettings(value) {
- // Native splash settings alone must not interrupt a web visit.
- if(!value || value.enabled!==true||value.showOnWeb!==true)return null;
+ // A verified configured poster may appear at cold web startup; explicit opt-out wins.
+ if(!value || value.enabled!==true||value.showOnWeb===false||!safeHttpsUrl(value.image))return null;
  const copy=(key,n)=>typeof value[key]==='string'?value[key].trim().slice(0,n):'';
  const color=(key,fallback)=>/^#[a-f0-9]{6}$/i.test(value[key])?value[key]:fallback;
  const seconds=Number(value.durationSeconds);
@@ -144,30 +144,20 @@ function playIntro(value) {
  const key='popitry:intro:v2',signature=JSON.stringify(intro);
  try{if(sessionStorage.getItem(key)===signature)return Promise.resolve();sessionStorage.setItem(key,signature)}catch{}
  return new Promise(resolve=>{
-   const layer=document.createElement('div');layer.className='pw-intro';
+   const layer=document.createElement('div');layer.className='pw-intro pw-intro-poster';layer.hidden=true;
    layer.setAttribute('role','region');layer.setAttribute('aria-label','Mağaza açılışı');
-   layer.style.setProperty('--pw-intro-start',intro.start);layer.style.setProperty('--pw-intro-end',intro.end);layer.style.setProperty('--pw-accent',intro.accent);
-   const card=document.createElement('div');card.className='pw-intro-card';
-   const visual=document.createElement('div');visual.className='pw-intro-visual';visual.hidden=true;
-   const image=document.createElement('img');image.alt=intro.title||'Popitry kampanya görseli';image.referrerPolicy='no-referrer';visual.append(image);
-   const copy=document.createElement('div');copy.className='pw-intro-copy';
-   const brand=document.createElement('div');brand.className='pw-intro-brand';brand.textContent='popitry+';copy.append(brand);
-   function add(tag,text){if(text){const e=document.createElement(tag);e.textContent=text;copy.append(e)}}
-   add('span',intro.badge);add('h1',intro.title||'Keşfetmeye hazır mısın?');add('p',intro.subtitle||'Popitry ile alışverişe devam et.');
-   const cta=document.createElement('button');cta.type='button';cta.className='pw-intro-cta';cta.textContent='Alışverişe başla';copy.append(cta);
+   const image=document.createElement('img');image.alt=intro.title||'Popitry kampanya görseli';image.referrerPolicy='no-referrer';image.className='pw-intro-poster-image';
    const skip=document.createElement('button');skip.type='button';skip.textContent='Geç';skip.className='pw-intro-skip';
-   const timer=document.createElement('div');timer.className='pw-intro-progress';timer.setAttribute('aria-hidden','true');
-   card.append(copy,visual,skip,timer);layer.append(card);host.replaceChildren(layer);
+   layer.append(image,skip);host.replaceChildren(layer);
    let ended=false,end;
    const onKey=e=>{if(e.key==='Escape')finish()};
    function finish(){
      if(ended)return;ended=true;clearTimeout(end);document.removeEventListener('keydown',onKey);image.onload=image.onerror=null;
      if(host.contains(layer))host.textContent='Mağaza yükleniyor…';resolve();
    }
-   skip.onclick=cta.onclick=finish;document.addEventListener('keydown',onKey);
-   // The duration starts immediately, not after a slow image download.
-   timer.style.animationDuration=intro.duration+'ms';timer.classList.add('pw-countdown');end=setTimeout(finish,intro.duration);
-   if(intro.image){image.onload=()=>{if(ended)return;visual.hidden=false;layer.classList.toggle('pw-intro-picture',true)};image.onerror=()=>{visual.hidden=true};image.src=intro.image}
+   skip.onclick=finish;document.addEventListener('keydown',onKey);
+   end=setTimeout(finish,intro.duration);
+   image.onload=()=>{if(ended)return;layer.hidden=false;layer.classList.add('pw-intro-picture')};image.onerror=finish;image.src=intro.image
  });
 }
 let firstPaint=Promise.resolve();
@@ -740,15 +730,18 @@ function authField(name,label,type='text',extra=''){
 function toggleAccountPassword(button){
  const field=button.closest('.pw-auth-input-wrap')?.querySelector('input');if(!field)return;const visible=field.type==='password';field.type=visible?'text':'password';button.setAttribute('aria-pressed',String(visible));button.setAttribute('aria-label',field.getAttribute('aria-label')+(visible?' gizle':' göster'));
 }
+function accountRoleChoices(seller,sellerClosed){
+ const icon=(type)=>'<span class="pw-role-icon '+type+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">'+(type==='customer'?'<path d="M5 8h14l2 13H3L5 8zM8 9V6a4 4 0 0 1 8 0v3"/>':'<path d="M3 10 5 3h14l2 7M3 10v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0v-2M5 14v7h14v-7M10 21v-5h4v5"/>')+'</svg></span>';
+ const choice=(type,selected,title,desc,disabled=false)=>'<button type="button" class="pw-auth-type '+(selected?'is-selected':'')+'" aria-pressed="'+selected+'" '+(disabled?'disabled':'onclick="showAuth(\'register\',\''+type+'\')"')+'>'+icon(type)+'<strong>'+title+'</strong><p>'+desc+'</p><span class="'+(selected?'pw-auth-selected':'pw-auth-choice')+'">'+(selected?'✓ Seçili':disabled?'Kayıt kapalı':'○ Seç')+'</span></button>';
+ return '<div class="pw-auth-types" aria-label="Hesap türünü seç">'+choice('customer',!seller,'Kullanıcı ol','Ürün satın al, favorilerini kaydet ve siparişlerini takip et.')+choice('seller',seller,'Satıcı ol','Mağazanı aç, ürünlerini sergile ve satış yap.',sellerClosed)+'</div>';
+}
 function accountAuthMarkup(kind='login',role='customer'){
  const register=kind==='register',forgot=kind==='forgot',reset=kind==='reset',login=!register&&!forgot&&!reset,sellerClosed=bridgeFeature()?!sellerRegistrationAllowed():state.settings.commerce?.sellerRegistrationEnabled===false;
  const heading=login?'Mağazanı yönetmek ve alışverişe devam etmek için giriş yap.':register?'Hesabını oluştur ve hemen başlayalım.':forgot?'Şifreni sıfırlamak için e-posta adresini gir.':'E-postana ulaşan kodla yeni şifreni belirle.';
  const email=authField('email','E-posta adresi','email','required maxlength="254" autocomplete="username"');
  const pass=authField('password','Şifre','password','required maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'" '+(register?'minlength="8"':''));
  const confirm=authField('confirmPassword','Şifreyi tekrar gir','password','required minlength="8" maxlength="256" autocomplete="new-password"');
- const icon=(type)=>'<span class="pw-role-icon '+type+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">'+(type==='customer'?'<path d="M5 8h14l2 13H3L5 8zM8 9V6a4 4 0 0 1 8 0v3"/>':'<path d="M3 10 5 3h14l2 7M3 10v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0v-2M5 14v7h14v-7M10 21v-5h4v5"/>')+'</svg></span>';
- const choice=(type,selected,title,desc,disabled=false)=>'<button type="button" class="pw-auth-type '+(selected?'is-selected':'')+'" aria-pressed="'+selected+'" '+(disabled?'disabled':'onclick="showAuth(\'register\',\''+type+'\')"')+'>'+icon(type)+'<strong>'+title+'</strong><p>'+desc+'</p><span class="'+(selected?'pw-auth-selected':'pw-auth-choice')+'">'+(selected?'✓ Seçili':disabled?'Kayıt kapalı':'○ Seç')+'</span></button>';
- const choices='<div class="pw-auth-types" aria-label="Hesap türünü seç">'+choice('customer',true,'Kullanıcı ol','Ürün satın al, favorilerini kaydet ve siparişlerini takip et.')+choice('seller',false,'Satıcı ol','Mağazanı aç, ürünlerini sergile ve satış yap.',sellerClosed)+'</div>';
+ const choices=accountRoleChoices(false,sellerClosed);
  const top='<button type="button" class="pw-auth-back" aria-label="'+(login?'Giriş ekranını kapat':'Girişe dön')+'" onclick="'+(login?'closeAuth()':'showAuth(\'login\')')+'">‹</button>';
  return '<section class="pw-auth" aria-label="'+(register?'Kayıt ol':login?'Giriş yap':'Şifre sıfırlama')+'"><header class="pw-auth-head">'+top+'<h2 id="accountAuthTitle">popitry</h2><p>'+heading+'</p></header><p id="accountAuthMessage" class="pw-auth-message" role="alert" aria-live="assertive"></p>'+
  (login?'<div class="pw-auth-role-switch" aria-label="Hesap türü"><span>Kullanıcı</span><button type="button" onclick="showSellerAuth(\'login\')">Satıcı</button></div><div class="pw-auth-methods" aria-label="Giriş yöntemi"><span>✉ &nbsp; E-posta</span><button type="button" disabled>Telefon</button></div><p class="pw-auth-muted">Telefon ile giriş henüz kullanılamıyor.</p><form id="accountLogin">'+email+pass+'<div class="pw-auth-options"><label class="pw-auth-remember"><input type="checkbox" disabled> Beni hatırla <small>Henüz kullanılamıyor</small></label><button type="button" class="pw-auth-link pw-auth-forgot" onclick="showAuth(\'forgot\')">Şifremi unuttum?</button></div><button class="pw-auth-primary" type="submit">Giriş Yap</button></form><div class="pw-auth-divider">veya</div><button class="pw-auth-social" type="button" disabled>Apple ile giriş · Henüz kullanılamıyor</button><p class="pw-auth-footer">Hesabın yok mu? <button class="pw-auth-link" type="button" onclick="showAuth(\'register\')">Hemen Kayıt Ol</button></p>':
@@ -806,7 +799,11 @@ function sellerBridgeMarkup(kind){
  const email=authField('email','E-posta adresi','email','required maxlength="254" autocomplete="username"');
  const pass=authField('password','Şifre','password','required maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'" '+(register?'minlength="8"':''));
  const fields=register?authField('name','Ad soyad','text','required minlength="2" maxlength="120" autocomplete="name"')+authField('storeName','Mağaza adı','text','required minlength="2" maxlength="120"')+authField('phone','Telefon (isteğe bağlı)','tel','maxlength="40" autocomplete="tel"')+email+pass+authField('confirmPassword','Şifreyi tekrar gir','password','required minlength="8" maxlength="256" autocomplete="new-password"'):email+pass;
- return '<section class="pw-auth pw-seller-inline-card" aria-label="Satıcı hesabı"><header class="pw-auth-head"><button type="button" class="pw-auth-back" aria-label="Hesabıma dön" onclick="openAccountOverview()">‹ Hesabım</button><h2>'+ (register?'Satıcı hesabını oluştur':'Satıcı girişi')+'</h2><p>'+ (register?'Mağazanı açmak için bilgilerini gir.':'Mağazanı yönetmek için satıcı hesabınla giriş yap.')+'</p></header><p id="accountAuthMessage" class="pw-auth-message" role="alert" aria-live="assertive">Satıcı bağlantısı doğrulanıyor…</p><form id="sellerBridgeForm" data-kind="'+kind+'"><fieldset id="sellerBridgeFields" class="pw-seller-bridge-fields" disabled>'+fields+'<button class="pw-auth-primary" type="submit">'+(register?'Hesap oluştur':'Giriş yap')+'</button></fieldset></form><button type="button" id="sellerBridgeRetry" class="pw-auth-link" hidden onclick="showBridgeSellerAuth(\''+kind+'\')">Bağlantıyı yeniden doğrula</button><p class="pw-auth-footer">'+(register?'Zaten hesabın var mı? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'login\')">Giriş yap</button>':sellerRegistrationAllowed()?'Hesabın yok mu? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'register\')">Kayıt ol</button>':'Yeni satıcı kayıtları kapalı.')+'</p><div class="pw-auth-brand-footer">popitry company</div></section>';
+ const head='<section class="pw-auth pw-seller-inline-card" aria-label="Satıcı hesabı"><header class="pw-auth-head"><button type="button" class="pw-auth-back" aria-label="Hesabıma dön" onclick="openAccountOverview()">‹</button><h2>popitry</h2><p>'+ (register?'Hesabını oluştur ve hemen başlayalım.':'Mağazanı yönetmek ve alışverişe devam etmek için giriş yap.')+'</p></header><p id="accountAuthMessage" class="pw-auth-message" role="alert" aria-live="assertive">Satıcı bağlantısı doğrulanıyor…</p>';
+ const selector=register?'<h3>Hesap türünü seç</h3><p class="pw-auth-subtitle">İhtiyacına en uygun seçeneği belirle.</p>'+accountRoleChoices(true,false)+'<h3>Bilgilerini gir</h3><p class="pw-auth-subtitle">Hesap bilgilerini doldurarak devam et.</p>':'<div class="pw-auth-role-switch" aria-label="Hesap türü"><button type="button" onclick="showAuth(\'login\')">Kullanıcı</button><span>Satıcı</span></div><div class="pw-auth-methods" aria-label="Giriş yöntemi"><span>✉ &nbsp; E-posta</span><button type="button" disabled>Telefon</button></div><p class="pw-auth-muted">Telefon ile giriş henüz kullanılamıyor.</p>';
+ const options=register?'':'<div class="pw-auth-options"><label class="pw-auth-remember"><input type="checkbox" disabled> Beni hatırla <small>Henüz kullanılamıyor</small></label><button type="button" class="pw-auth-link pw-auth-forgot" disabled>Şifremi unuttum? · Henüz kullanılamıyor</button></div>';
+ const footer=register?'Zaten hesabın var mı? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'login\')">Giriş Yap</button>':sellerRegistrationAllowed()?'Hesabın yok mu? <button type="button" class="pw-auth-link" onclick="showBridgeSellerAuth(\'register\')">Hemen Kayıt Ol</button>':'Yeni satıcı kayıtları kapalı.';
+ return head+selector+'<form id="sellerBridgeForm" data-kind="'+kind+'"><fieldset id="sellerBridgeFields" class="pw-seller-bridge-fields" disabled>'+fields+options+'<button class="pw-auth-primary" type="submit">'+(register?'Devam Et':'Giriş Yap')+'</button></fieldset></form><button type="button" id="sellerBridgeRetry" class="pw-auth-link" hidden onclick="showBridgeSellerAuth(\''+kind+'\')">Bağlantıyı yeniden doğrula</button>'+(register?'':'<div class="pw-auth-divider">veya</div><button class="pw-auth-social" type="button" disabled>Apple ile giriş · Henüz kullanılamıyor</button>')+'<p class="pw-auth-footer">'+footer+'</p><div class="pw-auth-brand-footer">popitry company</div></section>';
 }
 function onSellerBridge(value){
  const phase=value.phase;

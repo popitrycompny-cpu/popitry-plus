@@ -335,16 +335,16 @@ test('AI errors use only fixed local diagnostic text; remote provider or transpo
  assert.match(context('__proto__'),/AI_TRANSPORT/);
 });
 
-test('Published splash settings require opt-in, bound timing and accept only HTTPS artwork',()=>{
+test('Published poster settings require valid enabled artwork, allow explicit web opt-out, and bound timing',()=>{
  const extract=(start,end)=>script.slice(script.indexOf(start),script.indexOf(end,script.indexOf(start)));
  const parse=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','function playIntro')+';introSettings',{URL});
- assert.equal(parse({enabled:false}),null);assert.equal(parse({enabled:'true'}),null);assert.equal(parse({enabled:true}),null);assert.equal(parse({enabled:true,showOnWeb:'true'}),null);
- const splash=parse({enabled:true,showOnWeb:true,image:'https://example.com/art.png',durationSeconds:3,title:' Yeni sezon ',backgroundColor:'#345678'});
+ assert.equal(parse({enabled:false}),null);assert.equal(parse({enabled:'true'}),null);assert.equal(parse({enabled:true}),null);assert.equal(parse({enabled:true,showOnWeb:false,image:'https://example.com/art.png'}),null);
+ const splash=parse({enabled:true,image:'https://example.com/art.png',durationSeconds:3,title:' Yeni sezon ',backgroundColor:'#345678'});
  assert.equal(splash.image,'https://example.com/art.png');assert.equal(splash.title,'Yeni sezon');assert.equal(splash.start,'#345678');assert.equal(splash.duration,3000);
- assert.equal(parse({enabled:true,showOnWeb:true,durationSeconds:99}).duration,15000);
- assert.equal(parse({enabled:true,showOnWeb:true,durationSeconds:-10}).duration,1000);
- assert.equal(parse({enabled:true,showOnWeb:true,image:'javascript:void(0)'}).image,'');
- assert.equal(parse({enabled:true,showOnWeb:true,gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
+ assert.equal(parse({enabled:true,image:'https://example.com/art.png',durationSeconds:99}).duration,15000);
+ assert.equal(parse({enabled:true,image:'https://example.com/art.png',durationSeconds:-10}).duration,1000);
+ assert.equal(parse({enabled:true,image:'javascript:void(0)'}),null);
+ assert.equal(parse({enabled:true,image:'https://example.com/art.png',gradientColor:'url(https://example.com/)'}).end,'#1E1B4B');
 });
 
 test('Published settings refresh on Home navigation after the real task releases busy, and on focus without claiming stale data is current', async()=>{
@@ -448,15 +448,15 @@ test('Review distribution reports fetched ratings only and distinguishes empty, 
  assert.ok(html.includes('id="detReviewSummary" hidden'));
 });
 
-test('Campaign intro keeps real portrait artwork in a responsive card, never blocks a deep-link and appears once per artwork in a tab',async()=>{
+test('Campaign poster uses only real artwork, never blocks deep-link and appears once per artwork in a tab',async()=>{
  const extract=(start,end)=>script.slice(script.indexOf(start),script.indexOf(end,script.indexOf(start)));
  const elements=[],ticks=[],store=new Map(); const element=tag=>({tag,children:[],className:'',style:{setProperty(){}},classList:{add(){},toggle(){}},append(...els){this.children.push(...els)},replaceChildren(...els){this.children=[...els]},setAttribute(){},contains(x){return this.children.includes(x)},hidden:false});
  const host=element('host'),location={hash:''};Object.defineProperty(host,'textContent',{set(){this.children=[]}});const ctx={URL,state:{settings:{siteName:'Popitry'}},$:(id)=>id==='nojs'?host:null,preview:false,maintenanceNotice:null,location,sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{createElement:t=>{const e=element(t);elements.push(e);return e},addEventListener(){},removeEventListener(){}},setTimeout:(cb,ms)=>{ticks.push({cb,ms});return ticks.length},clearTimeout(){}};
  const play=vm.runInNewContext(extract('function safeHttpsUrl','function contrastInk')+extract('function introSettings','let firstPaint=')+';playIntro',ctx);
  const config={enabled:true,showOnWeb:true,image:'https://example.com/portrait.png',durationSeconds:3};
  location.hash='#magazam';await Promise.race([play(config),Promise.resolve()]);assert.equal(host.children.length,0,'direct seller navigation must never be blocked by an intro');
- location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-card');assert.ok(elements.some(e=>e.textContent==='Alışverişe başla'));assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
- const cta=elements.find(e=>e.textContent==='Alışverişe başla');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
+ location.hash='';const closing=play(config);const layer=host.children[0];assert.equal(layer.children[0].className,'pw-intro-poster-image');assert.equal(layer.hidden,true);layer.children[0].onload();assert.equal(layer.hidden,false);assert.ok(elements.some(e=>e.textContent==='Geç'));assert.equal(elements.some(e=>e.textContent==='Alışverişe başla'),false);assert.equal(ticks.filter(x=>x.ms===3000).length,1,'one absolute deadline begins on opening, not on image load');
+ const cta=elements.find(e=>e.textContent==='Geç');cta.onclick();await closing;await play(config);assert.equal(host.children.length,0,'no second intro for the same campaign');
 });
 
 
