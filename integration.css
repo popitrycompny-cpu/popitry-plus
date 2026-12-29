@@ -1092,3 +1092,26 @@ body:has(#view-reels.active #rx.natural-reels.open) :is(header.topbar,.main-nav,
  #ai2.ai-premium>form{min-height:44px;padding:5px 5px 5px 14px!important}
  #ai2.ai-premium>form button{min-height:36px;padding:7px 14px!important;font-size:12px!important}
 }
+
+/* Reels correction: remove the custom header/menu, retain the one original
+   storefront dock on mobile; media still extends behind that dock. */
+#rx.natural-reels .reels-topbar{display:contents!important}
+#rx.natural-reels .reels-topbar>div:nth-child(2),#rx.natural-reels #personalCount{display:none!important}
+#rx.natural-reels .reels-top-tools{display:contents!important}
+#rx.natural-reels .reels-reason{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important}
+#rx.natural-reels .reels-close,#rx.natural-reels #rxMotionBtn{
+ position:absolute!important;top:calc(12px + env(safe-area-inset-top,0px));z-index:30;pointer-events:auto;
+ width:40px;height:40px;min-width:40px;background:#18213091;border-color:#ffffff4a;backdrop-filter:blur(15px)
+}
+#rx.natural-reels .reels-close{left:max(12px,env(safe-area-inset-left,0px))}
+#rx.natural-reels #rxMotionBtn{right:max(12px,env(safe-area-inset-right,0px))}
+#rx.natural-reels .reel-media-label{top:calc(18px + env(safe-area-inset-top,0px));left:60px}
+#rx.natural-reels .reels-desktop-step{top:43%;right:max(16px,env(safe-area-inset-right,0px));transform:translateY(-50%);flex-direction:column}
+@media(max-width:900px){
+ body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:flex!important;z-index:240!important}
+ #rx.natural-reels .reels-close{display:none!important}
+ #rx.natural-reels .reel-media-label{top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px))}
+ #rx.natural-reels .reel-info,#rx.natural-reels .reel-action-rail,
+ #rx.natural-reels .reel-visual-frame:has(.reel-video:not([hidden]))~.reel-info,
+ #rx.natural-reels .reel-visual-frame:has(.reel-video:not([hidden]))~.reel-action-rail{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+}
