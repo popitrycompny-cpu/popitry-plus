@@ -66,3 +66,22 @@
  body:not(.pw-seller-auth-open) #pw-seller-workspace.pw-full-seller{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
  body:not(.pw-seller-auth-open) #pw-seller-workspace .pw-full-seller-frame{height:max(380px,calc(100vh - 290px));height:max(380px,calc(100dvh - 290px - env(safe-area-inset-bottom,0px)));scroll-margin-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Seller authentication is an in-account card, not the customer auth dialog. */
+.pw-full-seller-frame[hidden]{display:none!important}
+#sellerInlineEntry{width:100%;min-width:0}
+#sellerInlineEntry .pw-seller-inline-card{width:min(100%,460px);margin:8px auto;padding:clamp(16px,4vw,28px);min-width:0}
+#sellerInlineEntry .pw-auth-head{margin-bottom:18px;text-align:left}
+#sellerInlineEntry .pw-auth-head h2{font-size:clamp(22px,5vw,30px);line-height:1.2;letter-spacing:-.035em;margin:5px 0 8px}
+#sellerInlineEntry .pw-auth-back{margin-bottom:8px;text-align:left;background:transparent}
+#sellerInlineEntry .pw-auth-input-wrap{position:relative}
+#sellerInlineEntry .pw-auth-field-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:19px;height:19px;pointer-events:none;z-index:1;color:#333}
+#sellerInlineEntry .field-input{padding-left:40px}
+#sellerInlineEntry .pw-auth-toggle{width:36px;height:36px;padding:6px;right:6px}
+#sellerInlineEntry .pw-auth-toggle svg{width:20px;height:20px}
+#sellerInlineEntry .pw-seller-bridge-fields{display:grid;gap:12px}
+#sellerInlineEntry .pw-auth-message{font-size:13px;color:#555;margin:0 0 12px}
+#sellerInlineEntry .pw-auth-message:empty{display:none}
+#toast.pw-guest-auth-prompt.show{pointer-events:auto;z-index:1000;display:flex;align-items:center;gap:10px;max-width:min(90vw,520px);width:max-content;border-radius:16px;text-align:left}
+#guestAuthPromptAction{flex:none;padding:8px 10px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.pw-full-seller:has(#sellerInlineEntry) .pw-full-seller-notice{display:none}
