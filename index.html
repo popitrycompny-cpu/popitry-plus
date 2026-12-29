@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=30c0ce872374"><link rel="stylesheet" href="./seller-workspace.css?v=d63934c71f51"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=c012c6f48ff5"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2787,13 +2787,13 @@
   </section>
 
   <!-- VIEW 3: AI STYLE ASSISTANT -->
-  <section id="view-ai" class="view"><div id="ai2" class="ai-premium" role="dialog" aria-modal="true" aria-labelledby="ai2Title">
-<header class="ai-premium-header"><button type="button" id="aix" onclick="closeAiOverlay()">← Kapat</button><div><span class="ai-premium-kicker">✦ POPITRY ASSISTANT</span><b id="ai2Title">Alışveriş asistanı</b><small id="aiHeaderSub">Katalog ve ürün bağlamı</small></div><button type="button" id="ainew" onclick="clearOverlayChat()">Temizle</button></header>
-<div id="ailog" class="ai-conversation"><div id="aiContextCard" class="ai-product-context" hidden><img id="aiContextImage" alt=""><div><span>Ürün bağlamı</span><strong id="aiContextName"></strong><small id="aiContextPrice"></small></div><button type="button" onclick="closeAiOverlay()">Ürüne dön</button></div><div class="ai-real-status"><p id="aiStatus" role="status"></p><button type="button" hidden onclick="loginForChat(aiOverlayContext)">Giriş yap</button></div><div id="aiChatLog" role="log" aria-live="polite"></div></div>
-<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel"></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside>
+  <section id="view-ai" class="view"><div id="ai2" class="ai-reference" role="dialog" aria-modal="true" aria-labelledby="ai2Title">
+<header class="ai-reference-header"><button type="button" id="aix" aria-label="AI sohbetini kapat" onclick="closeAiOverlay()">←</button><div><b id="ai2Title">Popitry AI</b><small id="aiHeaderSub">Ürün bağlamı</small></div><button type="button" id="ainew" hidden onclick="clearOverlayChat()">Temizle</button></header>
+<div id="ailog" class="ai-conversation"><div id="aiContextCard" class="ai-product-context" hidden><img id="aiContextImage" alt=""><div><span>Ürün bağlamı</span><strong id="aiContextName"></strong><small id="aiContextPrice"></small></div><button type="button" onclick="closeAiOverlay()">Ürüne dön</button></div><div id="aiChatLog" role="log" aria-live="polite"></div>
+<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel"></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside></div>
 <div id="aich"><button type="button" onclick="sendAiPrompt('Siyah minimalist kombin')">Siyah minimalist kombin</button><button type="button" onclick="sendAiPrompt('₺2.000 altı hediye')">₺2.000 altı hediye</button><button type="button" onclick="sendAiPrompt('Kulaklık öner')">Kulaklık öner</button><button type="button" onclick="sendAiPrompt('Fiyat ve alternatifleri nasıl?')">Fiyat ve alternatifler</button></div>
-<form id="generalAiForm"><input id="aiInput" maxlength="2000" placeholder="Ne arıyorsun?" aria-label="AI mesajı" autocomplete="off" required><button type="submit">Gönder ↑</button></form>
-<p class="ai-privacy">Yalnızca doğrulanmış katalog bağlamı kullanılır. Özel bilgi paylaşma.</p></div></section>
+<form id="generalAiForm"><input id="aiInput" maxlength="2000" placeholder="Bir ürün, hediye veya bütçe" aria-label="AI mesajı" autocomplete="off" required><button type="submit" aria-label="Mesajı gönder">↑</button></form>
+<div class="ai-real-status"><p id="aiStatus" role="status"></p><button type="button" hidden onclick="loginForChat(aiOverlayContext)">Giriş yap</button></div><p class="ai-privacy">Gerçek katalog bilgileri kullanılır. Özel bilgi paylaşma.</p></div></section>
 
   <section id="view-search" class="view">
 <div id="view-find" class="search-natural">
@@ -2846,34 +2846,64 @@
     </div>
   </section>
 
-  <!-- VIEW 7: PRODUCT DETAIL -->
+  <!-- VIEW 7: PRODUCT DETAIL · reference layout -->
   <section id="view-detail" class="view">
-    <div class="detail-breadcrumb"><button type="button" onclick="backFromDetail()">← Geri</button><span>Keşfet</span><span aria-hidden="true">›</span><button type="button" id="detBreadcrumbCategory" onclick="openDetailCategory()">Kategori</button><span aria-hidden="true">›</span><span id="detBreadcrumbTitle">Ürün</span></div><div class="detail-hero">
+    <div class="detail-breadcrumb"><button type="button" onclick="backFromDetail()">← Geri</button><span>Keşfet</span><span aria-hidden="true">›</span><button type="button" id="detBreadcrumbCategory" onclick="openDetailCategory()">Kategori</button><span aria-hidden="true">›</span><span id="detBreadcrumbTitle">Ürün</span></div>
+    <div class="detail-reference-layout">
+      <div class="detail-main-column">
+        <div class="detail-hero">
       <div class="surface detail-gallery">
         <div id="detGalleryNav" class="detail-thumbs" hidden aria-label="Ürün fotoğrafları"></div>
-        <div class="gallery-big"><span id="detGalleryCount" class="detail-gallery-count" hidden></span><span id="detGalleryBadge" class="detail-gallery-badge" hidden></span><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detGalleryPrev" class="gallery-arrow prev" aria-label="Önceki görsel" onclick="selectGallery(Math.max(0,galleryIndex-1))" hidden>‹</button><button type="button" id="detGalleryNext" class="gallery-arrow next" aria-label="Sonraki görsel" onclick="selectGallery(galleryIndex+1)" hidden>›</button></div>
+        <div class="gallery-big"><div class="detail-photo-tools"><button class="btn-secondary detail-photo-back" type="button" aria-label="Geri" onclick="backFromDetail()">←</button><div id="detailPhotoActions"><button class="btn-secondary detail-photo-share" type="button" onclick="shareProduct(activeDetailId)" aria-label="Paylaş">Paylaş</button></div></div><span id="detGalleryCount" class="detail-gallery-count" hidden></span><span id="detGalleryBadge" class="detail-gallery-badge" hidden></span><img id="detImg" alt="Ürün"><span id="detailNoImage" hidden>Ürün görseli bulunamadı.</span><button type="button" id="detGalleryPrev" class="gallery-arrow prev" aria-label="Önceki görsel" onclick="selectGallery(Math.max(0,galleryIndex-1))" hidden>‹</button><button type="button" id="detGalleryNext" class="gallery-arrow next" aria-label="Sonraki görsel" onclick="selectGallery(galleryIndex+1)" hidden>›</button></div>
         <div id="detGalleryDots" class="detail-gallery-dots" aria-label="Fotoğraf sırası" hidden></div>
-        <div class="detail-media-capabilities" aria-label="Ürün medya özellikleri"><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Video</a><button type="button" id="det360Btn" class="btn-secondary btn-sm" onclick="openSpinViewer()" disabled>360°</button><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button><a id="detArLink" class="btn-secondary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><small id="detMediaStatus">Bu ürün için doğrulanmış 360° veya AR medyası bulunmuyor.</small></div>
+        <div class="detail-media-capabilities" aria-label="Görsel araçları"><a id="detVideo" class="btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Video</a><button type="button" id="detZoom" class="btn-secondary btn-sm" onclick="openGallery()">Büyüt</button></div>
       </div>
       <div class="surface detail-summary">
         <div class="detail-facts">
           <div class="detail-seller-row"><span class="detail-store-label"><small>MAĞAZA</small><strong id="detStore"></strong></span><button type="button" class="btn-secondary btn-sm store-jump" onclick="openProductStore(activeDetailId)">Mağazaya git →</button></div>
-          <h1 id="detTitle">Ürün bilgisi yükleniyor</h1><button type="button" class="star-val detail-rating-link" id="detRating" onclick="jumpDetail('detailReviewsSection')">—</button>
-          <div class="detail-price-block"><small>FİYAT</small><div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div><div class="det-installment-bar"><span id="detInstallmentText"></span><span>Stok bilgisi yükleniyor</span></div></div>
-          <div id="detVariantPanel" class="detail-variant-panel" hidden><div class="detail-variant-label">Ürün seçeneği <span id="detColorName"></span></div><div class="swatches"></div></div>
+          <div class="detail-name-block"><span id="detBrand" class="detail-brand" hidden></span><h1 id="detTitle">Ürün bilgisi yükleniyor</h1><span id="detCategory" class="detail-category-label"></span><button type="button" class="star-val detail-rating-link" id="detRating" onclick="jumpDetail('detailReviewsSection')">—</button></div>
+          <div class="detail-price-block"><small>Ürün fiyatı</small><div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div><div class="det-installment-bar"><span id="detInstallmentText"></span><span>Stok bilgisi yükleniyor</span></div></div>
+          <p id="detShortDesc" class="detail-shortdesc"></p><div id="detVariantPanel" class="detail-variant-panel" hidden><div class="detail-variant-label">Ürün seçeneği <span id="detColorName"></span></div><div class="swatches"></div></div>
           <div id="detHighlights" class="detail-highlights" hidden aria-label="Öne çıkan özellikler"></div>
-        <p id="detShortDesc" class="detail-shortdesc"></p></div>
-        <div class="detail-purchase">
-          <button class="btn-primary" id="detAddBtn">Sepete Ekle</button>
-          <button class="btn-blue" id="detailBuyNow" onclick="buyNowDetail()">Hemen Al</button>
-          <button class="btn-secondary" id="detAlertBtn" title="Fiyat Alarmı" onclick="toggleDetailAlert()"><svg class="ic" viewbox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 01-3.46 0"></path></svg></button>
-          <button class="btn-secondary" id="detFavBtn" aria-label="Favori" title="Favori"><svg class="ic" viewbox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"></path></svg></button>
         </div>
-      <div class="detail-utility"><button type="button" id="detAskAi" class="detail-ai-entry" onclick="openProductAi(activeDetailId)">✦ AI’a sor</button><button type="button" class="btn-secondary btn-sm" onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button type="button" class="btn-secondary btn-sm" onclick="shareProduct(activeDetailId)">Paylaş</button></div><div id="detShipping" aria-live="polite"></div>
+        <div class="detail-purchase">
+          <button class="btn-primary detail-add-main" id="detAddBtn">Sepete Ekle</button>
+          <button class="btn-secondary detail-buy-main" id="detailBuyNow" onclick="buyNowDetail()">Hemen Al</button>
+          
+          
+        </div>
+      <div class="detail-utility"><button type="button" id="detAskAi" class="detail-ai-entry" onclick="openProductAi(activeDetailId)">✦ AI’a sor</button><button type="button" class="btn-secondary btn-sm" onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button class="btn-secondary" id="detAlertBtn" title="Fiyat Alarmı" onclick="toggleDetailAlert()"><svg class="ic" viewbox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 01-3.46 0"></path></svg></button><button class="btn-secondary" id="detFavBtn" aria-label="Favori" title="Favori"><svg class="ic" viewbox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"></path></svg></button></div><div id="detShipping" aria-live="polite"></div>
           <p class="detail-alert-state" id="detAlertState" role="status"></p></div>
-    </div>
 
-    <nav class="detail-jump" aria-label="Ürün bilgileri"><button onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button onclick="jumpDetail('detSpecsSection')">Özellikler</button><button onclick="jumpDetail('detailReviewsSection')">Yorumlar</button><button onclick="jumpDetail('detailQaSection')">Soru &amp; Cevap</button><button onclick="jumpDetail('detailRelatedSection')">Benzer ürünler</button></nav><section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
+        </div>
+    <nav class="detail-jump" aria-label="Ürün bilgileri"><button onclick="jumpDetail('detailPriceSection')">Fiyat geçmişi</button><button onclick="jumpDetail('detSpecsSection')">Özellikler</button><button onclick="jumpDetail('detailReviewsSection')">Yorumlar</button><button onclick="jumpDetail('detailQaSection')">Soru &amp; Cevap</button><button onclick="jumpDetail('detailRelatedSection')">Benzer ürünler</button></nav>
+        <div id="dx"></div>
+<div class="surface" style="margin-bottom:16px;" id="detSpecsSection">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Teknik Özellikler</h3><button class="btn-secondary btn-sm" id="specToggleBtn" onclick="toggleAllSpecs()">Tümünü Göster</button></div>
+      <div id="detSpecs" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;"></div>
+    </div>
+      <div class="surface" id="detailQaSection">
+        <h3 style="font-size:15.5px;font-weight:600;margin-bottom:10px;">Soru &amp; Cevap</h3>
+        <div id="qaList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+        <div style="display:flex;gap:7px;">
+          <input id="qaInput" class="field-input" placeholder="Satıcıya soru yaz..." onkeydown="if(event.key==='Enter') askQuestion()">
+          <button class="btn-primary btn-sm" onclick="askQuestion()">Sor</button>
+        </div>
+      </div>
+
+        <div class="detail-review-link"><button type="button" class="btn-secondary" onclick="jumpDetail('detailReviewsSection')">Müşteri Yorumları · Tümünü Gör</button></div>
+        <section class="surface detail-related-panel">
+    <div class="sec-head" id="detailRelatedSection"><h3>Benzer Ürünler</h3></div>
+    <div class="prod-grid" id="relatedProducts"></div>
+        </section>
+        <section id="detStoreCard" class="surface detail-store-card"></section>
+      </div>
+      <aside class="detail-extra-column" aria-label="Ürün hakkında ek bilgiler">
+        <section class="surface detail-reference-card" id="detAlternatives"><header><h2>Daha Uygun Alternatifleri Bul</h2><p>Aynı kategorideki gerçek Popitry ürünlerini incele.</p></header><div id="detAlternativeList" aria-live="polite"></div><small class="detail-source-note">Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.</small></section>
+        <section class="surface detail-reference-card detail-ar-card"><header><h2>Kamera ile Deneyimle</h2><p>Yalnızca doğrulanmış model ve desteklenen cihaz ile.</p></header><div class="detail-media-stage"><a id="detArLink" class="btn-primary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><p id="detArStatus" class="detail-source-note" role="status"></p></div></section>
+        <section class="surface detail-reference-card detail-spin-card"><header><h2>360° Görünüm</h2><p>Ürünün doğrulanmış görüntü karelerini incele.</p></header><div class="detail-media-stage"><img id="detSpinPreview" alt="" hidden><button type="button" id="det360Btn" class="btn-primary btn-sm" onclick="openSpinViewer()" disabled>360° Görünümü Aç</button><p id="detSpinStatus" class="detail-source-note" role="status"></p></div><small id="detMediaStatus" class="detail-source-note"></small></section>
+        <section class="surface detail-reference-card" id="detVariantChoicesCard" hidden><header><h2>Ürün Seçenekleri</h2><p>Gerçek renk, beden ve stok bilgisi.</p></header><div id="detVariantChoices"></div></section>
+<section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
             <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">Kaydedilen fiyat gözlemleri</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
             <div id="priceHistSvgWrap"></div>
             <div class="price-hist-stats">
@@ -2882,20 +2912,8 @@
               <div class="price-hist-stat"><span>En Yüksek</span><strong id="phMax">₺0</strong></div>
             </div>
           </div>
-          </section><div id="dx" style="padding-bottom:80px"></div><div class="surface" style="margin-bottom:16px;" id="detSpecsSection">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Teknik Özellikler</h3><button class="btn-secondary btn-sm" id="specToggleBtn" onclick="toggleAllSpecs()">Tümünü Göster</button></div>
-      <div id="detSpecs" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;"></div>
-    </div>
-    <section id="detAiCard" class="surface detail-ai ai-det-card">
-      <div class="chat-heading ai-det-head"><h2 class="ai-det-title">✦ Popitry AI · Bu ürün hakkında</h2><div class="chat-tools"><span id="detAiStatus" role="status"></span><button class="btn-secondary btn-sm" type="button" onclick="loginForChat(P5(activeDetailId)?.realId)">Giriş yap</button><button class="btn-secondary btn-sm" type="button" onclick="clearChat(P5(activeDetailId)?.realId)">Temizle</button></div></div>
-      <div id="detAiLog" class="chat-log" role="log" aria-live="polite"></div>
-      <div class="search-tabs"><button type="button" class="chip" onclick="ask('Bu ürünün özellikleri neler?',P5(activeDetailId)?.realId)">Özellikleri</button><button type="button" class="chip" onclick="ask('Fiyatı ve alternatifleri nasıl?',P5(activeDetailId)?.realId)">Fiyat ve alternatifler</button><button type="button" class="chip" onclick="ask('Kargo ve iade hakkında doğrulanmış bilgi var mı?',P5(activeDetailId)?.realId)">Kargo ve iade</button></div>
-      <form id="detAiForm" class="chat-composer"><textarea id="detAiInput" rows="2" maxlength="2000" placeholder="Bu ürün hakkında AI'a yaz..." aria-label="Ürün hakkında AI mesajı" required></textarea><button type="submit" class="btn-primary">Gönder</button></form>
-      <p class="chat-privacy">AI yalnızca erişebildiği katalog bilgilerine dayanır. Mesajına özel bilgi ekleme.</p>
-    </section>
-    <div class="split equal" style="margin-bottom:16px;">
-      <div class="surface" id="detailReviewsSection">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Değerlendirmeler</h3><span class="chip" id="revCount">0</span></div>
+          </section>      <div class="surface" id="detailReviewsSection">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="font-size:15.5px;font-weight:600;">Kullanıcı Yorumları</h3><span class="chip" id="revCount">0</span></div>
         <div class="detail-review-summary" id="detReviewSummary" hidden></div>
         <div id="reviewList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
         <div style="display:flex;gap:6px;margin-bottom:8px;" id="revStars">
@@ -2910,21 +2928,20 @@
           <button class="btn-primary btn-sm" onclick="submitReview()">Gönder</button>
         </div>
       </div>
-      <div class="surface" id="detailQaSection">
-        <h3 style="font-size:15.5px;font-weight:600;margin-bottom:10px;">Soru &amp; Cevap</h3>
-        <div id="qaList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
-        <div style="display:flex;gap:7px;">
-          <input id="qaInput" class="field-input" placeholder="Satıcıya soru yaz..." onkeydown="if(event.key==='Enter') askQuestion()">
-          <button class="btn-primary btn-sm" onclick="askQuestion()">Sor</button>
-        </div>
-      </div>
-    </div>
 
-    <div class="sec-head" id="detailRelatedSection"><h3>Benzer Ürünler</h3></div>
-    <div class="prod-grid" id="relatedProducts"></div>
+        <section id="detPairPanel" class="surface detail-reference-card" hidden></section>
+    <section id="detAiCard" class="surface detail-ai ai-det-card">
+      <div class="chat-heading ai-det-head"><h2 class="ai-det-title">✦ Popitry AI · Bu ürün hakkında</h2><div class="chat-tools"><span id="detAiStatus" role="status"></span><button class="btn-secondary btn-sm" type="button" onclick="loginForChat(P5(activeDetailId)?.realId)">Giriş yap</button><button class="btn-secondary btn-sm" type="button" onclick="clearChat(P5(activeDetailId)?.realId)">Temizle</button></div></div>
+      <div id="detAiLog" class="chat-log" role="log" aria-live="polite"></div>
+      <div class="search-tabs"><button type="button" class="chip" onclick="ask('Bu ürünün özellikleri neler?',P5(activeDetailId)?.realId)">Özellikleri</button><button type="button" class="chip" onclick="ask('Fiyatı ve alternatifleri nasıl?',P5(activeDetailId)?.realId)">Fiyat ve alternatifler</button><button type="button" class="chip" onclick="ask('Kargo ve iade hakkında doğrulanmış bilgi var mı?',P5(activeDetailId)?.realId)">Kargo ve iade</button></div>
+      <form id="detAiForm" class="chat-composer"><textarea id="detAiInput" rows="2" maxlength="2000" placeholder="Bu ürün hakkında AI'a yaz..." aria-label="Ürün hakkında AI mesajı" required></textarea><button type="submit" class="btn-primary">Gönder</button></form>
+      <p class="chat-privacy">AI yalnızca erişebildiği katalog bilgilerine dayanır. Mesajına özel bilgi ekleme.</p>
+    </section>
+
+      </aside>
+    </div>
   </section>
 
-  
   <dialog id="spinViewer" aria-label="360° ürün görseli"><div class="spin-header"><button type="button" onclick="closeSpinViewer()">← Kapat</button><strong id="spinTitle">360° ürün görünümü</strong><span id="spinCount"></span></div><div class="spin-stage"><img id="spinImage" alt=""><p id="spinStatus" role="status" hidden></p></div><div class="spin-controls"><button type="button" onclick="stepSpin(-1)">‹</button><input id="spinRange" type="range" min="0" value="0" aria-label="Ürünü döndür" oninput="selectSpin(Number(this.value))"><button type="button" onclick="stepSpin(1)">›</button></div></dialog>
 <dialog id="galleryZoom" aria-labelledby="galleryZoomTitle"><header class="gallery-zoom-header"><button id="galleryCloseBtn" type="button" class="btn-secondary" aria-label="Görseli kapat" onclick="closeGallery()">← Kapat</button><strong id="galleryZoomTitle">Ürün görseli</strong><span id="galleryZoomCount" aria-live="polite"></span></header><figure class="gallery-zoom-figure"><img id="galleryZoomImg" alt=""></figure><div class="gallery-zoom-controls"><button id="galleryPrev" class="btn-secondary" type="button" aria-label="Önceki görsel" onclick="stepGallery(-1)">‹ Önceki</button><button id="galleryNext" class="btn-secondary" type="button" aria-label="Sonraki görsel" onclick="stepGallery(1)">Sonraki ›</button></div></dialog>
   <!-- VIEW 8: STORE -->
@@ -2988,7 +3005,7 @@
 
 
   <!-- VIEW: REELS (Instagram Reels-Style Vertical Product Showcase) -->
-  <section id="view-reels" class="view"><div id="rx" class="natural-reels" role="dialog" aria-modal="true" aria-label="Sana Özel">
+  <section id="view-reels" class="view"><div id="rx" class="natural-reels" role="region" aria-label="Sana Özel">
  <header class="reels-topbar"><button class="reels-close" type="button" onclick="closeReelsView()" aria-label="Kapat">←</button><div><strong>Sana Özel</strong><div class="reels-tabs" role="group" aria-label="Ürün akışı"><button type="button" data-personal-tab="you" class="on" aria-pressed="true" onclick="setPersonalTab('you')">Senin için</button><button type="button" data-personal-tab="sale" aria-pressed="false" onclick="setPersonalTab('sale')">İndirimde</button><button type="button" data-personal-tab="trending" aria-pressed="false" onclick="setPersonalTab('trending')">Popüler</button></div></div><div class="reels-top-tools"><button type="button" id="rxMotionBtn" onclick="toggleSourceMotion()" aria-label="Oynat veya duraklat" hidden>⏸</button><span id="personalCount"></span></div></header>
  <p id="personalReason" class="reels-reason" role="status"></p>
  <div class="reels-desktop-step"><button type="button" aria-label="Önceki ürün" onclick="scrollReelBy(-1)">↑</button><button type="button" aria-label="Sonraki ürün" onclick="scrollReelBy(1)">↓</button></div>
@@ -3152,5 +3169,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=a4516ca4cf8d"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=7e2fee01a4e4"></script></body>
 </html>
