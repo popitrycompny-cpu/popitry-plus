@@ -632,3 +632,16 @@ test('Quick view never repeats a raw previous price even if one is passed to the
  const fn=vm.runInNewContext(script.slice(script.indexOf('function openQuickView('),script.indexOf('function closeQuickView('))+'\nopenQuickView',{PopitryDB:{data:{products:[p]}},document:{getElementById:id=>nodes[id]},escHTML:String,fmt:x=>'₺'+x});
  fn(1);assert.match(nodes.quickViewBody.innerHTML,/₺1000/);assert.doesNotMatch(nodes.quickViewBody.innerHTML,/₺1100|price-old/);
 });
+
+
+test('Storefront polish uses truthful category-only suggestions, prioritizes price info, and retains guest discovery without mandatory auth',()=>{
+ assert.match(html,/<h2>Aynı kategoride daha düşük fiyatlı ürünler<\/h2>/);
+ assert.match(html,/Bunlar birbirinin yerine geçebilen ürünler olarak doğrulanmış değildir/);
+ assert.doesNotMatch(html,/Daha Uygun Alternatifleri Bul|<h3>Benzer Ürünler<\/h3>/);
+ assert.ok(html.indexOf('id="detailPriceSection"')<html.indexOf('detail-reference-card detail-ar-card'));
+ assert.ok(html.indexOf('id="detailPriceSection"')<html.indexOf('detail-reference-card detail-spin-card'));
+ assert.match(script,/class="pw-guest-discovery"/);
+ assert.match(script,/class="fav-empty-discovery"/);
+ assert.match(script,/Aynı kategoride daha düşük fiyatlı ürün bulunamadı/);
+ assert.match(script,/Aynı kategorideki diğer ürünler/);
+});

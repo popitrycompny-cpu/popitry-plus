@@ -356,7 +356,7 @@ function closeCompareModal() { document.getElementById("compareModal").classList
     refreshGuestFavorites();const list=state.products.filter(p=>state.favorites.includes(p.id)),disabled=state.settings?.commerce?.wishlistEnabled===false;
     $('favCountLabel').textContent=list.length+' Ürün';$('favTotalValue').textContent='Toplam '+fmt(list.reduce((sum,p)=>sum+p.price,0));
     const message=disabled?'Favoriler şu anda kapalı. Cihaz kayıtları silinmedi.':guestFavoritesPersistent?'Bu cihazdaki favoriler. Hesabındakilerden ayrı tutulur; kaydetmek için giriş gerekmez. Sepete eklemek için hesabına geç.':'Bu oturumdaki favoriler. Tarayıcı kayıt izni vermedi; sayfa kapatılınca kaybolabilir.';
-    $('favProducts').innerHTML='<div style="grid-column:1/-1;padding:12px 0"><p>'+escHTML(message)+'</p><button type="button" class="btn-secondary btn-sm" onclick="requireAuth(()=>go(\'favorites\'),{explicit:true})">Hesap favorilerini görmek için giriş yap</button></div>'+(list.length?list.map(p=>cardHTML(p)).join(''):empty('Henüz favori eklemediniz.'));return;
+    $('favProducts').innerHTML='<div style="grid-column:1/-1;padding:12px 0"><p>'+escHTML(message)+'</p><button type="button" class="btn-secondary btn-sm" onclick="requireAuth(()=>go(\'favorites\'),{explicit:true})">Hesap favorilerini görmek için giriş yap</button></div>'+(list.length?list.map(p=>cardHTML(p)).join(''):'<div class="fav-empty-discovery"><strong>Henüz favori eklemediniz.</strong><p>Beğendiğin ürünlerde kalp simgesine dokun, burada tekrar bul.</p><a href="#search" onclick="runSmartSearch(\'\');return false">Ürünleri keşfet →</a></div>');return;
   }
   if (!privateRead.favorites) {
     const disabled=state.settings?.commerce?.wishlistEnabled===false;
@@ -859,7 +859,7 @@ function renderAccount(){
  for(const [id,value] of [['accDisplayName',u?.name||'Misafir Kullanıcı'],['accDisplayEmail',u?.email||''],['accAvatar',(u?.name||'Misafir').slice(0,2).toUpperCase()],['accOrderCount',u&&privateRead.orders?d.orders.length:'—'],['accAddrCount',u&&privateRead.addresses?d.addresses.length:'—'],['accCardCount','—'],['accAlertCount',u&&privateRead.alerts?d.alerts.length:'—'],['accFavCount',u&&privateRead.favorites?d.favorites.length:'—'],['statOrders',u&&privateRead.orders?d.orders.length:'—'],['statFavs',u&&privateRead.favorites?d.favorites.length:'—'],['statPoints',u&&d.wallet?d.wallet.loyaltyPoints:'—'],['statAlerts',u&&privateRead.alerts?d.alerts.length:'—']]){if($(id))$(id).textContent=value}
  const box=$('accContent');
  if(!u){
-  box.innerHTML='<section class="pw-guest-card"><h2>Misafir hesabın</h2><p>Alışverişe devam edebilirsin. Favorilerini bu cihazda giriş yapmadan kaydedebilirsin. Siparişler, hesap favorileri ve kayıtlı adresler için profilinden hesabına geçebilirsin.</p></section>';return
+  box.innerHTML='<section class="pw-guest-card"><h2>Misafir hesabın</h2><p>Alışverişe devam edebilirsin. Favorilerini bu cihazda giriş yapmadan kaydedebilirsin. Siparişler, hesap favorileri ve kayıtlı adresler için profilinden hesabına geçebilirsin.</p><nav class="pw-guest-discovery" aria-label="Misafir keşif bağlantıları"><a href="#search" onclick="runSmartSearch(\'\');return false">Ürünleri keşfet →</a><a href="#favorites" onclick="go(\'favorites\');return false">Bu cihazdaki favorilerim</a></nav></section>';return
  }
  if(activeAccTab==='overview'){
   const w=privateRead.wallet?d.wallet:null,activeOrd=d.orders.find(o=>['pending','confirmed','processing','shipped'].includes(o.status));
@@ -1085,7 +1085,7 @@ function openDetail(id){
  renderPriceHistory(id);
  $('detVariantPanel').hidden=!p.variants.length;renderDetailVariants(p);renderDetailHighlights(p);
  $('detAddBtn').onclick=addDetailToCart;$('detFavBtn').onclick=()=>toggleFav(p.id);$('detFavBtn').setAttribute('aria-pressed',String(state.favorites.includes(p.id)));syncAlertButton();if(token&&!privateRead.alerts)syncAlerts().catch(()=>{});renderSpecs(id);renderReviews();renderQA();if(!Object.hasOwn(state.qa,id))$('qaList').textContent='Sorular yükleniyor…';
- const sim=detailSimilarProducts(p,state.products);$('relatedProducts').innerHTML=sim.slice(0,8).map(x=>cardHTML(x)).join('')||empty('Benzer ürün bulunamadı.');
+ const sim=detailSimilarProducts(p,state.products);$('relatedProducts').innerHTML=sim.slice(0,8).map(x=>cardHTML(x)).join('')||empty('Aynı kategoride başka ürün bulunamadı.');
  renderSourceDetailExtras(p,sim);renderChat(p.realId);
  showView('detail');const marker=history.state?.popitrySearchDetail||history.state?.popitryReelDetail?{...history.state,productId:p.realId}:null;history.replaceState(marker,'','#product/'+encodeURIComponent(p.realId));drawBar();loadDetailData(p.id).catch(()=>{});
 }
@@ -1102,8 +1102,8 @@ function renderSourceDetailExtras(p,similar){
  const mate=similar.find(x=>x.stock>0&&!x.variants.length)||similar.find(x=>x.stock>0);
  const pair=mate&&p.stock>0&&!p.variants.length&&!mate.variants.length;
  $('dx').innerHTML='<div class="box detail-description-box"><h3>Ürün Açıklaması</h3><p>'+escHTML(p.description||'Satıcı ürün açıklaması eklememiş.')+'</p></div>'+(specs.length?'<div class="box detail-feature-box"><h3>Öne Çıkan Özellikler</h3><ul>'+specs.map(([k,v])=>'<li><strong>'+escHTML(specLabel(k))+'</strong> · '+escHTML(String(specValue(v)))+'</li>').join('')+'</ul></div>':'');
- const alternatives=detailLowerAlternatives(p,state.products);$('detAlternativeList').innerHTML=alternatives.length?alternatives.map(detailCatalogRow).join(''):empty('Bu kategoride daha düşük fiyatlı benzer ürün bulunamadı.');
- const panel=$('detPairPanel');panel.hidden=!mate;panel.innerHTML=mate?'<header><h2>Birlikte İncele</h2><p>Popitry kataloğunda yer alan benzer ürün.</p></header>'+detailCatalogRow(mate)+(pair?'<button class="btn-primary" id="sourcePairBtn" style="width:100%" onclick="addSourcePair('+p.id+','+mate.id+')">İkisini ekle, '+fmt(p.price+mate.price)+'</button>':'<small class="detail-source-note">Ürün seçeneklerini ayrı ayrı belirle.</small>'):'';
+ const alternatives=detailLowerAlternatives(p,state.products);$('detAlternativeList').innerHTML=alternatives.length?alternatives.map(detailCatalogRow).join(''):empty('Aynı kategoride daha düşük fiyatlı ürün bulunamadı.');
+ const panel=$('detPairPanel');panel.hidden=!mate;panel.innerHTML=mate?'<header><h2>Birlikte İncele</h2><p>Aynı kategorideki diğer ürünler arasından. Ürün uyumluluğu doğrulanmamıştır.</p></header>'+detailCatalogRow(mate)+(pair?'<button class="btn-primary" id="sourcePairBtn" style="width:100%" onclick="addSourcePair('+p.id+','+mate.id+')">İkisini ekle, '+fmt(p.price+mate.price)+'</button>':'<small class="detail-source-note">Ürün seçeneklerini ayrı ayrı belirle.</small>'):'';
  const store=state.stores.find(s=>s.id===p.storeId),storeImage=safeHttpsUrl(store?.logo||store?.logoUrl||store?.image);
  $('detStoreCard').innerHTML='<div class="detail-store-info">'+(storeImage?'<img src="'+escHTML(storeImage)+'" alt="" loading="lazy">':'')+'<div><h3>'+escHTML(p.store||'Mağaza')+'</h3><p>Satıcının Popitry mağazasını inceleyin.</p></div></div><button type="button" class="btn-secondary btn-sm" onclick="openProductStore(activeDetailId)">Mağazaya Git →</button>';
 }
