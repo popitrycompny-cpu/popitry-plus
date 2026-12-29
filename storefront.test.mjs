@@ -95,10 +95,10 @@ test('Hero uses real active, available product IDs only, with stable fallback an
  const result=(products,banners=[],settings={})=>{const {main,side}=select(products,banners,settings);return [main?.realId||null,side?.realId||null]};
  assert.deepEqual(result([...available,unavailable,invalid]),['db-a','db-m']);
  assert.deepEqual(result([...available].reverse()),['db-a','db-m']);
- assert.deepEqual(result([...available,unavailable],[{productId:'db-oos'},{productId:'db-z'}]),['db-z','db-m']);
+ assert.deepEqual(result([...available,unavailable],[{productId:'db-oos'},{productId:'db-z'}]),['db-z','db-a']);
  assert.deepEqual(result(available,[{productId:'db-z'}],{heroProductId:'db-m',heroSideProductId:'db-a'}),['db-m','db-a']);
  assert.deepEqual(result(available,[{productId:'db-z'},{productId:'db-a'}],{heroProductId:'db-m',heroSideProductId:'db-m'}),['db-m','db-z']);
- assert.deepEqual(result([...available,unavailable],[{productId:'db-z'}],{heroProductId:'db-oos',heroSideProductId:'not-in-public-catalogue'}),['db-z','db-m']);
+ assert.deepEqual(result([...available,unavailable],[{productId:'db-z'}],{heroProductId:'db-oos',heroSideProductId:'not-in-public-catalogue'}),['db-z','db-a']);
  assert.deepEqual(result(available,[],{heroProductId:'',heroSideProductId:'<bad-id>'}),['db-a','db-m']);
  assert.deepEqual(result([available[0]],[],{heroProductId:'db-z',heroSideProductId:'db-z'}),['db-z',null]);
  assert.deepEqual(result([unavailable,invalid]),[null,null]);
@@ -198,16 +198,16 @@ test('Maintenance title/message are bounded non-HTML text and false flags leave 
 });
 
 test('CMS hero assets and actions are strictly opt-in, public HTTPS allowlisted, and mapped to known internal screens',()=>{
- const helper=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl'),script.indexOf('function contrastInk'))+script.slice(script.indexOf('function resolveCmsHeroBanner'),script.indexOf('function openCmsHeroTarget'))+'\nresolveCmsHeroBanner',{URL});
- const categories=[{slug:'elektronik',key:77}],banner={imageUrl:'https://images.unsplash.com/photo-123?w=80&x=2',linkUrl:'/deals',title:'Kampanya',buttonText:'Keşfet'};
+ const helper=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl'),script.indexOf('function contrastInk'))+script.slice(script.indexOf('function isUnverifiedPriceBanner'),script.indexOf('function openCmsHeroTarget'))+'\nresolveCmsHeroBanner',{URL});
+ const categories=[{slug:'elektronik',key:77}],banner={imageUrl:'https://images.unsplash.com/photo-123?w=80&x=2',linkUrl:'/c/elektronik',title:'Teknoloji seçkisi',buttonText:'Keşfet'};
  assert.equal(helper([banner],categories,false),null);assert.equal(helper([banner],categories,undefined),null);assert.equal(helper([banner],categories,'true'),null);
- const valid=helper([banner],categories,true);assert.equal(valid.imageUrl,banner.imageUrl);assert.equal(valid.target.view,'deals');
+ const valid=helper([banner],categories,true);assert.equal(valid.imageUrl,banner.imageUrl);assert.equal(valid.target.view,'categories');assert.equal(helper([{...banner,linkUrl:'/deals',title:'%25 Fırsatlar'}],categories,true),null);assert.equal(helper([{...banner,title:'%25 indirim'}],categories,true),null);
  assert.equal(helper([{...banner,linkUrl:'/c/elektronik'}],categories,true).target.key,77);
  assert.equal(helper([{...banner,linkUrl:'/satici-ol'}],categories,true).target.view,'seller');
  for(const linkUrl of ['https://example.com','//example.com','javascript:alert(1)','/c/unknown','/deals?redirect=x','/../deals'])assert.equal(helper([{...banner,linkUrl}],categories,true),null,linkUrl);
  for(const imageUrl of ['javascript:alert(1)','data:image/png,abc','http://images.unsplash.com/x','https://ev.il/x','https://images.unsplash.com.evil/x','https://images.unsplash.com:1234/x','https://user@images.unsplash.com/x','https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/api'])assert.equal(helper([{...banner,imageUrl}],categories,true),null,imageUrl);
  assert.ok(helper([{...banner,imageUrl:'https://xakkmdhjsfajsgqbeqdt.supabase.co/storage/v1/object/public/bucket/x.png'}],categories,true));
- assert.equal(helper([{...banner,linkUrl:'/unknown'},banner],categories,true).target.view,'deals');
+ assert.equal(helper([{...banner,linkUrl:'/unknown'},banner],categories,true).target.view,'categories');
  const read=vm.runInNewContext(script.slice(script.indexOf('function validHeroProductId'),script.indexOf('function selectHeroProducts'))+script.slice(script.indexOf('function readPreview'),script.indexOf('if(preview){window.addEventListener'))+'\nreadPreview');
  assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:true}}).homeHeader.useCmsHeroImageLink,true);
  assert.equal(read({type:'popitry-preview-settings',homeHeader:{useCmsHeroImageLink:false}}).homeHeader.useCmsHeroImageLink,false);
@@ -217,7 +217,7 @@ test('CMS hero assets and actions are strictly opt-in, public HTTPS allowlisted,
 test('Favorites and reviews distinguish an explicit disabled flag from an ordinary empty result',()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id)) nodes.set(id,{style:{},textContent:'',innerHTML:''});return nodes.get(id)};
  const state={user:{id:'customer'},settings:{commerce:{}},products:[{id:1,price:5}],favorites:[],reviews:{1:[]}};
- const privateRead={favorites:false},context={state,PopitryDB:{data:state},privateRead,activeDetailId:1,$:get,document:{getElementById:get},empty:s=>s,fmt:String,cardHTML:p=>'product-'+p.id,escHTML:String};
+ const privateRead={favorites:false},context={state,PopitryDB:{data:state},privateRead,preview:false,activeDetailId:1,$:get,document:{getElementById:get},empty:s=>s,fmt:String,cardHTML:p=>'product-'+p.id,escHTML:String};
  const functions=script.slice(script.indexOf('function renderFavorites()'),script.indexOf('function setRevStar'));
  const run=vm.runInNewContext(functions+'\n({renderFavorites,renderReviews})',context);
  run.renderFavorites();assert.match(get('favProducts').innerHTML,/alınamadı/);
@@ -296,7 +296,7 @@ test('Targeted search filters consume real catalogue fields and combine them wit
  const cats=[{id:'a'},{id:'sub',parentId:'a'},{id:'b'}];
  const data=[{id:1,title:'A',catId:'a',storeId:'one',attributes:{brand:'Real'},price:100,old:125,stock:2,rating:4,reviewCount:1},{id:2,title:'B',catId:'sub',storeId:'one',attributes:{brand:'Real'},price:80,old:80,stock:0,rating:0,reviewCount:0},{id:3,title:'C',catId:'b',storeId:'two',attributes:{brand:'Other'},price:120,old:150,stock:5,rating:5,reviewCount:2}];
  const ids=f=>Array.from(filter(data,{...filters,...f},cats).items,p=>p.id);
- assert.deepEqual(ids({category:'a',brand:'Real',store:'one',min:'80',max:'100'}),[1,2]);assert.deepEqual(ids({category:'a',stock:true,sale:true}),[1]);assert.deepEqual(ids({sort:'rating'}),[3,1,2]);assert.deepEqual(ids({sort:'low'}),[2,1,3]);assert.equal(filter(data,{...filters,min:'200',max:'100'},cats).invalid,true);
+ assert.deepEqual(ids({category:'a',brand:'Real',store:'one',min:'80',max:'100'}),[1,2]);assert.deepEqual(ids({category:'a',stock:true,sale:true}),[],'list-price difference is not a verified campaign');assert.deepEqual(ids({sort:'rating'}),[3,1,2]);assert.deepEqual(ids({sort:'low'}),[2,1,3]);assert.equal(filter(data,{...filters,min:'200',max:'100'},cats).invalid,true);
 });
 test('Media contract refuses ordinary product photos and unverified or duplicate frames; AR requires verified HTTPS USDZ',()=>{
  const sandbox=vm.createContext({URL});const funcs=vm.runInContext(script.slice(script.indexOf('function verifiedSpinMedia('),script.indexOf('function mapProduct('))+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+'\n({verifiedSpinMedia,verifiedArMedia})',sandbox);
@@ -415,7 +415,7 @@ test('Mağazam embeds the existing canonical seller application without redirect
 });
 
 
-test('Product gallery uses real photo count, safe capability links and actual discount only',()=>{
+test('Product gallery uses real photo count, safe capability links, and no unverified discount badge',()=>{
  const html=fs.readFileSync(new URL('index.html',import.meta.url),'utf8');
  const css=fs.readFileSync(new URL('integration.css',import.meta.url),'utf8');
  assert.ok(html.includes('id="detGalleryDots"'));assert.ok(html.includes('id="detGalleryBadge"'));
@@ -432,7 +432,7 @@ test('Product gallery uses real photo count, safe capability links and actual di
  `)();
  const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111'};
  const r=fixture(product),no=fixture({images:[],title:'No media',old:100,price:100}),single=fixture({images:[product.images[0]],title:'Single photo',old:99,price:99});
- assert.deepEqual(r.initial,{many:'true',hiddenDots:false,hiddenThumbs:false,discount:'%25 indirim',video:product.video,src:product.images[0],hiddenZoom:false});
+ assert.deepEqual(r.initial,{many:'true',hiddenDots:false,hiddenThumbs:false,discount:'',video:product.video,src:product.images[0],hiddenZoom:false});
  assert.equal(r.src,product.images[1]);assert.equal(r.count,'2 / 2');
  assert.equal(no.initial.hiddenZoom,true);assert.equal(no.initial.video,undefined);assert.equal(no.initial.hiddenDots,true);assert.equal(no.initial.discount,'');assert.equal(single.initial.many,'false');assert.equal(single.initial.hiddenDots,true);assert.equal(single.initial.hiddenThumbs,true);
 });
@@ -558,4 +558,77 @@ test('Reel videos only use real safe video URL, reset muted before autoplay, and
  assert.match(script,/video:p\.videoVerified===true\?supportedReelVideo\(p\.videoUrl\):''/);assert.match(script,/const video=supportedReelVideo\(p\.video\)/);
  assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
  const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
+});
+
+test('Cart summary never advertises unquoted free shipping and disables unavailable purchase controls',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'stale',innerHTML:'',style:{},disabled:false,value:'OLD'});return nodes.get(id)};
+ let rows=[];const state={user:null,cart:[],products:[]},privateRead={cart:false};
+ const ctx={state,privateRead,preview:false,cartRows:()=>rows,$:get,empty:s=>s,fmt:n=>'₺'+n,cardHTML:()=>'',escHTML:String,safeImage:()=>'',coupon:'',totals:()=>({sub:10000,discount:0,shipping:1000,tax:200,total:11200})};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderCart('),script.indexOf('async function changeQty('))+'\nrenderCart',ctx);
+ fn();assert.equal(get('shipTotal').textContent,'—');assert.equal(get('cartCheckoutButton').disabled,true);assert.equal(get('couponApplyButton').disabled,true);assert.equal(get('couponInput').disabled,true);assert.equal(get('couponInput').value,'');assert.equal(get('cartShipBar').style.width,'0%');
+ state.user={id:'fixture'};privateRead.cart=true;fn();assert.equal(get('cartCheckoutButton').disabled,true);
+ rows=[{ui:1,quantity:1,unit:10000,p:{img:'',title:'Fixture'}}];state.cart=[{productId:'fixture'}];fn();assert.equal(get('shipTotal').textContent,'Tahmini ₺10');assert.equal(get('cartCheckoutButton').disabled,false);assert.equal(get('couponApplyButton').disabled,false);
+ privateRead.cart=false;fn();assert.equal(get('shipTotal').textContent,'—');assert.equal(get('grandTotal').textContent,'—');assert.equal(get('cartShipBar').style.width,'0%');
+ assert.match(html,/id="shipTotal">—<\/strong>/);assert.doesNotMatch(html,/<span>Kargo<\/span><strong style="color:var\(--green\)">Ücretsiz/);
+});
+test('Deals never present raw price differences as verified campaigns; empty and unavailable AI states remain explicit',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:''});return nodes.get(id)};const products=[{id:1,realId:'a',old:1100,price:1000,priorPrice:900},{id:2,realId:'b',old:200,price:180},{id:3,realId:'c',old:50,price:50}];
+ const state={products,recommendations:{available:false,source:'unavailable',data:[]}},ctx={state,PopitryDB:{data:state},currentDealFilter:'all',document:{getElementById:get},fmt:n=>'₺'+n,empty:s=>s,cardHTML:p=>'product-'+p.id};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function filterDeals('),script.indexOf('function renderRecent('))+'\nfilterDeals',ctx);
+ for(const mode of ['all','pct25','save700']){fn(mode);assert.equal(get('dealMaxKpi').textContent,'—');assert.equal(get('dealSaveKpi').textContent,'—');assert.equal(get('dealCountKpi').textContent,'0');assert.match(get('dealProducts').innerHTML,/Doğrulanmış indirim kampanyası bulunmuyor/);assert.doesNotMatch(get('dealProducts').innerHTML,/product-/);}
+ fn('ai');assert.match(get('dealProducts').innerHTML,/AI önerileri şu anda kullanılamıyor/);
+ state.recommendations={available:true,source:'ai_inference',data:[{id:'b'}]};fn('ai');assert.equal(get('dealCountKpi').textContent,'0');assert.match(get('dealProducts').innerHTML,/Doğrulanmış indirim kampanyası bulunmuyor/);
+});
+test('Similar and lower-price products require same deepest genuine category, never merely same seller',()=>{
+ const start=script.indexOf('function detailLowerAlternatives('),end=script.indexOf('function detailCatalogRow');assert.ok(start>=0&&end>start,'specific category matcher exists');
+ const run=vm.runInNewContext(script.slice(start,end)+'\n({detailSimilarProducts,detailLowerAlternatives})');
+ const p={id:1,catId:'tech',subId:'audio',storeId:'one',price:100};
+ const list=[p,{id:2,catId:'tech',subId:'power',storeId:'one',stock:1,price:20},{id:3,catId:'books',storeId:'one',stock:1,price:10},{id:4,catId:'tech',subId:'audio',storeId:'two',stock:1,price:80},{id:5,catId:'audio',storeId:'two',stock:1,price:90},{id:6,catId:'tech',subId:'audio',stock:0,price:5}];
+ assert.deepEqual(Array.from(run.detailSimilarProducts(p,list),x=>x.id),[4,5]);assert.deepEqual(Array.from(run.detailLowerAlternatives(p,list),x=>x.id),[4,5]);assert.deepEqual(Array.from(run.detailSimilarProducts({id:8},list)),[]);
+});
+test('Home AI collection does not misrepresent a seller AI tag as actual inference',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:''});return nodes.get(id)};
+ const state={products:[{id:1,realId:'tagged',tags:['ai'],price:100},{id:2,realId:'real',tags:[],price:50}],settings:{homeHeader:{}},recommendations:{available:false,source:'unavailable',data:[]}};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderHomeProducts('),script.indexOf('const SOURCE_HOME_WIDGETS'))+'\nrenderHomeProducts',{state,homeMood:'ai',$:get,empty:s=>s,cardHTML:x=>'product-'+x.id,homeFeed:()=>{}});
+ fn();assert.match(get('homeProducts').innerHTML,/AI önerileri şu anda kullanılamıyor/);assert.doesNotMatch(get('homeProducts').innerHTML,/product-1/);
+ state.recommendations={available:true,source:'ai_inference',data:[{id:'real'}]};fn();assert.equal(get('homeProducts').innerHTML,'product-2');
+});
+
+test('Guest, preview, stale and empty favorites cannot batch add to account cart',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},textContent:'',innerHTML:'',disabled:false});return nodes.get(id)};
+ const state={user:null,settings:{commerce:{}},products:[{id:1,price:5,stock:2,variants:[]}],favorites:[1]};const privateRead={favorites:false},ctx={state,PopitryDB:{data:state},privateRead,preview:false,guestFavoritesPersistent:true,refreshGuestFavorites:()=>{},$:get,document:{getElementById:get},empty:String,fmt:String,cardHTML:()=>'',escHTML:String};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function renderFavorites()'),script.indexOf('function detailReviewStats('))+'\nrenderFavorites',ctx);
+ fn();assert.equal(get('favAddAll').disabled,true);state.user={id:'fixture'};fn();assert.equal(get('favAddAll').disabled,true);privateRead.favorites=true;fn();assert.equal(get('favAddAll').disabled,false);state.favorites=[];fn();assert.equal(get('favAddAll').disabled,true);state.favorites=[1];state.settings.commerce.wishlistEnabled=false;fn();assert.equal(get('favAddAll').disabled,true);
+});
+
+test('Public share URL routing resolves exact known product/store references and ignores arbitrary hashes',()=>{
+ const source=script.slice(script.indexOf('function restorePublicHash('),script.indexOf('function bindDiscoveryHistory('));
+ assert.ok(source.includes('function restorePublicHash('));
+ const views=[],toasts=[],state={stores:[{id:'s',slug:'real-store'}],store:null};const history={state:null,replaceState(s){this.state=s}};let product={id:7,realId:'real-product'};
+ const context={state,history,location:{hash:'#product/real-product'},document:{body:{classList:{contains:()=>false}}},catalogAt:1,currentView:'favorites',activeDetailId:null,publicHashReturn:null,restoringDiscovery:false,productFromServer:id=>id===product.realId?product:null,P5:()=>product,discoverySnapshot:()=>({view:'favorites'}),toast:s=>toasts.push(s)};
+ context.openDetail=id=>{views.push(['product',id]);context.currentView='detail';context.activeDetailId=id};context.selectStore=i=>{views.push(['store',i]);context.currentView='store';state.store=state.stores[i]};
+ const restore=vm.runInNewContext(source+'\nrestorePublicHash',context);
+ assert.equal(restore('#unrelated'),false);assert.equal(restore('#product/real-product'),true);assert.deepEqual(views,[['product',7]]);assert.equal(history.state.popitryPublicLink,true);
+ assert.equal(restore('#product/real-product'),true);assert.equal(views.length,1,'popstate and hashchange cannot open duplicate views');
+ context.location.hash='#store/real-store';assert.equal(restore('#store/real-store'),true);assert.deepEqual(views.at(-1),['store',0]);
+ assert.equal(restore('#product/%zz'),true);assert.match(toasts.at(-1),/satışta değil/);assert.equal(views.length,2);
+});
+
+test('List price is not a verified campaign prior price: 1100 list, 900 pre-campaign floor, 1000 payable never claims a discount',()=>{
+ const source=script.slice(script.indexOf('function mapProduct('),script.indexOf('function mappedCategory('));
+ const map=vm.runInNewContext(source+'\nmapProduct',{uiId:()=>1,safeImage:()=>'',safeHttpsUrl:()=>'',supportedReelVideo:()=>'',verifiedSpinMedia:()=>null,verifiedArMedia:()=>null});
+ const cases=[{price:1100,salePrice:1000,attributes:{priorPrice:900,campaignStart:'2026-12-20',sellerPriceFloor:900}},{price:1100,salePrice:1000},{price:1100,salePrice:null},{price:1100,salePrice:1000,discountVerified:true,priorPrice:1100}];
+ for(let i=0;i<cases.length;i++){const p=map({id:'p',name:'Fixture',stock:{available:1},...cases[i]});assert.equal(p.price,i===2?1100:1000);assert.equal(p.old,null);assert.equal(p.badgeText,'');assert.equal(p.badge,'')}
+});
+test('Even a caller-supplied old price and sale badge cannot render an unsupported comparative card',()=>{
+ const context={state:{favorites:[],compare:[]},PopitryDB:{data:{favorites:[],compare:[]}},fmt:x=>'₺'+x,escHTML:String,HEART_SVG:'heart',STAR_SVG:'star'};
+ const card=vm.runInNewContext(script.slice(script.indexOf('function cardHTML('),script.indexOf('function openQuickView('))+'\ncardHTML',context);
+ const markup=card({id:1,title:'Fixture',store:'Real',price:1000,old:1100,badge:'sale',badgeText:'-%9',stock:1,reviewCount:0,img:''});
+ assert.match(markup,/₺1000/);assert.doesNotMatch(markup,/₺1100|-%9|prod-badge sale/);
+});
+
+test('Quick view never repeats a raw previous price even if one is passed to the renderer',()=>{
+ const p={id:1,title:'Fixture',store:'Real',price:1000,old:1100,stock:1,img:''},nodes={quickViewBody:{},quickViewModal:{style:{},classList:{add(){}}}};
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function openQuickView('),script.indexOf('function closeQuickView('))+'\nopenQuickView',{PopitryDB:{data:{products:[p]}},document:{getElementById:id=>nodes[id]},escHTML:String,fmt:x=>'₺'+x});
+ fn(1);assert.match(nodes.quickViewBody.innerHTML,/₺1000/);assert.doesNotMatch(nodes.quickViewBody.innerHTML,/₺1100|price-old/);
 });

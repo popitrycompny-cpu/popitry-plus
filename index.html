@@ -2648,7 +2648,7 @@
   }
 
 </style>
-<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=6fde718d5657"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
+<meta http-equiv="Content-Security-Policy" content="frame-src https://popitry-seller-web.pages.dev;"><link rel="stylesheet" href="./integration.css?v=dea41f367af9"><link rel="stylesheet" href="./seller-workspace.css?v=2e0070f7d751"></head>
 <body class="static">
 <div id="scrollProg"></div>
 <div class="ambient"></div>
@@ -2692,7 +2692,7 @@
           <h1 class="hero-title">Akıllı seçim, <span class="grad-txt">tek yerde.</span></h1>
           <p class="hero-sub">Ürünleri ve mağazaları keşfet.</p>
           <div class="hero-cta">
-            <button class="btn-white" onclick="go('deals')">Fırsatları Keşfet</button>
+            <button class="btn-white" onclick="go('search')">Ürünleri Keşfet</button>
             <button class="btn-dark-glass" onclick="go('ai')">AI Kombin Kur</button>
           </div>
         </div>
@@ -2704,11 +2704,11 @@
 
       <div class="hero-side-col">
         <div class="hero-deal-card" onclick="openDetail(6)">
-          <div class="hero-deal-img"><img id="heroSideImg" alt="İndirimli ürün"></div>
+          <div class="hero-deal-img"><img id="heroSideImg" alt="Öne çıkan ürün"></div>
           <div style="min-width:0;">
-            <span class="prod-badge sale" style="position:static;margin-bottom:4px;display:inline-block;"></span>
+            <span class="prod-badge sale" style="position:static;margin-bottom:4px;display:none;" hidden></span>
             <div style="font-size:14.5px;font-weight:600;letter-spacing:-0.015em;">Ürün</div>
-            <div class="price-row"><span class="price-now">—</span><span class="price-old">—</span></div>
+            <div class="price-row"><span class="price-now">—</span><span class="price-old" hidden></span></div>
             <button class="btn-primary btn-sm" style="width:100%;" onclick="event.stopPropagation();addToCart(6,this)">Sepete Ekle</button>
           </div>
         </div>
@@ -2734,7 +2734,7 @@
       <div class="cmd-chips">
         <button class="chip" onclick="runSmartSearch('₺3.000 altı kulaklık')">₺3.000 altı kulaklık</button>
         <button class="chip" onclick="runSmartSearch('minimalist kombin')">Minimalist kombin</button>
-        <button class="chip" onclick="go('deals')">Fiyatı düşenler</button>
+        <button class="chip" onclick="go('categories')">Kategorileri keşfet</button>
         <button class="chip" onclick="openSpotlight()">⌘K Hızlı Arama</button>
         <button class="chip" onclick="go('deals')">Fırsatlar</button>
         <button class="chip" onclick="go('favorites')">Koleksiyon</button>
@@ -2752,7 +2752,7 @@
         <button class="chip" onclick="setHomeMood('ai', this)">AI Seçimi</button>
         <button class="chip" onclick="setHomeMood('audio', this)">Ses &amp; Teknoloji</button>
         <button class="chip" onclick="setHomeMood('style', this)">Minimalist Stil</button>
-        <button class="chip" onclick="setHomeMood('deal', this)">İndirimde</button>
+        <button class="chip" onclick="setHomeMood('deal', this)" disabled title="Doğrulanmış indirim kampanyası bulunmuyor">Kampanyalar</button>
       </div>
       <span class="mood-note" id="homeMoodNote">8 ürün</span>
     </div>
@@ -2773,12 +2773,12 @@
           <h2 style="font-size:19px;font-weight:600;" id="catViewTitle">Tüm Ürünler</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <button class="chip active" onclick="filterOnlySale(false, this)">Tümü</button>
-            <button class="chip" onclick="filterOnlySale(true, this)">İndirimli</button>
+            <button class="chip" onclick="filterOnlySale(true, this)" disabled title="Doğrulanmış indirim kampanyası bulunmuyor">Kampanyalar</button>
             <select id="sortSelect" onchange="renderCatProducts()" class="field-input" style="width:auto;padding:5px 10px;border-radius:999px;font-size:12px;">
               <option value="featured">Öne Çıkan</option>
               <option value="low">En Düşük Fiyat</option>
               <option value="high">En Yüksek Fiyat</option>
-              <option value="discount">En Yüksek İndirim</option>
+              <option value="discount" disabled>İndirim doğrulanamadı</option>
             </select>
           </div>
         </div>
@@ -2791,7 +2791,7 @@
   <section id="view-ai" class="view"><div id="ai2" class="ai-reference" role="dialog" aria-modal="true" aria-labelledby="ai2Title">
 <header class="ai-reference-header"><button type="button" id="aix" aria-label="AI sohbetini kapat" onclick="closeAiOverlay()">←</button><div><b id="ai2Title">Popitry AI</b><small id="aiHeaderSub">Ürün bağlamı</small></div><button type="button" id="ainew" hidden onclick="clearOverlayChat()">Temizle</button></header>
 <div id="ailog" class="ai-conversation"><div id="aiContextCard" class="ai-product-context" hidden><img id="aiContextImage" alt=""><div><span>Ürün bağlamı</span><strong id="aiContextName"></strong><small id="aiContextPrice"></small></div><button type="button" onclick="closeAiOverlay()">Ürüne dön</button></div><div id="aiChatLog" role="log" aria-live="polite"></div>
-<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel"></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside></div>
+<aside id="aiRecommendations" class="ai-recommends" data-empty="true"><div><span class="ai-premium-kicker">ÜRÜN SEÇKİSİ</span><h2>Katalog önerileri</h2><p>Asistanın gerçek katalogdan seçtiği ürünler.</p></div><div id="aiBoard"></div><div id="aiPriceSummary" hidden><span id="aiMatchBadge"></span><span id="aiSaveLabel" hidden></span></div><div id="aiSelectionTotal" hidden><span id="aiTotal"></span><button type="button" id="aiBundle" onclick="addAiBundle()">Tümünü Sepete Ekle</button></div></aside></div>
 <div id="aich"><button type="button" onclick="sendAiPrompt('Siyah minimalist kombin')">Siyah minimalist kombin</button><button type="button" onclick="sendAiPrompt('₺2.000 altı hediye')">₺2.000 altı hediye</button><button type="button" onclick="sendAiPrompt('Kulaklık öner')">Kulaklık öner</button><button type="button" onclick="sendAiPrompt('Fiyat ve alternatifleri nasıl?')">Fiyat ve alternatifler</button></div>
 <form id="generalAiForm"><input id="aiInput" maxlength="2000" placeholder="Bir ürün, hediye veya bütçe" aria-label="AI mesajı" autocomplete="off" required><button type="submit" aria-label="Mesajı gönder">↑</button></form>
 <div class="ai-real-status"><p id="aiStatus" role="status"></p><button type="button" hidden onclick="loginForChat(aiOverlayContext)">Giriş yap</button></div><p class="ai-privacy">Gerçek katalog bilgileri kullanılır. Özel bilgi paylaşma.</p></div></section>
@@ -2806,7 +2806,7 @@
  </div>
  <dialog id="searchFilters" aria-label="Ürün filtreleri"><div class="search-filter-sheet-header"><div><span>Aramayı daralt</span><h2>Filtreler</h2></div><button type="button" id="searchFilterClose" aria-label="Filtreleri kapat" onclick="toggleSearchFilters(false)">×</button></div><div class="search-filter-body"><div class="search-filter-head"><b>Ürün özellikleri</b><button type="button" class="sec-link" onclick="clearSearchFilters()">Temizle</button></div>
  <label>Kategori<select id="searchCategory" onchange="applySearchFilters()"><option value="">Tüm kategoriler</option></select></label><label>Marka<select id="searchBrand" onchange="applySearchFilters()"><option value="">Tüm markalar</option></select></label><label>Mağaza<select id="searchStore" onchange="applySearchFilters()"><option value="">Tüm mağazalar</option></select></label>
- <fieldset><legend>Fiyat aralığı (₺)</legend><div class="search-price-fields"><input type="number" min="0" step="0.01" id="searchMin" placeholder="En az" aria-label="En düşük fiyat" onchange="applySearchFilters()"><span>–</span><input type="number" min="0" step="0.01" id="searchMax" placeholder="En çok" aria-label="En yüksek fiyat" onchange="applySearchFilters()"></div></fieldset><label class="search-check"><input id="searchInStock" type="checkbox" onchange="applySearchFilters()"> Stokta olanlar</label><label class="search-check"><input id="searchSale" type="checkbox" onchange="applySearchFilters()"> İndirimli ürünler</label><button type="button" class="btn-primary search-filter-apply" onclick="toggleSearchFilters(false)">Sonuçları göster <span id="searchSheetCount"></span></button></div></dialog>
+ <fieldset><legend>Fiyat aralığı (₺)</legend><div class="search-price-fields"><input type="number" min="0" step="0.01" id="searchMin" placeholder="En az" aria-label="En düşük fiyat" onchange="applySearchFilters()"><span>–</span><input type="number" min="0" step="0.01" id="searchMax" placeholder="En çok" aria-label="En yüksek fiyat" onchange="applySearchFilters()"></div></fieldset><label class="search-check"><input id="searchInStock" type="checkbox" onchange="applySearchFilters()"> Stokta olanlar</label><label class="search-check"><input id="searchSale" type="checkbox" onchange="applySearchFilters()" disabled> Doğrulanmış kampanya yok</label><button type="button" class="btn-primary search-filter-apply" onclick="toggleSearchFilters(false)">Sonuçları göster <span id="searchSheetCount"></span></button></div></dialog>
 </div></section>
 
   <section id="view-deals" class="view">
@@ -2814,19 +2814,19 @@
       <div>
         <span class="hero-eyebrow"><span class="dot-live"></span> Kampanyalar</span>
         <h1 style="font-size:30px;font-weight:600;letter-spacing:-0.03em;margin:10px 0 6px;">Fırsatlar</h1>
-        <p style="color:rgba(255,255,255,0.72);font-size:13px;">Güncel indirimli ürünler.</p>
-        <div style="display:inline-flex;gap:6px;margin-top:10px;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:11.5px;font-weight:550;"><span>Kalan:</span><strong id="dealLiveTimer">—</strong></div>
+        <p style="color:rgba(255,255,255,0.72);font-size:13px;">Doğrulanmış kampanya bilgisi burada gösterilir.</p>
+        <div style="display:inline-flex;gap:6px;margin-top:10px;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:11.5px;font-weight:550;"><span>Durum:</span><strong id="dealLiveTimer">Doğrulanmış kampanya yok</strong></div>
       </div>
       <div class="deals-kpis">
-        <div class="deals-kpi"><strong id="dealCountKpi">0</strong><span>Fırsat</span></div>
-        <div class="deals-kpi"><strong>—</strong><span>En Yüksek</span></div>
-        <div class="deals-kpi"><strong id="dealSaveKpi">₺0</strong><span>Tasarruf</span></div>
+        <div class="deals-kpi"><strong id="dealCountKpi">0</strong><span>Doğrulanmış kampanya</span></div>
+        <div class="deals-kpi"><strong id="dealMaxKpi">—</strong><span>Önceki fiyat kanıtı</span></div>
+        <div class="deals-kpi"><strong id="dealSaveKpi">—</strong><span>Fiyat farkı</span></div>
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;" id="dealFilters">
       <button class="chip active" onclick="filterDeals('all', this)">Tümü</button>
-      <button class="chip" onclick="filterDeals('pct25', this)">%25+ İndirim</button>
-      <button class="chip" onclick="filterDeals('save700', this)">₺700+ Tasarruf</button>
+      <button class="chip" onclick="filterDeals('pct25', this)" disabled>İndirim oranı</button>
+      <button class="chip" onclick="filterDeals('save700', this)" disabled>Fiyat farkı</button>
       <button class="chip" onclick="filterDeals('ai', this)">AI Seçimi</button>
     </div>
     <div class="prod-grid" id="dealProducts"></div>
@@ -2840,7 +2840,7 @@
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
           <span class="chip" id="favTotalValue">₺0</span>
           <span class="chip" id="favCountLabel">0 Ürün</span>
-          <button class="btn-primary btn-sm" onclick="addAllFavsToCart()">Tümünü Sepete Ekle</button>
+          <button class="btn-primary btn-sm" id="favAddAll" onclick="addAllFavsToCart()" disabled>Tümünü Sepete Ekle</button>
         </div>
       </div>
       <div class="prod-grid" id="favProducts"></div>
@@ -2863,7 +2863,7 @@
         <div class="detail-facts">
           <div class="detail-seller-row"><span class="detail-store-label"><small>MAĞAZA</small><strong id="detStore"></strong></span><button type="button" class="btn-secondary btn-sm store-jump" onclick="openProductStore(activeDetailId)">Mağazaya git →</button></div>
           <div class="detail-name-block"><span id="detBrand" class="detail-brand" hidden></span><h1 id="detTitle">Ürün bilgisi yükleniyor</h1><span id="detCategory" class="detail-category-label"></span><button type="button" class="star-val detail-rating-link" id="detRating" onclick="jumpDetail('detailReviewsSection')">—</button></div>
-          <div class="detail-price-block"><small>Ürün fiyatı</small><div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld">—</span><span class="status-pill warn" id="detDiscount"></span></div><div class="det-installment-bar"><span id="detInstallmentText"></span><span>Stok bilgisi yükleniyor</span></div></div>
+          <div class="detail-price-block"><small>Ürün fiyatı</small><div class="price-row"><span class="price-now" id="detPrice">—</span><span class="price-old" id="detOld" hidden></span><span class="status-pill warn" id="detDiscount" hidden></span></div><div class="det-installment-bar"><span id="detInstallmentText"></span><span>Stok bilgisi yükleniyor</span></div></div>
           <p id="detShortDesc" class="detail-shortdesc"></p><div id="detVariantPanel" class="detail-variant-panel" hidden><div class="detail-variant-label">Ürün seçeneği <span id="detColorName"></span></div><div class="swatches"></div></div>
           <div id="detHighlights" class="detail-highlights" hidden aria-label="Öne çıkan özellikler"></div>
         </div>
@@ -2904,7 +2904,7 @@
         <section class="surface detail-reference-card detail-ar-card"><header><h2>Kamera ile Deneyimle</h2><p>Yalnızca doğrulanmış model ve desteklenen cihaz ile.</p></header><div class="detail-media-stage"><a id="detArLink" class="btn-primary btn-sm" rel="ar noopener" hidden>AR ile ortamında gör</a><button type="button" id="detArUnavailable" class="btn-secondary btn-sm" disabled>AR / Kamera</button><p id="detArStatus" class="detail-source-note" role="status"></p></div></section>
         <section class="surface detail-reference-card detail-spin-card"><header><h2>360° Görünüm</h2><p>Ürünün doğrulanmış görüntü karelerini incele.</p></header><div class="detail-media-stage"><img id="detSpinPreview" alt="" hidden><button type="button" id="det360Btn" class="btn-primary btn-sm" onclick="openSpinViewer()" disabled>360° Görünümü Aç</button><p id="detSpinStatus" class="detail-source-note" role="status"></p></div><small id="detMediaStatus" class="detail-source-note"></small></section>
         <section class="surface detail-reference-card" id="detVariantChoicesCard" hidden><header><h2>Ürün Seçenekleri</h2><p>Gerçek renk, beden ve stok bilgisi.</p></header><div id="detVariantChoices"></div></section>
-<section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
+<section id="detailPriceSection" class="surface detail-price-section"><div class="detail-section-head"><div><span class="detail-eyebrow">FİYAT TAKİBİ</span><h2>Fiyat geçmişi</h2><p id="detailHistoryNote">Kaydedilen fiyat gözlemleri; kampanya indirimi kanıtı değildir.</p></div><button class="btn-secondary btn-sm" type="button" onclick="toggleDetailAlert()">Alarm kur / kaldır</button></div><div class="price-hist-card">
             <div class="price-hist-head"><strong style="font-size:12px;font-weight:600;">Kaydedilen fiyat gözlemleri</strong><span class="status-pill ok" id="priceVerdict">Fiyat geçmişi</span></div>
             <div id="priceHistSvgWrap"></div>
             <div class="price-hist-stats">
@@ -2970,7 +2970,7 @@
     <div class="store-toolbar">
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="chip active" onclick="filterStoreProds('all', this)">Tümü</button>
-        <button class="chip" onclick="filterStoreProds('sale', this)">İndirimdekiler</button>
+        <button class="chip" onclick="filterStoreProds('sale', this)" disabled title="Doğrulanmış indirim kampanyası bulunmuyor">Kampanyalar</button>
         <button class="chip" onclick="filterStoreProds('top', this)">En İyi Puan</button>
       </div>
       <div class="store-search-tools"><input class="store-search" id="storeSearchInput" placeholder="Mağazada ara..." oninput="filterStoreProds(currentStoreFilter)"><select id="storeSort" class="field-input" aria-label="Mağaza ürünlerini sırala" onchange="filterStoreProds(currentStoreFilter)"><option value="featured">Sırala</option><option value="low">En Düşük Fiyat</option><option value="high">En Yüksek Fiyat</option></select></div>
@@ -2984,20 +2984,20 @@
       <div class="surface"><h2 style="font-size:19px;font-weight:600;margin-bottom:12px;" id="cartHeader">Sepetim</h2><div id="cartItems"></div></div>
       <div class="surface">
         <h3 style="font-size:16px;font-weight:600;margin-bottom:10px;">Sipariş Özeti</h3>
-        <div class="sum-row"><span>Ara Toplam</span><strong id="subTotal">₺0</strong></div>
-        <div class="sum-row"><span>İndirim</span><strong id="discTotal" style="color:var(--coral)">₺0</strong></div>
-        <div class="sum-row"><span>Kargo</span><strong style="color:var(--green)">Ücretsiz</strong></div>
+        <div class="sum-row"><span>Ara Toplam</span><strong id="subTotal">—</strong></div>
+        <div class="sum-row"><span>İndirim</span><strong id="discTotal" style="color:var(--coral)">—</strong></div>
+        <div class="sum-row"><span>Kargo</span><strong id="shipTotal">—</strong></div>
         <div style="background:var(--bg);padding:9px 11px;border-radius:11px;border:1px solid var(--hairline);margin:10px 0;">
           <div style="font-size:11.5px;font-weight:550;" id="cartShipGoal">Kargo, teslimat adresine göre hesaplanır</div>
-          <div class="ship-track"><div class="ship-bar" id="cartShipBar" style="width:100%"></div></div>
+          <div class="ship-track"><div class="ship-bar" id="cartShipBar" style="width:0%"></div></div>
         </div>
-        <div style="margin-bottom:7px;"><button class="chip" id="couponQuickPill" onclick="document.getElementById('couponInput').focus()">Kupon kodu</button></div>
+        <div style="margin-bottom:7px;"><button class="chip" id="couponQuickPill" disabled onclick="document.getElementById('couponInput').focus()">Kupon kodu</button></div>
         <div style="display:flex;gap:7px;margin-bottom:10px;">
-          <input id="couponInput" class="field-input" style="border-radius:999px;padding:7px 12px;" placeholder="Kupon kodu">
-          <button class="btn-secondary btn-sm" onclick="applyCoupon()">Uygula</button>
+          <input id="couponInput" disabled class="field-input" style="border-radius:999px;padding:7px 12px;" placeholder="Kupon kodu">
+          <button class="btn-secondary btn-sm" id="couponApplyButton" onclick="applyCoupon()" disabled>Uygula</button>
         </div>
-        <div class="sum-total"><span>Toplam</span><span id="grandTotal">₺0</span></div>
-        <button class="btn-primary" style="width:100%;margin-top:14px;padding:12px;" onclick="openCheckoutModal()">Siparişi Tamamla</button>
+        <div class="sum-total"><span>Tahmini toplam</span><span id="grandTotal">—</span></div>
+        <button class="btn-primary" id="cartCheckoutButton" style="width:100%;margin-top:14px;padding:12px;" onclick="openCheckoutModal()" disabled>Siparişi Tamamla</button>
       </div>
     </div>
     <div class="sec-head"><h3>Bunlar da İlginizi Çekebilir</h3></div>
@@ -3007,7 +3007,7 @@
 
   <!-- VIEW: REELS (Instagram Reels-Style Vertical Product Showcase) -->
   <section id="view-reels" class="view"><div id="rx" class="natural-reels" role="region" aria-label="Sana Özel">
- <header class="reels-topbar"><button class="reels-close" type="button" onclick="closeReelsView()" aria-label="Kapat">←</button><div><strong>Sana Özel</strong><div class="reels-tabs" role="group" aria-label="Ürün akışı"><button type="button" data-personal-tab="you" class="on" aria-pressed="true" onclick="setPersonalTab('you')">Senin için</button><button type="button" data-personal-tab="sale" aria-pressed="false" onclick="setPersonalTab('sale')">İndirimde</button><button type="button" data-personal-tab="trending" aria-pressed="false" onclick="setPersonalTab('trending')">Popüler</button></div></div><div class="reels-top-tools"><button type="button" id="rxAudioBtn" onclick="toggleReelAudio()" aria-label="Sesi aç" aria-pressed="false" hidden>🔇</button><button type="button" id="rxMotionBtn" onclick="toggleSourceMotion()" aria-label="Oynat veya duraklat" hidden>⏸</button><span id="personalCount"></span></div></header>
+ <header class="reels-topbar"><button class="reels-close" type="button" onclick="closeReelsView()" aria-label="Kapat">←</button><div><strong>Sana Özel</strong><div class="reels-tabs" role="group" aria-label="Ürün akışı"><button type="button" data-personal-tab="you" class="on" aria-pressed="true" onclick="setPersonalTab('you')">Senin için</button><button type="button" data-personal-tab="sale" aria-pressed="false" onclick="setPersonalTab('sale')" disabled>Kampanyalar</button><button type="button" data-personal-tab="trending" aria-pressed="false" onclick="setPersonalTab('trending')">Popüler</button></div></div><div class="reels-top-tools"><button type="button" id="rxAudioBtn" onclick="toggleReelAudio()" aria-label="Sesi aç" aria-pressed="false" hidden>🔇</button><button type="button" id="rxMotionBtn" onclick="toggleSourceMotion()" aria-label="Oynat veya duraklat" hidden>⏸</button><span id="personalCount"></span></div></header>
  <p id="personalReason" class="reels-reason" role="status"></p>
  <div class="reels-desktop-step"><button type="button" aria-label="Önceki ürün" onclick="scrollReelBy(-1)">↑</button><button type="button" aria-label="Sonraki ürün" onclick="scrollReelBy(1)">↓</button></div>
  <div id="personalGrid" class="prod-grid" hidden></div><div id="personalReels"><div id="reelsTrack" tabindex="0" aria-label="Ürünleri kaydırarak keşfet"></div></div>
@@ -3170,5 +3170,5 @@ Sana Özel
 
 
 <div id="buybar"><span id="sourceBuyTotal">—</span><button type="button" onclick="changeSourceQuantity(-1)" aria-label="Azalt">−</button><b id="sourceBuyQty">1</b><button type="button" onclick="changeSourceQuantity(1)" aria-label="Artır">+</button><button id="sourceBuyBtn" class="go" type="button" onclick="buySourceQuantity()">Sepete Ekle</button></div><dialog id="accountAuthDialog" aria-labelledby="accountAuthTitle"><div id="accountAuthBody"></div></dialog><div id="nojs" role="status" style="padding:24px;text-align:center">Popitry yükleniyor…</div>
-<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=1fa352e3d102"></script></body>
+<script src="./seller-workspace.js?v=4f9b9bf0f473"></script><script src="./storefront-runtime.js?v=85aaa1588a33"></script></body>
 </html>
