@@ -954,3 +954,33 @@ body.pw-seller-auth-open.pw-seller-register-open #pw-seller-workspace .pw-full-s
 
 /* Shared role-selecting auth form, release-gated by seller-workspace. */
 .pw-seller-bridge-fields{border:0;padding:0;margin:0;min-width:0}.pw-seller-bridge-fields:disabled{opacity:.65}.pw-seller-bridge-fields .pw-auth-primary:disabled{cursor:not-allowed}#sellerBridgeRetry[hidden]{display:none!important}
+
+/* Immersive Reels: a transformed view ancestor traps fixed children below the
+ * storefront navbar (including after viewIn's animation-fill-mode:both).
+ * Keep the source view animation elsewhere; this modal is viewport-relative. */
+#view-reels.active{animation:none!important;transform:none!important}
+body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:none!important}
+#view-reels.active #rx.natural-reels.open{inset:0!important;isolation:isolate;box-sizing:border-box}
+@media(max-width:900px){
+ #rx.natural-reels .reels-topbar{top:calc(8px + env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px))}
+ #rx.natural-reels .reels-reason{top:calc(69px + env(safe-area-inset-top,0px))}
+ #rx.natural-reels .reel-stage{
+  display:grid;grid-template-columns:minmax(0,1fr) 48px;grid-template-rows:minmax(0,1fr) auto;
+  align-items:stretch;gap:8px;width:100%;height:100%;max-height:none;margin:0;
+  padding:calc(83px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) calc(9px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));box-sizing:border-box
+ }
+ #rx.natural-reels .reel-visual-frame{grid-column:1 / -1;grid-row:1;position:relative;inset:auto;min-height:0;height:100%;border-radius:12px}
+ #rx.natural-reels .reel-photo,#rx.natural-reels .reel-video{padding:4px 52px 4px 4px}
+ #rx.natural-reels .reel-media-label{top:8px;left:8px}
+ #rx.natural-reels .reel-action-rail{grid-column:2;grid-row:1;position:relative;right:auto;bottom:auto;align-self:end;justify-content:flex-end;gap:8px;padding-bottom:6px;z-index:12}
+ #rx.natural-reels .reel-info{grid-column:1 / -1;grid-row:2;position:relative;inset:auto;align-self:end;max-width:100%;box-sizing:border-box;min-height:0;padding:12px;border-radius:16px;gap:6px}
+ #rx.natural-reels .reel-price{min-width:0;font-size:clamp(17px,5vw,21px)}
+}
+@media(max-width:900px) and (max-height:600px){
+ #rx.natural-reels .reel-info{padding:9px;gap:4px}
+ #rx.natural-reels .reel-description{-webkit-line-clamp:1}
+ #rx.natural-reels .reel-info h2{font-size:16px}
+ #rx.natural-reels .reel-action-rail{gap:4px;padding-bottom:3px}
+ #rx.natural-reels .natural-reel-action{gap:2px}
+ #rx.natural-reels .natural-reel-action>span{width:33px;height:33px}
+}
