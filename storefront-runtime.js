@@ -211,18 +211,47 @@ function playIntro(value) {
  });
 }
 let firstPaint=Promise.resolve();
+let catalogCoverage={products:false,categories:false};
+async function fetchCatalogPages(path,read=request){
+ const maxPages=100,deadline=Date.now()+60000,rows=[],seen=new Set(),cursors=new Set();
+ let cursor='',mode=null;
+ const add=(data,strict)=>{if(!Array.isArray(data))throw Error('Katalog sayfası geçersiz.');for(const row of data){if(!row||typeof row.id!=='string'||!row.id.trim()){if(strict)throw Error('Katalog kaydı geçersiz.');continue}if(seen.has(row.id)){if(strict)throw Error('Katalog kaydı tekrarlandı.');continue}seen.add(row.id);rows.push(row)}};
+ for(let page=1;page<=maxPages;page++){
+  if(Date.now()>deadline)throw Error('Katalog yükleme süresi aşıldı.');
+  const query=mode==='legacy'?'limit=100&page='+page:'cursorMode=1&limit=100&cursor='+encodeURIComponent(cursor);
+  const response=await read(path+'?'+query);
+  if(Date.now()>deadline)throw Error('Katalog yükleme süresi aşıldı.');
+  if(mode===null)mode=response?.pagination==='cursor-v1'?'cursor':'legacy';
+  if(mode==='legacy'){
+   add(response?.data,false);
+   // Older APIs give no raw-page continuation or stable category cursor. Never
+   // call an early short/empty visible page proof of a complete catalogue.
+   if(path==='categories/home'||response.data.length<100)return {rows,complete:false};
+   continue;
+  }
+  if(response?.pagination!=='cursor-v1'||response.limit!==100||typeof response.hasMore!=='boolean'||!Array.isArray(response.data)||response.data.length>100)throw Error('Katalog sayfası geçersiz.');
+  add(response.data,true);
+  if(!response.hasMore){if(response.nextCursor!==null)throw Error('Katalog imleci geçersiz.');return {rows,complete:true}}
+  const next=response.nextCursor;if(typeof next!=='string'||!/^[A-Za-z0-9_.:-]{1,160}$/.test(next)||next===cursor||cursors.has(next))throw Error('Katalog imleci geçersiz.');
+  cursors.add(next);cursor=next;
+ }
+ throw Error('Katalog kapsamı güvenli sayfa sınırını aştı. Tekrar deneyin.');
+}
+function catalogNewestFirst(rows){return [...rows].sort((a,b)=>{const x=Date.parse(a.created_at||a.createdAt||''),y=Date.parse(b.created_at||b.createdAt||'');return (Number.isFinite(y)?y:0)-(Number.isFinite(x)?x:0)||String(a.id).localeCompare(String(b.id))})}
+function catalogCategoryOrder(rows){return [...rows].sort((a,b)=>Number(a.level||0)-Number(b.level||0)||String(a.name||'').localeCompare(String(b.name||''),'tr')||String(a.id).localeCompare(String(b.id)))}
 async function catalog(force=false,opening=false){
  if(!force&&Date.now()-catalogAt<60000)return;
  const settings=await request('settings/public');if(!settings.data||typeof settings.data!=='object'||Array.isArray(settings.data))throw Error('Ayarlar doğrulanamadı.');mapSettings(settings.data);if(catalogAt&&!preview)markPublishedHomeSettings(false);
  if(opening)firstPaint=playIntro(state.settings.splashScreen);
  const [items,cats,stores,banners,trending,recommendations]=await Promise.all([
- request('products/public?limit=100&page=1'),request('categories/home'),request('stores/public'),request('banners/active'),request('products/trending?limit=30').catch(()=>null),request('products/recommendations?limit=6').catch(()=>null)]);
- let all=validArray(items),page=1;
- while(all.length===page*100&&page<100){page++;const more=validArray(await request('products/public?limit=100&page='+page));const known=new Set(all.map(p=>p.id));const fresh=more.filter(p=>!known.has(p.id));all.push(...fresh);if(fresh.length<100)break}
- state.products=all.filter(p=>p.id&&p.name&&Number.isFinite(Number(p.salePrice??p.price))&&Number(p.salePrice??p.price)>=0).map(mapProduct);
+ fetchCatalogPages('products/public'),fetchCatalogPages('categories/home'),request('stores/public'),request('banners/active'),request('products/trending?limit=30').catch(()=>null),request('products/recommendations?limit=6').catch(()=>null)]);
+ const all=items.complete?catalogNewestFirst(items.rows):items.rows,categoryRows=cats.complete?catalogCategoryOrder(cats.rows):cats.rows;
+ // Build the replacement snapshot only after both traversals have succeeded.
+ const products=all.filter(p=>p.id&&p.name&&Number.isFinite(Number(p.salePrice??p.price))&&Number(p.salePrice??p.price)>=0).map(mapProduct);
+ const categories=[...new Map(categoryRows.filter(c=>c&&c.id!=null&&String(c.id).trim()&&typeof c.name==='string'&&c.name.trim()).map(mappedCategory).map(c=>[c.id,c])).values()];recountCategories(categories,products);
+ const publicStores=validArray(stores),publicBanners=validArray(banners);
+ state.products=products;state.categories=categories;state.stores=publicStores;state.banners=publicBanners;catalogCoverage={products:items.complete,categories:cats.complete};
  refreshGuestFavorites();
- state.categories=[...new Map(validArray(cats).filter(c=>c&&c.id!=null&&String(c.id).trim()&&typeof c.name==='string'&&c.name.trim()).map(mappedCategory).map(c=>[c.id,c])).values()];recountCategories(state.categories,state.products);
- state.stores=validArray(stores);state.banners=validArray(banners);
  state.trending=trending?.source==='recent_paid_deliveries'&&Array.isArray(trending.data)?trending.data.map(p=>p.id):[];
  state.recommendations=recommendations;
  state.store=state.stores.find(x=>x.id===state.store?.id)||state.stores.find(s=>state.products.some(p=>p.storeId===s.id))||null;
@@ -398,6 +427,7 @@ function setRevStar(n, btn) { revStar = n; document.querySelectorAll("#revStars 
 function clearRecent() { PopitryDB.data.recent = []; renderRecent(); }function selectCat(key){const c=state.categories.find(x=>x.key===Number(key));activeCat=c?c.id:'Tümü';$('catViewTitle').textContent=c?.name||'Tüm Ürünler';renderCategories()}
 function renderCategories(){
  const items=state.categories;const tree=categoryTreeRows(items);
+ const coverage=$('categoryCoverageStatus');if(coverage)coverage.hidden=catalogCoverage.categories;
  const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
  $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}<span class="cat-icon-badge">${categorySymbol(c)}</span></div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
  const all=[{c:{key:0,name:'Tümü',id:'Tümü',count:state.products.length},depth:0,parent:''},...tree];
@@ -629,14 +659,15 @@ function find(q){
 }
 async function refreshSearchCatalog(){
  if(searchRefreshState==='loading')return;const status=$('searchStatus');searchRefreshState='loading';$('searchRefresh').disabled=true;status.hidden=false;status.textContent='Katalog güncelleniyor…';status.dataset.kind='loading';
- try{await catalog(true);renderPublic();find($('searchInput').value.trim());status.textContent='Katalog güncellendi.';status.dataset.kind='ok';searchRefreshState='idle'}catch{status.textContent='Katalog yenilenemedi. Son alınan sonuçlar gösteriliyor; fiyat ve stok ödeme öncesinde doğrulanır.';status.dataset.kind='error';searchRefreshState='error'}finally{$('searchRefresh').disabled=false}
+ try{await catalog(true);renderPublic();find($('searchInput').value.trim());status.textContent=catalogCoverage.products&&catalogCoverage.categories?'Katalog güncellendi.':'Sunucu güncelliği doğrulandı; eski API tüm katalog kapsamını doğrulayamıyor.';status.dataset.kind=catalogCoverage.products&&catalogCoverage.categories?'ok':'limited';searchRefreshState='idle'}catch{status.textContent='Katalog yenilenemedi. Son alınan sonuçlar gösteriliyor; fiyat ve stok ödeme öncesinde doğrulanır.';status.dataset.kind='error';searchRefreshState='error'}finally{$('searchRefresh').disabled=false}
 }
+function showCatalogCoverage(){const status=$('searchStatus');if(!status||searchRefreshState==='loading'||searchRefreshState==='error')return;if(!catalogCoverage.products||!catalogCoverage.categories){status.hidden=false;status.textContent='Eski API tüm katalog kapsamını doğrulayamıyor.';status.dataset.kind='limited'}else if(status.dataset.kind==='limited')status.hidden=true}
 function setSearchMode(mode){if(!['products','stores','categories'].includes(mode))return;searchMode=mode;document.querySelectorAll('[data-search-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.searchMode===mode);b.setAttribute('aria-pressed',String(b.dataset.searchMode===mode))});find($('searchInput').value.trim())}
 function normalizedSearchQuery(q){return String(q||'').slice(0,500)}
 function updateSearchHistory(){if(history.state?.popitrySearch)history.replaceState({...history.state,query:$('searchInput').value},'','#search')}
-function restoreSearch(q,h={}){searchReturnState=h?.origin||searchReturnState||{view:'home'};$('searchInput').value=normalizedSearchQuery(q);showView('search');find($('searchInput').value.trim());if(!history.state?.popitrySearch)history.replaceState({popitrySearch:true,query:$('searchInput').value,origin:{view:'home'},internal:false},'','#search')}
+function restoreSearch(q,h={}){searchReturnState=h?.origin||searchReturnState||{view:'home'};$('searchInput').value=normalizedSearchQuery(q);showView('search');find($('searchInput').value.trim());showCatalogCoverage();if(!history.state?.popitrySearch)history.replaceState({popitrySearch:true,query:$('searchInput').value,origin:{view:'home'},internal:false},'','#search')}
 function runSmartSearch(q){
- closeSpotlight();if($('searchStatus').dataset.kind==='ok')$('searchStatus').hidden=true;const wasSearch=currentView==='search';const query=normalizedSearchQuery(q);
+ closeSpotlight();showCatalogCoverage();if($('searchStatus').dataset.kind==='ok')$('searchStatus').hidden=true;const wasSearch=currentView==='search';const query=normalizedSearchQuery(q);
  if(!wasSearch&&!restoringDiscovery){searchReturnState=discoverySnapshot();history.pushState({popitrySearch:true,query,origin:searchReturnState,internal:true},'','#search')}
  $('searchInput').value=query;showView('search');if(!wasSearch)setSearchMode('products');else find(query.trim());updateSearchHistory();$('searchInput').focus({preventScroll:true})
 }

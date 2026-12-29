@@ -559,3 +559,31 @@ test('Reel videos only use real safe video URL, reset muted before autoplay, and
  assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
  const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
 });
+
+test('Cursor catalogue traverses visible-empty pages and ends only on server completion; legacy fallback remains incomplete',async()=>{
+ const start=script.indexOf('async function fetchCatalogPages('),end=script.indexOf('function catalogNewestFirst(',start);
+ assert.ok(start>=0&&end>start,'cursor reader must exist');
+ const read=vm.runInNewContext(script.slice(start,end)+'\nfetchCatalogPages',{URLSearchParams,Date,Error});
+ const items=Array.from({length:225},(_,i)=>({id:'p'+String(i).padStart(3,'0')}));
+ const pages=[{pagination:'cursor-v1',limit:100,hasMore:true,nextCursor:'p099',data:items.slice(0,100)},{pagination:'cursor-v1',limit:100,hasMore:true,nextCursor:'p199',data:[]},{pagination:'cursor-v1',limit:100,hasMore:true,nextCursor:'p299',data:items.slice(100,200)},{pagination:'cursor-v1',limit:100,hasMore:false,nextCursor:null,data:items.slice(200)}];
+ const paths=[];let i=0;
+ const result=await read('products/public',async path=>{paths.push(path);return pages[i++]});
+ assert.equal(result.complete,true);assert.deepEqual(Array.from(result.rows,p=>p.id),items.map(p=>p.id));assert.equal(paths.length,4);assert.match(paths[1],/cursor=p099/);assert.match(paths[2],/cursor=p199/);
+ const cats=Array.from({length:301},(_,i)=>({id:'c'+i}));i=0;const categories=await read('categories/home',async()=>{const start=i++*100,rows=cats.slice(start,start+100),hasMore=start+100<cats.length;return {pagination:'cursor-v1',limit:100,data:rows,hasMore,nextCursor:hasMore?'c'+(start+99):null}});
+ assert.equal(categories.rows.length,301);assert.equal(categories.complete,true);
+ const legacy=await read('products/public',async()=>({data:[{id:'legacy'}],page:1,limit:100}));
+ assert.equal(legacy.complete,false);assert.equal(legacy.rows[0].id,'legacy');
+ const empty=await read('categories/home',async()=>({pagination:'cursor-v1',limit:100,data:[],hasMore:false,nextCursor:null}));
+ assert.equal(empty.complete,true);assert.equal(empty.rows.length,0);
+});
+test('Cursor catalogue refuses repeated cursor or duplicate row, malformed receipt and transport error without committing partial data',async()=>{
+ const start=script.indexOf('async function fetchCatalogPages('),end=script.indexOf('function catalogNewestFirst(',start);
+ assert.ok(start>=0&&end>start,'cursor reader must exist');
+ const read=vm.runInNewContext(script.slice(start,end)+'\nfetchCatalogPages',{URLSearchParams,Date,Error});
+ let n=0;const page=(cursor,data,more=true)=>({pagination:'cursor-v1',limit:100,data,hasMore:more,nextCursor:more?cursor:null});
+ await assert.rejects(read('products/public',async()=>page('repeat',[{id:'id'+n++}])),/imleci|Katalog/);
+ n=0;await assert.rejects(read('products/public',async()=>page('next'+n++,[{id:'same'}])),/tekrar|Katalog/);
+ await assert.rejects(read('categories/home',async()=>({pagination:'cursor-v1',limit:100,data:[],hasMore:true,nextCursor:null})),/imleci|Katalog/);
+ n=0;await assert.rejects(read('products/public',async()=>{if(n++)throw Error('network');return page('first',[{id:'a'}])}),/network/);
+ n=0;await assert.rejects(read('products/public',async()=>n++===0?page('first',[{id:'a'}]):{data:[{id:'b'}]}),/Katalog/);
+});

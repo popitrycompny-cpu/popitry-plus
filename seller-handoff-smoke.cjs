@@ -53,6 +53,8 @@ async function install(browser,{width=390,enabled=true,mode='approved',serverEna
     }
     if(key.endsWith('/redeem')){assert.equal(hdr.origin,SELLER);assert.deepEqual(body,{requestId:rid,code:ticket,verifier});if(redeemHeld)await redeemHeld;return reply(r,200,{success:true,token:'fixture-child-only',user:{id:'fixture-seller',role:'seller',sellerStatus:mode==='pending'?'pending':'approved'}},SELLER);}
    }
+   if(method==='GET'&&key.startsWith('products/public?cursorMode=1&'))return reply(r,200,{...publicData['products/public?limit=100&page=1'],pagination:'cursor-v1',limit:100,hasMore:false,nextCursor:null});
+   if(method==='GET'&&key.startsWith('categories/home?cursorMode=1&'))return reply(r,200,{...publicData['categories/home'],pagination:'cursor-v1',limit:100,hasMore:false,nextCursor:null});
    if(method==='GET'&&publicData[key])return reply(r,200,publicData[key]);
    if(key==='auth/login'&&method==='POST'){const body=request.postDataJSON();calls.push({key,method,body});assert.equal(body.scope,'customer');return reply(r,200,{success:true,token:'fixture-customer-only',user:{id:'fixture-customer',role:'customer',name:'Fixture customer'}});}
    if(method==='GET'&&['wishlist','cart','price-alerts','store-follows'].includes(key))return reply(r,200,{items:[]});
