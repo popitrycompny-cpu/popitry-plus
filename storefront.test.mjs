@@ -483,3 +483,18 @@ test('Guest profile and protected actions never force navigation or authenticati
 
 
 test('recent premium AI studio retains header, recommendation pane and optional guest sign-in without provider fabrication',()=>{const ai=html.slice(html.indexOf('id="view-ai"'),html.indexOf('id="view-search"'));assert.match(ai,/id="ai2" class="ai-premium"/);assert.match(ai,/<b id="ai2Title">Alışveriş asistanı<\/b>/);assert.match(ai,/id="aiChatLog"[^>]*><\/div><\/div>\s*<aside id="aiRecommendations"/);assert.match(ai,/hidden onclick="loginForChat\(aiOverlayContext\)"/);assert.match(script,/AI yanıtı için istersen giriş yap/);assert.match(script,/Katalogda ara · AI değil/);assert.match(script,/new URL\('\/api\/ai\/chat',location.origin\)/);});
+
+
+test('Reference product variant chips use only real available combinations',()=>{
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function detailVariantChoices'),script.indexOf('function renderDetailVariants'))+'\ndetailVariantChoices');
+ const p={price:100,variants:[{color:'Beyaz',size:'42',stock:2,price:120},{color:'Beyaz',size:'43',stock:0,price:120},{color:'Siyah',size:'43',stock:4,price:130}]};
+ const v=JSON.parse(JSON.stringify(fn(p,0)));assert.equal(v.groups[0].choices[1].index,2);assert.equal(v.groups[1].choices[1].available,false);assert.equal(v.groups[1].choices[0].active,true);
+ const changed=JSON.parse(JSON.stringify(fn(p,2)));assert.equal(changed.groups[1].choices[0].index,-1);assert.equal(changed.groups[1].choices[0].available,false);assert.equal(changed.groups[1].choices[1].active,true);
+ assert.equal(fn({variants:[]},0).groups.length,0);assert.match(script,/renderDetailVariants\(p\);updateDetailPrice\(p\);drawBar\(\)/);
+});
+test('Lower priced detail alternatives are in-stock catalogue records in the same category only',()=>{
+ const fn=vm.runInNewContext(script.slice(script.indexOf('function detailLowerAlternatives'),script.indexOf('function detailCatalogRow'))+'\ndetailLowerAlternatives');
+ const p={id:1,catId:'a',price:100};const results=fn(p,[{id:1,catId:'a',stock:1,price:80},{id:2,catId:'a',stock:1,price:90},{id:3,catId:'a',stock:1,price:70},{id:4,catId:'a',stock:0,price:20},{id:5,catId:'b',stock:9,price:10},{id:6,catId:'a',stock:1,price:100}]);
+ assert.deepEqual(Array.from(results,x=>x.id),[3,2]);assert.equal(fn({id:1,price:100},results).length,0);
+ assert.ok(html.includes('Bunlar benzer ürünlerdir; dış mağaza fiyat karşılaştırması değildir.'));assert.ok(html.includes('id="detSpinPreview" alt="" hidden'));assert.ok(html.includes('id="detArUnavailable"'));assert.ok(html.includes('id="detailPhotoActions"'));assert.ok(html.includes('detail-reference-layout'));
+});
