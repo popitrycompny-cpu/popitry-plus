@@ -473,10 +473,10 @@ test('Product summary uses bounded actual product highlights, filters empty non-
 });
 
 
-test('Guest profile is distinct from the full-screen authentication dialog and protected actions explicitly open it',()=>{
+test('Guest profile and protected actions never force navigation or authentication',()=>{
  assert.match(html,/<dialog id="accountAuthDialog"/);
  const account=script.slice(script.indexOf('function renderAccount(){'),script.indexOf("if(activeAccTab==='overview')",script.indexOf('function renderAccount(){')));
  assert.match(account,/id="guestLoginButton"/);assert.doesNotMatch(account,/box\.innerHTML=accountAuthMarkup\('login'\)/);
- assert.match(script,/function requireAuth[^\n]+showAuth\('login'\)/);
+ const guard=script.slice(script.indexOf('function requireAuth('),script.indexOf('async function task(',script.indexOf('function requireAuth(')));assert.match(guard,/explicit=false/);assert.match(guard,/showGuestAuthPrompt\(/);assert.doesNotMatch(guard,/showView\('profile'\)|aiClose\(|rxClose\(|closeQuickView\(/);assert.match(guard,/if\(token\)return true/);
  assert.match(script,/function closeAuth\(/);assert.match(script,/function showSellerAuth\(/);assert.match(script,/Oturum doğrulanamadı; yeniden giriş yapın/);
 });
