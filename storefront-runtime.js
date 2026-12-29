@@ -217,7 +217,7 @@ function bindDiscoveryHistory(){
 function showView(view){
  if(view!=='profile'&&bridgeAuthKind!==null)closeAuth();
  if(view!=='profile')resetSellerAuth();
- if(view!=='profile'&&location.hash==='#magazam')history.replaceState(null,'',location.pathname+location.search);
+ if(view!=='profile'&&['#magazam','#profile'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
  if(view!=='search'&&$('searchFilters')?.open)toggleSearchFilters(false);if(view!=='reels')pauseReelMedia();if(view!=='profile'&&window.PopitrySellerWorkspace)PopitrySellerWorkspace.suspend();
  const el=$('view-'+view);if(!el)return;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===el));currentView=view;document.body.classList.toggle('source-overlay',view==='ai'||view==='reels');$('ai2').classList.toggle('open',view==='ai');$('rx').classList.toggle('open',view==='reels');$('buybar').classList.toggle('on',view==='detail');if((view!=='detail'&&location.hash.startsWith('#product/'))||(view!=='store'&&location.hash.startsWith('#store/'))||(view!=='search'&&location.hash==='#search')||(view!=='reels'&&location.hash==='#sana-ozel'))history.replaceState(null,'',location.pathname+location.search);
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -588,6 +588,8 @@ function filterStoreProds(mode,button){
  if(mode==='sale')list=list.filter(p=>p.old>p.price);if(mode==='top')list.sort((a,b)=>b.rating-a.rating);const sort=$('storeSort')?.value;if(sort==='low')list.sort((a,b)=>a.price-b.price);if(sort==='high')list.sort((a,b)=>b.price-a.price);
  const grid=$('storeProducts');grid.innerHTML=list.map(p=>cardHTML(p)).join('')||empty('Ürün bulunamadı.');
 }
+// Account bookmarks never authorize a login. The Mağazam tab remains an explicit choice.
+function openAccountOverview(){if(!closeAuth())return;setAccTab('overview');go('profile');if(location.hash!=='#profile')history.replaceState(null,'','#profile')}
 function openSeller(){go('profile');setAccTab('seller')}
 function isFollowing(storeId){return state.follows.some(f=>f.storeId===storeId)}
 function updateFollowUI(){
@@ -810,7 +812,9 @@ function onSellerBridge(value){
   bridgeAuthKind=null;afterAuth=null;closeAuth(true);resetSellerAuth();toast(phase==='pending'?'Satıcı hesabınız onay bekliyor.':'Satıcı paneliniz açıldı.');return;
  }
  if(phase==='signed-out'){
-  if(currentView==='profile'&&window.PopitrySellerWorkspace?.mode()==='seller')showBridgeSellerAuth('login');
+  const visibleSeller=currentView==='profile'&&window.PopitrySellerWorkspace?.mode()==='seller';
+  window.PopitrySellerWorkspace?.leave();
+  if(visibleSeller)openAccountOverview();
   return;
  }
  if(bridgeAuthKind===null||!$('accountAuthDialog')?.open)return;
@@ -1257,7 +1261,7 @@ function readPreview(data){
 }
 if(preview){window.addEventListener('message',e=>{if(!previewOrigins.has(e.origin)||e.source!==window.parent)return;const patch=readPreview(e.data);if(!patch)return;previewPatch=patch;if(catalogAt){try{mapSettings(baseSettings);renderPublic();showView('home')}catch(err){toast(err.message)}}});for(const origin of previewOrigins)window.parent.postMessage({type:'popitry-preview-ready'},origin)}
 (async function boot(){
- try{const directLink=location.hash,directState=history.state;setupOriginalViews();await catalog(true,true);renderPublic();renderAccount();renderNotifs();showView('home');await firstPaint;$('nojs').remove();document.body.classList.remove('static');if(directLink==='#magazam')openSeller();const link=directLink.match(/^#product\/(.+)$/);if(link){let realId;try{realId=decodeURIComponent(link[1])}catch{realId=''}const p=productFromServer(realId);if(p)openDetail(p.id);else toast('Ürün satışta değil.')} if(directLink==='#search'){if(directState?.popitrySearch)history.replaceState(directState,'',directLink);restoreSearch(directState?.query||'',directState)}if(directLink==='#sana-ozel'){if(directState?.popitryReels)history.replaceState(directState,'',directLink);restoreReels(directState)}const storeLink=directLink.match(/^#store\/(.+)$/);if(storeLink){let ref;try{ref=decodeURIComponent(storeLink[1])}catch{}const i=state.stores.findIndex(s=>s.slug===ref||s.id===ref);if(i>=0)selectStore(i);else toast('Yayımlanmış mağaza bulunamadı.')} }
+ try{const directLink=location.hash,directState=history.state;setupOriginalViews();await catalog(true,true);renderPublic();renderAccount();renderNotifs();showView('home');await firstPaint;$('nojs').remove();document.body.classList.remove('static');if(['#magazam','#profile'].includes(directLink))openAccountOverview();const link=directLink.match(/^#product\/(.+)$/);if(link){let realId;try{realId=decodeURIComponent(link[1])}catch{realId=''}const p=productFromServer(realId);if(p)openDetail(p.id);else toast('Ürün satışta değil.')} if(directLink==='#search'){if(directState?.popitrySearch)history.replaceState(directState,'',directLink);restoreSearch(directState?.query||'',directState)}if(directLink==='#sana-ozel'){if(directState?.popitryReels)history.replaceState(directState,'',directLink);restoreReels(directState)}const storeLink=directLink.match(/^#store\/(.+)$/);if(storeLink){let ref;try{ref=decodeURIComponent(storeLink[1])}catch{}const i=state.stores.findIndex(s=>s.slug===ref||s.id===ref);if(i>=0)selectStore(i);else toast('Yayımlanmış mağaza bulunamadı.')} }
  catch(err){if(maintenanceNotice)return;await firstPaint;const loading=$('nojs');if(loading){loading.textContent=err.message||'Mağaza yüklenemedi.';const retry=document.createElement('button');retry.className='btn-primary';retry.textContent='Tekrar dene';retry.onclick=()=>location.reload();loading.append(retry)}}
 })();
 
@@ -1291,5 +1295,5 @@ function refreshPublishedHome(){
 }
 document.addEventListener('visibilitychange',refreshPublishedHome);
 window.addEventListener('focus',refreshPublishedHome);
-window.addEventListener('hashchange',()=>{if(location.hash==='#magazam'&&!document.body.classList.contains('static')&&currentView!=='reels')openSeller()});
+window.addEventListener('hashchange',()=>{if(['#magazam','#profile'].includes(location.hash)&&!document.body.classList.contains('static'))openAccountOverview()});
 if(!preview)setInterval(refreshPublishedHome,60000);
