@@ -959,6 +959,7 @@ body.pw-seller-auth-open.pw-seller-register-open #pw-seller-workspace .pw-full-s
  * storefront navbar (including after viewIn's animation-fill-mode:both).
  * Keep the source view animation elsewhere; this modal is viewport-relative. */
 #view-reels.active{animation:none!important;transform:none!important}
+body:has(#view-reels.active #rx.natural-reels.open) .bottom-dock-wrap{display:none!important}
 #view-reels.active #rx.natural-reels.open{inset:0!important;isolation:isolate;box-sizing:border-box}
 @media(max-width:900px){
  #rx.natural-reels .reels-topbar{top:calc(8px + env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px))}
