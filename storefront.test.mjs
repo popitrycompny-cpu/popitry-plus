@@ -317,8 +317,8 @@ test('Discovery navigation uses one actual Search page, native filter sheet and 
  assert.match(html,/<dialog id="searchFilters"/);assert.doesNotMatch(html,/id="spotModal"|id="spotInput"/);
 });
 test('Reel only accepts an explicit safe HTTPS supported video URL and actual save/share routes',()=>{
- const supported=vm.runInNewContext(script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});
- assert.equal(supported('https://media.example.invalid/actual.mp4'),'https://media.example.invalid/actual.mp4');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
+ const supported=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});
+ assert.equal(supported('https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111'),'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111');assert.equal(supported('https://media.example.invalid/actual.mp4'),'');assert.equal(supported('https://media.example.invalid/actual.jpg'),'');assert.equal(supported('https://example.invalid/watch?v=dummy'),'');assert.equal(supported('http://example.invalid/unsafe.mp4'),'');
  assert.match(script,/video=supportedReelVideo\(p.video\)/);assert.match(script,/action==='share'\)shareProduct\(id\)/);assert.match(script,/action==='save'\)toggleFav\(id\)/);assert.doesNotMatch(script,/reelLikeCount|fakeLikes|demoReel/);
 });
 
@@ -421,7 +421,7 @@ test('Product gallery uses real photo count, safe capability links and actual di
  assert.ok(html.includes('id="detGalleryDots"'));assert.ok(html.includes('id="detGalleryBadge"'));
  assert.match(css,/detail-gallery\[data-many="true"\]/);assert.match(css,/grid-template-areas:"thumbs photo actions"/);
  const excerpt=script.slice(script.indexOf('let galleryIndex=0;'),script.indexOf('let spinIndex=0,'));
- const fixture=new Function(excerpt+`
+ const fixture=new Function('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+excerpt+`
  return product=>{
   const nodes={};const gallery={dataset:{}};
   for(const id of ['detGalleryNav','detGalleryDots','detZoom','detVideo','detGalleryBadge','detImg','detailNoImage','detGalleryCount','detGalleryPrev','detGalleryNext'])nodes[id]={hidden:false,innerHTML:'',textContent:'',dataset:{},closest:()=>gallery,removeAttribute:k=>delete nodes[id][k]};
@@ -430,7 +430,7 @@ test('Product gallery uses real photo count, safe capability links and actual di
   selectGallery(20);return {initial,src:nodes.detImg.src,count:nodes.detGalleryCount.textContent};
  }; var $,P5,document,activeDetailId,escHTML;
  `)();
- const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://example.invalid/product-video.mp4'};
+ const product={images:['https://example.invalid/a.png','https://example.invalid/b.png'],title:'Fixture product',old:100,price:75,video:'https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111'};
  const r=fixture(product),no=fixture({images:[],title:'No media',old:100,price:100}),single=fixture({images:[product.images[0]],title:'Single photo',old:99,price:99});
  assert.deepEqual(r.initial,{many:'true',hiddenDots:false,hiddenThumbs:false,discount:'%25 indirim',video:product.video,src:product.images[0],hiddenZoom:false});
  assert.equal(r.src,product.images[1]);assert.equal(r.count,'2 / 2');
@@ -528,3 +528,34 @@ test('Guest favorites store only bounded public IDs on this device and never car
 
 
 test('Guest ordinary toggle does not invoke auth or server',async()=>{let auth=0,server=0;const context={token:'',preview:false,maintenanceNotice:null,state:{products:[{id:1,realId:'real-1'}],favorites:[],settings:{}},P5:id=>({id,realId:'real-1'}),requireAuth:()=>{auth++;return false},task:async f=>f(),request:()=>{server++;throw Error('no request')},changeGuestFavorite:()=>{context.state.favorites=[1];return {changed:true,remove:false,persistent:true}},renderPublic(){},document:{querySelectorAll:()=>[]},currentView:'home',toast(){}};const toggle=script.slice(script.indexOf('async function toggleFav('),script.indexOf('async function addToCart('));await vm.runInNewContext(toggle+'\ntoggleFav(1)',context);assert.equal(auth,0);assert.equal(server,0);assert.deepEqual(context.state.favorites,[1])});
+
+test('All real categories remain discoverable with cycle-safe hierarchy and distinct icons; ancestor counts include grandchildren exactly once',()=>{
+ const core=script.slice(script.indexOf('function categorySymbol('),script.indexOf('const THEME_BASELINE'))+script.slice(script.indexOf('function categoryParentMap('),script.indexOf('function searchFilterSelection('));
+ const f=vm.runInNewContext(core+'\n({categorySymbol,categoryTreeRows,recountCategories,categoryMatchesIn})');
+ const cats=[{id:'root',name:'Elektronik'},{id:'mid',name:'Ses',parentId:'root'},{id:'deep',name:'Kulaklık',parentId:'mid'},{id:'other',name:'Giyim'},{id:'orphan',name:'Kitap',parentId:'missing'},{id:'cycle-a',name:'A',parentId:'cycle-b'},{id:'cycle-b',name:'B',parentId:'cycle-a'}];
+ const rows=Array.from(f.categoryTreeRows(cats),r=>[r.c.id,r.depth,r.parent]);
+ assert.deepEqual(rows.slice(0,3),[['root',0,''],['mid',1,'Elektronik'],['deep',2,'Ses']]);
+ assert.equal(new Set(rows.map(r=>r[0])).size,cats.length);assert.ok(rows.some(r=>r[0]==='orphan'));assert.ok(rows.some(r=>r[0]==='cycle-b'));
+ const products=[{catId:'root',subId:'deep'},{catId:'deep'},{catId:'other'},{catId:'unknown'}];
+ f.recountCategories(cats,products);assert.deepEqual(cats.slice(0,5).map(c=>c.count),[2,2,2,1,0]);
+ assert.equal(f.categoryMatchesIn(products[0],cats[0],cats),true);assert.equal(f.categoryMatchesIn(products[1],cats[1],cats),true);assert.equal(f.categoryMatchesIn(products[2],cats[1],cats),false);
+ assert.match(f.categorySymbol({name:'Elektronik'}),/<svg/);assert.notEqual(f.categorySymbol({name:'Elektronik'}),f.categorySymbol({name:'Giyim'}));assert.notEqual(f.categorySymbol({name:'Evcil Hayvan'}),f.categorySymbol({name:'Ev'}));assert.match(f.categorySymbol({name:'__unknown__'}),/<svg/);
+ assert.match(script,/rankHomeCategories\(items,state.settings.homeHeader\?\.homeCategoryIds\)/);
+});
+
+test('Home discovery brand rail reads actual product brand fields without invented brands or price claims',()=>{
+ const f=vm.runInNewContext(script.slice(script.indexOf('function productBrand('),script.indexOf('function categoryParentMap('))+script.slice(script.indexOf('function catalogBrands('),script.indexOf('function openHomeBrand('))+'\n({productBrand,catalogBrands})');
+ const brands=Array.from(f.catalogBrands([{brand:'Real'},{attributes:{brand:'Real'}},{brand:'Other'},{brand:''},{attributes:{brand:{name:'Invalid'}}}]),x=>[x.name,x.count]);
+ assert.deepEqual(brands,[['Real',2],['Other',1]]);
+ assert.match(script,/header\.showCategories===false/);assert.match(script,/header\.showFeaturedProducts===false\?\[\]:catalogBrands/);
+ assert.match(script,/openHomeStores\(\)\{runSmartSearch\(''\);setSearchMode\('stores'\)\}/);
+ assert.match(script,/button\.onclick=\(\)=>openHomeBrand\(i\)/);
+});
+
+test('Reel videos only use real safe video URL, reset muted before autoplay, and provide honest photo fallback',()=>{
+ const scope=script.slice(script.indexOf('function updateActiveReelVideo('),script.indexOf('function handleReelsScroll('));assert.match(scope,/active\.muted=true;active\.play\(\)/);
+ assert.match(scope,/v\.pause\(\);v\.muted=true;delete v\.dataset\.activated/);
+ assert.match(script,/video:p\.videoVerified===true\?supportedReelVideo\(p\.videoUrl\):''/);assert.match(script,/const video=supportedReelVideo\(p\.video\)/);
+ assert.match(script,/frame\.querySelector\('\.reel-photo'\)\?'Ürün fotoğrafı':'Ürün görseli bulunamadı'/);
+ const check=vm.runInNewContext('const API="https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/";'+script.slice(script.indexOf('function safeHttpsUrl('),script.indexOf('function contrastInk('))+script.slice(script.indexOf('function supportedReelVideo('),script.indexOf('function reelProducts('))+'\nsupportedReelVideo',{URL});const good='https://xakkmdhjsfajsgqbeqdt.supabase.co/functions/v1/popitry-commerce-api/api/media/product-videos/11111111-1111-4111-8111-111111111111';assert.equal(check(good),good);assert.equal(check(good+'?token=secret'),'');assert.equal(check('https://example.com/video.mp4'),'');assert.match(html,/id="rxAudioBtn"[^>]+hidden/);
+});

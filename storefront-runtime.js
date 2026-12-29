@@ -64,12 +64,41 @@ function verifiedArMedia(raw){
  if(raw?.kind!=='usdz-native-ar'||raw.verified!==true)return null;const url=safeHttpsUrl(raw.url);
  if(!url||!/\.usdz$/i.test(new URL(url).pathname))return null;return {url};
 }
-function mapProduct(p){const id=uiId(String(p.id)),price=Number(p.salePrice??p.price),old=Number(p.price);return {id,realId:String(p.id),title:String(p.name||''),brand:String(typeof p.brand==='string'?p.brand:typeof p.brand?.name==='string'?p.brand.name:typeof p.attributes?.brand==='string'?p.attributes.brand:''),cat:String(p.category?.name||''),catId:p.category?.id,subId:p.subCategory?.id,sub:String(p.subCategory?.name||''),store:String(p.store?.name||''),storeId:p.store?.id||p.store_id,price,old,reviewCount:Number(p.reviewCount||0),rating:Number(p.reviewAverage||0),img:safeImage(p.image||p.imageUrl),images:[...new Set([p.image||p.imageUrl,...(Array.isArray(p.images)?p.images:[])].map(x=>safeHttpsUrl(typeof x==='string'?x:x?.url)).filter(Boolean))],video:safeHttpsUrl(p.videoUrl),spin360:verifiedSpinMedia(p.media360),arModel:verifiedArMedia(p.arModel),badge:price<old?'sale':'',badgeText:price<old?'-%'+Math.round((old-price)/old*100):'',stock:Number(p.stock?.available||0),variants:Array.isArray(p.variants)?p.variants:[],attributes:p.attributes||{},specs:Array.isArray(p.specs)?p.specs:[],description:String(p.description||''),tags:Array.isArray(p.tags)?p.tags:[],sku:String(p.sku||'')}}
-function mappedCategory(c){return {id:String(c.id),key:uiId('category:'+c.id),name:String(c.name||''),slug:String(c.slug||''),parentId:c.parentId||c.parent||null,img:safeImage(c.image||c.imageUrl),count:0}}
-function categoryMatches(p,c){return c&&(p.catId===c.id||p.subId===c.id||state.categories.some(x=>x.parentId===c.id&&(p.catId===x.id||p.subId===x.id)))}
+function mapProduct(p){const id=uiId(String(p.id)),price=Number(p.salePrice??p.price),old=Number(p.price);return {id,realId:String(p.id),title:String(p.name||''),brand:String(typeof p.brand==='string'?p.brand:typeof p.brand?.name==='string'?p.brand.name:typeof p.attributes?.brand==='string'?p.attributes.brand:''),cat:String(p.category?.name||''),catId:p.category?.id,subId:p.subCategory?.id,sub:String(p.subCategory?.name||''),store:String(p.store?.name||''),storeId:p.store?.id||p.store_id,price,old,reviewCount:Number(p.reviewCount||0),rating:Number(p.reviewAverage||0),img:safeImage(p.image||p.imageUrl),images:[...new Set([p.image||p.imageUrl,...(Array.isArray(p.images)?p.images:[])].map(x=>safeHttpsUrl(typeof x==='string'?x:x?.url)).filter(Boolean))],video:p.videoVerified===true?supportedReelVideo(p.videoUrl):'',spin360:verifiedSpinMedia(p.media360),arModel:verifiedArMedia(p.arModel),badge:price<old?'sale':'',badgeText:price<old?'-%'+Math.round((old-price)/old*100):'',stock:Number(p.stock?.available||0),variants:Array.isArray(p.variants)?p.variants:[],attributes:p.attributes||{},specs:Array.isArray(p.specs)?p.specs:[],description:String(p.description||''),tags:Array.isArray(p.tags)?p.tags:[],sku:String(p.sku||'')}}
+function mappedCategory(c){const id=String(c.id),parent=c.parentId??c.parent?.id??c.parent_id??c.parent;return {id,key:uiId('category:'+id),name:String(c.name||'').trim(),slug:String(c.slug||''),parentId:typeof parent==='string'||typeof parent==='number'?String(parent):null,img:safeImage(c.image||c.imageUrl),count:0}}
+function categoryMatches(p,c){return categoryMatchesIn(p,c,state.categories)}
 function relevantCategory(p,c){return categoryMatches(p,c)}
 function categoryImg(c){return c.img||state.products.find(p=>categoryMatches(p,c)&&p.img)?.img||''}
-function categoryImage(c){const src=c.key?categoryImg(c):c.img;const initials=String(c.name||"").split(/\s+/).filter(x=>x!=="&").slice(0,2).map(x=>x.slice(0,1).toLocaleUpperCase("tr")).join("");return src?'<img src="'+src+'" alt="">':'<div class="category-placeholder" aria-hidden="true">'+escHTML(initials||"P")+'</div>'}
+function categorySymbol(c){
+ const title=String(c?.name||'')+' '+String(c?.slug||'');const key=title.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+ const icons=[
+  [/elektr|teknoloji|bilgisayar|telefon|ses|kulaklik/, '<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M3 20h18M9 20v-3m6 3v-3"/>'],
+  [/moda|giyim|kiyafet|ayakkabi|tekstil/, '<path d="m9 4-5 3-2 5 5 2v6h10v-6l5-2-2-5-5-3c-1 2-5 2-6 0Z"/>'],
+  [/kozmetik|bakim|guzellik|parfum/, '<rect x="7" y="10" width="10" height="11" rx="3"/><path d="M10 10V6h4v4M9 6h6M12 2v4"/>'],
+  [/(?:^|\s)ev(?:\s|$)|mobilya|mutfak|yasam/, '<path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-7h6v7"/>'],
+  [/spor|outdoor|fitness/, '<path d="M4 9v6m3-8v10m10-10v10m3-8v6M7 12h10"/>'],
+  [/kitap|kirtasiye|egitim/, '<path d="M12 5C8 3 5 3 3 5v14c3-2 6-2 9 0 3-2 6-2 9 0V5c-2-2-5-2-9 0Zm0 0v14"/>'],
+  [/cocuk|bebek|oyuncak/, '<circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01M8 15c2 2 6 2 8 0M10 4V2h4"/>'],
+  [/gida|market|yiyecek|icecek/, '<path d="M3 10h18l-2 10H5L3 10Zm4 0 3-7m7 7-3-7M9 13v4m6-4v4"/>'],
+  [/otomotiv|arac|motosiklet/, '<path d="m5 8 2-4h10l2 4M4 8h16l1 4v5H3v-5l1-4Zm2 9v3m12-3v3M6 13h2m8 0h2"/>'],
+  [/evcil|hayvan|pet/, '<path d="M7 18c0-2 2-5 5-5s5 3 5 5c0 2-2 3-5 3s-5-1-5-3Z"/><circle cx="5" cy="9" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="19" cy="9" r="2"/>']
+ ];const path=icons.find(([pattern])=>pattern.test(key))?.[1]||'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>';
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+}
+function categoryImage(c){const src=c.key?categoryImg(c):c.img;return src?'<img src="'+src+'" alt="">':'<div class="category-placeholder category-symbol" aria-hidden="true">'+categorySymbol(c)+'</div>'}
+function categoryTreeRows(categories){
+ const index=categoryParentMap(categories),children=new Map(),rows=[],visited=new Set();
+ for(const c of index.values()){const parent=c.parentId&&index.has(String(c.parentId))&&String(c.parentId)!==c.id?String(c.parentId):null;if(!children.has(parent))children.set(parent,[]);children.get(parent).push(c)}
+ const visit=(c,depth,parent)=>{if(visited.has(c.id))return;visited.add(c.id);rows.push({c,depth,parent});for(const child of children.get(c.id)||[])visit(child,depth+1,c.name)};
+ for(const root of children.get(null)||[])visit(root,0,'');
+ // Cyclic or orphaned real records remain discoverable without inventing a parent.
+ for(const c of index.values())if(!visited.has(c.id))visit(c,0,'');
+ return rows;
+}
+function recountCategories(categories,products){
+ const index=categoryParentMap(categories);for(const c of categories)c.count=0;
+ for(const p of products){const ids=new Set([...categoryAncestorIds(p.catId,index),...categoryAncestorIds(p.subId,index)]);for(const id of ids){const c=index.get(id);if(c)c.count++}}
+}
 const THEME_BASELINE={primaryColor:'#0066cc',secondaryColor:'#6b7280',accentColor:'#f59e0b',fontFamily:'Poppins',cardRadius:24,buttonRadius:12};
 function safeHttpsUrl(value){
  if(typeof value!=='string'||value.length>2000)return '';
@@ -192,7 +221,7 @@ async function catalog(force=false,opening=false){
  while(all.length===page*100&&page<100){page++;const more=validArray(await request('products/public?limit=100&page='+page));const known=new Set(all.map(p=>p.id));const fresh=more.filter(p=>!known.has(p.id));all.push(...fresh);if(fresh.length<100)break}
  state.products=all.filter(p=>p.id&&p.name&&Number.isFinite(Number(p.salePrice??p.price))&&Number(p.salePrice??p.price)>=0).map(mapProduct);
  refreshGuestFavorites();
- state.categories=validArray(cats).map(mappedCategory);state.categories.forEach(c=>c.count=state.products.filter(p=>categoryMatches(p,c)).length);
+ state.categories=[...new Map(validArray(cats).filter(c=>c&&c.id!=null&&String(c.id).trim()&&typeof c.name==='string'&&c.name.trim()).map(mappedCategory).map(c=>[c.id,c])).values()];recountCategories(state.categories,state.products);
  state.stores=validArray(stores);state.banners=validArray(banners);
  state.trending=trending?.source==='recent_paid_deliveries'&&Array.isArray(trending.data)?trending.data.map(p=>p.id):[];
  state.recommendations=recommendations;
@@ -368,11 +397,11 @@ function setRevStar(n, btn) { revStar = n; document.querySelectorAll("#revStars 
 }
 function clearRecent() { PopitryDB.data.recent = []; renderRecent(); }function selectCat(key){const c=state.categories.find(x=>x.key===Number(key));activeCat=c?c.id:'Tümü';$('catViewTitle').textContent=c?.name||'Tüm Ürünler';renderCategories()}
 function renderCategories(){
- const items=[...state.categories].sort((a,b)=>(a.parentId?1:0)-(b.parentId?1:0));
+ const items=state.categories;const tree=categoryTreeRows(items);
  const homeItems=rankHomeCategories(items,state.settings.homeHeader?.homeCategoryIds);
- $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}</div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
- const all=[{key:0,name:'Tümü',id:'Tümü'},...items];
- $('catSidebar').innerHTML=all.map(c=>`<button class="ct ${c.id===activeCat?'on':''}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})">${categoryImage(c)}<span class="cat-side-label">${escHTML(c.name)}</span></button>`).join('');
+ $('homeCats').innerHTML=homeItems.map(c=>`<div class="cat-card" role="button" tabindex="0" onclick="selectCat(${c.key});go('categories')" onkeydown="if(event.key==='Enter'){selectCat(${c.key});go('categories')}"><div class="cat-thumb">${categoryImage(c)}<span class="cat-icon-badge">${categorySymbol(c)}</span></div><div><div class="cat-name">${escHTML(c.name)}</div><div class="cat-count">${c.count||''}</div></div></div>`).join('');
+ const all=[{c:{key:0,name:'Tümü',id:'Tümü',count:state.products.length},depth:0,parent:''},...tree];
+ $('catSidebar').innerHTML=all.map(({c,depth,parent})=>`<button type="button" class="ct category-tree-tile ${c.id===activeCat?'on':''}" data-category-key="${c.key}" data-depth="${depth}" aria-pressed="${c.id===activeCat}" onclick="selectCat(${c.key})"><i class="cat-tree-icon">${categorySymbol(c)}</i><div class="cat-tree-copy"><strong>${escHTML(c.name)}</strong>${parent?'<small class="cat-parent-label">'+escHTML(parent)+'</small>':''}<small>${c.count} ürün</small></div></button>`).join('');renderHomeDiscovery();
  renderCatProducts();
 }
 function renderCatProducts(){
@@ -383,6 +412,23 @@ function renderCatProducts(){
  if(mode==='high')list=[...list].sort((a,b)=>b.price-a.price);
  if(mode==='discount')list=[...list].sort((a,b)=>(b.old-b.price)/(b.old||1)-(a.old-a.price)/(a.old||1));
  $('catProducts').innerHTML=list.map(p=>cardHTML(p)).join('')||empty('Bu filtrede ürün bulunamadı.');
+}
+let homeDiscoveryBrands=[];
+function catalogBrands(products){
+ const counts=new Map();for(const p of products){const name=productBrand(p);if(name)counts.set(name,(counts.get(name)||0)+1)}
+ return [...counts.entries()].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'tr'));
+}
+function openHomeBrand(index){const brand=homeDiscoveryBrands[index];if(!brand)return;runSmartSearch('');setSearchMode('products');clearSearchFilters();$('searchBrand').value=brand.name;applySearchFilters()}
+function openHomeStores(){runSmartSearch('');setSearchMode('stores')}
+function renderHomeDiscovery(){
+ const host=$('homeDiscovery'),header=state.settings.homeHeader||{};if(!host)return;
+ homeDiscoveryBrands=header.showFeaturedProducts===false?[]:catalogBrands(state.products).slice(0,6);
+ const links=[state.categories.length?{action:()=>{selectCat(0);go('categories')},title:"Kategoriler",sub:state.categories.length+' kategori',icon:categorySymbol({})}:null,state.stores.length?{action:openHomeStores,title:"Mağazalar",sub:state.stores.length+' yayımdaki mağaza',icon:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 9 2-5h14l2 5v3a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V9Zm2 6v5h14v-5M9 20v-5h6v5"/></svg>'}:null,state.products.length?{action:()=>go('reels'),title:"Sana Özel",sub:"Katalogdan keşfet",icon:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg>'}:null].filter(Boolean);
+ host.hidden=header.showCategories===false||(!links.length&&!homeDiscoveryBrands.length);host.replaceChildren();if(host.hidden)return;
+ host.innerHTML='<div class="home-discovery-head"><div><h2>Popitry’de keşfet</h2><p>Katalogda kendi yolunu bul</p></div><span class="home-discovery-brand" aria-hidden="true">popitry<span>+</span></span></div><div class="home-discovery-links"></div>';
+ const linkHost=host.querySelector('.home-discovery-links');
+ for(const link of links){const button=document.createElement('button');button.type='button';button.className='home-discovery-link';button.innerHTML='<i>'+link.icon+'</i><div><strong>'+escHTML(link.title)+'</strong><small>'+escHTML(link.sub)+'</small></div><span aria-hidden="true">›</span>';button.onclick=link.action;linkHost.append(button)}
+ if(homeDiscoveryBrands.length){const brands=document.createElement('div');brands.className='home-discovery-brands';brands.innerHTML='<div class="home-brand-head"><h3>Markaları keşfet</h3><small>Gerçek katalogdan</small></div><div class="home-brand-list"></div>';for(const [i,brand] of homeDiscoveryBrands.entries()){const button=document.createElement('button');button.type='button';button.className='home-brand-tile';button.innerHTML='<strong>'+escHTML(brand.name)+'</strong><small>'+brand.count+' ürün</small>';button.onclick=()=>openHomeBrand(i);brands.querySelector('.home-brand-list').append(button)}host.append(brands)}
 }
 function setHomeMood(mood,button){homeMood=mood;document.querySelectorAll('#homeMoodPills .chip').forEach(b=>b.classList.toggle('active',b===button));renderHomeProducts()}
 function renderHomeProducts(){
@@ -529,9 +575,12 @@ function matchingProducts(q){
  const {max,query,invalidBudget}=parseCatalogBudget(norm(q));
  if(invalidBudget)return [];
  const words=catalogTokens([query]);
- return state.products.filter(p=>p.price<=max&&words.every(w=>norm([p.title,p.cat,p.sub,p.store,p.sku,p.attributes?.brand,...p.tags].join(' ')).includes(w)));
+ return state.products.filter(p=>p.price<=max&&words.every(w=>norm([p.title,p.cat,p.sub,p.store,p.sku,productBrand(p),...p.tags].join(' ')).includes(w)));
 }
-function productBrand(p){return typeof p?.attributes?.brand==='string'?p.attributes.brand.trim().slice(0,100):''}
+function productBrand(p){const brand=typeof p?.brand==='string'&&p.brand.trim()?p.brand:p?.attributes?.brand;return typeof brand==='string'?brand.trim().slice(0,100):''}
+function categoryParentMap(categories){return new Map(categories.filter(c=>c&&c.id!=null&&String(c.id)!=='').map(c=>[String(c.id),c]))}
+function categoryAncestorIds(id,index){const ids=[],seen=new Set();let next=id==null?'':String(id);while(next&&index.has(next)&&!seen.has(next)){seen.add(next);ids.push(next);const p=index.get(next).parentId;next=p==null?'':String(p)}return ids}
+function categoryMatchesIn(p,c,categories){if(!p||!c)return false;const index=categoryParentMap(categories),id=String(c.id);return [p.catId,p.subId].some(key=>key!=null&&(String(key)===id||categoryAncestorIds(key,index).includes(id)))}
 function searchFilterSelection(){
  const get=k=>$(k)?.value||'';
  return {category:get('searchCategory'),brand:get('searchBrand'),store:get('searchStore'),min:get('searchMin'),max:get('searchMax'),stock:!!$('searchInStock')?.checked,sale:!!$('searchSale')?.checked,sort:get('searchSort')};
@@ -540,13 +589,13 @@ function filterSearchProducts(products,filters,categories){
  const min=filters.min===''?0:Number(filters.min),max=filters.max===''?Infinity:Number(filters.max);
  if(!Number.isFinite(min)||min<0||Number.isNaN(max)||max<0||min>max)return {items:[],invalid:true};
  const category=categories.find(c=>c.id===filters.category);
- let items=products.filter(p=>Number.isFinite(p.price)&&p.price>=min&&p.price<=max&&(!filters.category||category&&(p.catId===category.id||p.subId===category.id||categories.some(c=>c.parentId===category.id&&(p.catId===c.id||p.subId===c.id))))&&(!filters.brand||productBrand(p)===filters.brand)&&(!filters.store||p.storeId===filters.store)&&(!filters.stock||p.stock>0)&&(!filters.sale||p.old>p.price));
+ let items=products.filter(p=>Number.isFinite(p.price)&&p.price>=min&&p.price<=max&&(!filters.category||category&&categoryMatchesIn(p,category,categories))&&(!filters.brand||productBrand(p)===filters.brand)&&(!filters.store||p.storeId===filters.store)&&(!filters.stock||p.stock>0)&&(!filters.sale||p.old>p.price));
  if(filters.sort==='low')items.sort((a,b)=>a.price-b.price);if(filters.sort==='high')items.sort((a,b)=>b.price-a.price);if(filters.sort==='rating')items.sort((a,b)=>(b.reviewCount>0?b.rating:-1)-(a.reviewCount>0?a.rating:-1)||b.reviewCount-a.reviewCount);if(filters.sort==='name')items.sort((a,b)=>a.title.localeCompare(b.title,'tr'));
  return {items,invalid:false};
 }
 function refreshSearchOptions(){
  const opts=(id,items,placeholder)=>{const el=$(id),value=el.value;el.replaceChildren(new Option(placeholder,''),...items.map(([key,label])=>new Option(label,key)));if(items.some(([key])=>key===value))el.value=value};
- opts('searchCategory',state.categories.filter(c=>c.count>0).map(c=>[c.id,c.name]),'Tüm kategoriler');
+ opts('searchCategory',categoryTreeRows(state.categories).map(({c,depth})=>[c.id,(depth?'› '.repeat(Math.min(depth,5)):'')+c.name]),'Tüm kategoriler');
  opts('searchBrand',[...new Set(state.products.map(productBrand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr')).map(x=>[x,x]),'Tüm markalar');
  opts('searchStore',state.stores.filter(st=>state.products.some(p=>p.storeId===st.id)).map(st=>[st.id,st.name]),'Tüm mağazalar');
 }
@@ -1052,7 +1101,7 @@ let feed,ai2,log,bar,reelTab='you',activeReelIdx=0,aiSelection=[];
 function ranked(){const w={};for(const [id,n] of Object.entries(state.views)){const p=P5(id);if(p)w[p.cat]=(w[p.cat]||0)+n}for(const id of state.favorites){const p=P5(id);if(p)w[p.cat]=(w[p.cat]||0)+3}for(const row of state.cart){const p=P5(row.productUi);if(p)w[p.cat]=(w[p.cat]||0)+2}return [...state.products].filter(p=>p.stock>0).sort((a,b)=>(w[b.cat]||0)-(w[a.cat]||0)||Number(state.favorites.includes(b.id))-Number(state.favorites.includes(a.id)))}
 const SOURCE_RX_ICONS={save:'<path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0112 7a4.500 4.500 0 018 2.500C20 15.300 12 20 12 20z"/>',comments:'<path d="M4 5h16v11H9l-5 4z"/>',share:'<path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/>',detail:'<path d="M7 17L17 7M9 7h8v8"/>'};
 let reelFramePending=false,reelWheelAt=0,reelWheelDelta=0,reelUserPaused=false,reelCommentFocus=null;
-function supportedReelVideo(url){const valid=safeHttpsUrl(url);if(!valid)return '';return /\.(mp4|webm|m4v)$/i.test(new URL(valid).pathname)?valid:''}
+function supportedReelVideo(url){const valid=safeHttpsUrl(url);if(!valid)return '';const base=new URL('media/product-videos/',API).href;return valid.startsWith(base)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valid.slice(base.length))?valid:''}
 function reelProducts(){let products=reelTab==='trending'?state.trending.map(id=>productFromServer(String(id))).filter(p=>p?.stock>0):ranked();if(reelTab==='sale')products=products.filter(p=>p.old>p.price);return products}
 function reelReasonText(){return reelTab==='trending'?'Doğrulanmış tamamlanan satışlardan':reelTab==='sale'?'İndirimdeki gerçek katalog ürünleri':Object.keys(state.views).length||state.favorites.length||state.cart.length?'İncelediğin ve kaydettiğin ürünlere göre':'Gerçek katalogdan yeni keşifler'}
 function rxOpen(reset=false){
@@ -1060,16 +1109,17 @@ function rxOpen(reset=false){
  const button=(p,a,label,on=false)=>`<button type="button" class="natural-reel-action ${on?'on':''}" data-a="${a}" aria-label="${label}" ${a==='save'?'aria-pressed="'+on+'"':''} onclick="reelAction(${p.id},'${a}')"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${SOURCE_RX_ICONS[a]}</svg></span><small>${label}</small></button>`;
  feed.innerHTML=items.map((p,i)=>{
   const video=supportedReelVideo(p.video),image=p.images?.[0]||safeHttpsUrl(p.img),store=state.stores.find(x=>x.id===p.storeId);
-  return `<section class="sl reel-slide" data-id="${p.id}" data-idx="${i}" aria-label="${escHTML(p.title)}"><article class="reel-stage"><div class="reel-visual-frame">${image?`<img class="reel-ambient" src="${escHTML(image)}" alt="" loading="${i===0?'eager':'lazy'}"><img class="reel-photo" src="${escHTML(image)}" alt="${escHTML(p.title)}" loading="${i===0?'eager':'lazy'}">`:'<div class="reel-no-media">Ürün görseli bulunamadı.</div>'}${video?`<video class="reel-video" data-src="${escHTML(video)}" ${image?'poster="'+escHTML(image)+'"':''} playsinline muted controls preload="none" hidden></video>`:''}<span class="reel-media-label">${video?'Ürün videosu':'Ürün fotoğrafı'}</span></div>
+  return `<section class="sl reel-slide" data-id="${p.id}" data-idx="${i}" aria-label="${escHTML(p.title)}"><article class="reel-stage"><div class="reel-visual-frame">${image?`<img class="reel-ambient" src="${escHTML(image)}" alt="" loading="${i===0?'eager':'lazy'}"><img class="reel-photo" src="${escHTML(image)}" alt="${escHTML(p.title)}" loading="${i===0?'eager':'lazy'}">`:'<div class="reel-no-media">Ürün görseli bulunamadı.</div>'}${video?`<video class="reel-video" data-src="${escHTML(video)}" ${image?'poster="'+escHTML(image)+'"':''} playsinline muted controls preload="none" hidden></video>`:''}<span class="reel-media-label">${video?'Ürün videosu':image?'Ürün fotoğrafı':'Ürün görseli bulunamadı'}</span></div>
   <div class="reel-action-rail">${button(p,'save','Kaydet',state.favorites.includes(p.id))}${button(p,'comments','Yorumlar')}${button(p,'share','Paylaş')}${button(p,'detail','İncele')}</div>
   <div class="reel-info"><div class="reel-merchant">${store?`<button type="button" class="reel-store-chip" onclick="openProductStore(${p.id})"><span class="reel-store-avatar">${store.logo&&safeHttpsUrl(store.logo)?`<img src="${escHTML(safeHttpsUrl(store.logo))}" alt="">`:escHTML((p.store||'P').slice(0,1))}</span><span>${escHTML(p.store||store.name)}</span><span aria-hidden="true">›</span></button>`:`<span class="reel-store-text">${escHTML(p.store||'Mağaza')}</span>`}<span class="reel-stock">${p.stock>0?'Stokta':'Stokta yok'}</span></div><h2>${escHTML(p.title)}</h2><p class="reel-description">${escHTML((p.description||p.cat||'').slice(0,200))}</p><div class="reel-purchase-row"><div class="reel-price">${fmt(p.price)}${p.old>p.price?`<del>${fmt(p.old)}</del>`:''}</div><button type="button" class="reel-buy" data-a="buy" onclick="addToCart(${p.id},this)">Sepete Ekle</button></div><button type="button" class="reel-more" onclick="openDetail(${p.id})">Ürünü incele →</button></div></article></section>`;
  }).join('')||`<div class="reel-empty"><span>✦</span><h2>${reelTab==='trending'?'Henüz doğrulanmış popüler ürün yok.':'Bu akışta stokta ürün bulunamadı.'}</h2><button type="button" class="btn-primary" onclick="setPersonalTab('you')">Kataloğa dön</button></div>`;
  const idx=reset?0:items.findIndex(p=>String(p.id)===prior);activeReelIdx=Math.max(0,idx);feed.scrollTop=activeReelIdx*feed.clientHeight;reelUserPaused=false;handleReelsScroll();
- for(const v of feed.querySelectorAll('video'))v.addEventListener('error',()=>{v.hidden=true;v.removeAttribute('src');v.closest('.reel-visual-frame').querySelector('.reel-media-label').textContent='Ürün fotoğrafı';v.dataset.failed='true';if(v.closest('.reel-slide').getAttribute('aria-current')==='true')$('rxMotionBtn').hidden=true});
+ for(const v of feed.querySelectorAll('video')){v.addEventListener('error',()=>{v.dataset.failed='true';v.pause();v.hidden=true;v.removeAttribute('src');const frame=v.closest('.reel-visual-frame');frame.querySelector('.reel-media-label').textContent=frame.querySelector('.reel-photo')?'Ürün fotoğrafı':'Ürün görseli bulunamadı';if(v.closest('.reel-slide').getAttribute('aria-current')==='true')syncReelMediaButtons(null)},{once:true});for(const event of ['play','pause','volumechange','ended'])v.addEventListener(event,()=>{if(currentView==='reels'&&v.closest('.reel-slide')?.getAttribute('aria-current')==='true'&&v.dataset.failed!=='true')syncReelMediaButtons(v)})}
 }
 function reelAction(id,action){const p=P5(id);if(!p)return;if(action==='detail')openDetail(id);else if(action==='comments')openSourceComments(id);else if(action==='share')shareProduct(id);else if(action==='save')toggleFav(id).then(()=>{for(const b of feed.querySelectorAll('[data-id="'+id+'"] button[data-a="save"]')){const saved=state.favorites.includes(id);b.classList.toggle('on',saved);b.setAttribute('aria-pressed',String(saved))}})}
-function pauseReelMedia(){if(!feed)return;for(const video of feed.querySelectorAll('video'))video.pause()}
-function updateActiveReelVideo(slide){const active=slide?.querySelector('video[data-src]:not([data-failed=true])');for(const v of feed.querySelectorAll('video'))if(v!==active){v.pause();delete v.dataset.activated}$('rxMotionBtn').hidden=!active;if(!active)return;if(!active.src)active.src=active.dataset.src;active.hidden=false;const auto=!reelUserPaused&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&currentView==='reels';if(auto&&active.paused&&active.dataset.activated!=='true'){active.dataset.activated='true';active.play().catch(()=>{})}$('rxMotionBtn').textContent=active.paused?'▶':'⏸';$('rxMotionBtn').setAttribute('aria-pressed',String(!active.paused))}
+function syncReelMediaButtons(video){const motion=$('rxMotionBtn'),audio=$('rxAudioBtn');if(motion){motion.hidden=!video;if(video){motion.textContent=video.paused?'▶':'⏸';motion.setAttribute('aria-pressed',String(!video.paused))}}if(audio){audio.hidden=!video;if(video){audio.textContent=video.muted?'🔇':'🔊';audio.setAttribute('aria-label',video.muted?'Sesi aç':'Sesi kapat');audio.setAttribute('aria-pressed',String(!video.muted))}}}
+function pauseReelMedia(){if(feed)for(const video of feed.querySelectorAll('video')){video.pause();video.muted=true;delete video.dataset.activated}syncReelMediaButtons(null)}
+function updateActiveReelVideo(slide){const active=slide?.querySelector('video[data-src]:not([data-failed=true])');for(const v of feed.querySelectorAll('video'))if(v!==active){v.pause();v.muted=true;delete v.dataset.activated}syncReelMediaButtons(active);if(!active)return;if(!active.hasAttribute('src')){active.defaultMuted=true;active.muted=true;active.src=active.dataset.src}active.hidden=false;const auto=!reelUserPaused&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&currentView==='reels';if(auto&&active.paused&&active.dataset.activated!=='true'){active.dataset.activated='true';active.muted=true;active.play().catch(()=>{if(active.closest('.reel-slide')?.getAttribute('aria-current')==='true')syncReelMediaButtons(active)})}syncReelMediaButtons(active)}
 function handleReelsScroll(){if(!feed||!feed.clientHeight)return;const slides=[...feed.querySelectorAll('.reel-slide')],previous=activeReelIdx;activeReelIdx=Math.min(Math.max(0,slides.length-1),Math.round(feed.scrollTop/feed.clientHeight));if(previous!==activeReelIdx)reelUserPaused=false;slides.forEach((slide,i)=>slide.setAttribute('aria-current',String(i===activeReelIdx)));$('personalCount').textContent=slides.length?(activeReelIdx+1)+'/'+slides.length:'0';if(currentView==='reels')updateActiveReelVideo(slides[activeReelIdx])}
 function scrollReelBy(dir){if(!feed)return;const total=feed.querySelectorAll('.reel-slide').length;if(!total)return;const index=Math.max(0,Math.min(total-1,Math.round(feed.scrollTop/feed.clientHeight)+dir));feed.scrollTo({top:index*feed.clientHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
 function rxClose(){closeSourceComments();pauseReelMedia();$('rx').classList.remove('open')}
@@ -1078,7 +1128,8 @@ function restoreReels(h={}){reelsReturnState=h?.origin||reelsReturnState||{view:
 function closeReelsView(){const h=history.state||{};if(h.popitryReels&&h.internal){history.back();return}const snapshot=reelsReturnState||{view:'home'};reelsReturnState=null;restoreDiscoveryView(snapshot)}
 function syncReelTabs(){document.querySelectorAll('[data-personal-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.personalTab===reelTab);b.setAttribute('aria-pressed',String(b.dataset.personalTab===reelTab))})}
 function setPersonalTab(tab){if(!['you','sale','trending'].includes(tab))return;reelTab=tab;syncReelTabs();if(history.state?.popitryReels)history.replaceState({...history.state,tab,scroll:0},'','#sana-ozel');feed.scrollTop=0;rxOpen(true)}
-function toggleSourceMotion(){const v=feed.querySelector('.reel-slide[aria-current=true] video:not([data-failed=true])');if(!v)return;if(v.paused){reelUserPaused=false;v.play().catch(()=>{})}else{reelUserPaused=true;v.pause()}$('rxMotionBtn').textContent=v.paused?'▶':'⏸';$('rxMotionBtn').setAttribute('aria-pressed',String(!v.paused))}
+function toggleSourceMotion(){const v=feed.querySelector('.reel-slide[aria-current=true] video:not([data-failed=true])');if(!v)return;if(v.paused){reelUserPaused=false;v.dataset.activated='true';v.play().catch(()=>syncReelMediaButtons(v))}else{reelUserPaused=true;v.pause()}syncReelMediaButtons(v)}
+function toggleReelAudio(){const v=feed.querySelector('.reel-slide[aria-current=true] video:not([data-failed=true])');if(!v)return;v.muted=!v.muted;syncReelMediaButtons(v)}
 function bindNaturalReels(){
  feed.addEventListener('scroll',()=>{if(reelFramePending)return;reelFramePending=true;requestAnimationFrame(()=>{reelFramePending=false;handleReelsScroll();if(currentView==='reels'&&history.state?.popitryReels)history.replaceState({...history.state,scroll:feed.scrollTop,tab:reelTab},'','#sana-ozel')})},{passive:true});
  feed.addEventListener('wheel',e=>{if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.closest('video'))return;e.preventDefault();reelWheelDelta+=e.deltaY;const now=Date.now();if(Math.abs(reelWheelDelta)>42&&now-reelWheelAt>300){scrollReelBy(reelWheelDelta>0?1:-1);reelWheelAt=now;reelWheelDelta=0}},{passive:false});
@@ -1247,7 +1298,7 @@ function renderGallery(p){
  const images=p.images||[];galleryIndex=0;const many=images.length>1;$('detGalleryNav').closest('.detail-gallery').dataset.many=String(many);
  $('detGalleryNav').innerHTML=images.map((src,i)=>`<button type="button" aria-label="Görsel ${i+1}" data-image-index="${i}" onclick="selectGallery(${i})"><img alt="" src="${escHTML(src)}" loading="lazy"></button>`).join('');
  $('detGalleryDots').innerHTML=images.map((_,i)=>`<button type="button" aria-label="${i+1}. fotoğrafı göster" data-image-index="${i}" onclick="selectGallery(${i})"><span aria-hidden="true"></span></button>`).join('');
- $('detGalleryNav').hidden=!many;$('detGalleryDots').hidden=!many;$('detZoom').hidden=!images.length;$('detVideo').hidden=!p.video;if(p.video)$('detVideo').href=p.video;else $('detVideo').removeAttribute('href');
+ $('detGalleryNav').hidden=!many;$('detGalleryDots').hidden=!many;$('detZoom').hidden=!images.length;const video=supportedReelVideo(p.video);$('detVideo').hidden=!video;if(video)$('detVideo').href=video;else $('detVideo').removeAttribute('href');
  const discount=Number.isFinite(p.old)&&Number.isFinite(p.price)&&p.old>0&&p.price>=0&&p.price<p.old?Math.round((p.old-p.price)/p.old*100):0;
  $('detGalleryBadge').hidden=discount<=0;$('detGalleryBadge').textContent=discount>0?'%'+discount+' indirim':'';
  selectGallery(0)
