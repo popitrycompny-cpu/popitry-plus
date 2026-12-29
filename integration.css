@@ -1092,3 +1092,60 @@ body:has(#view-reels.active #rx.natural-reels.open) :is(header.topbar,.main-nav,
  #ai2.ai-premium>form{min-height:44px;padding:5px 5px 5px 14px!important}
  #ai2.ai-premium>form button{min-height:36px;padding:7px 14px!important;font-size:12px!important}
 }
+
+/* Owner's exact IMG_2151 AI reference: no redundant navigation or hero card. */
+#view-ai.active #ai2.ai-reference.open{display:flex!important;height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;overflow:hidden!important;flex-direction:column!important;justify-content:flex-start!important;align-items:center!important;padding:calc(8px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))!important;background:#f8f8fa!important;color:#1e1f21!important}
+body.dark #view-ai.active #ai2.ai-reference.open{background:var(--bg)!important;color:var(--ink)!important}
+#ai2.ai-reference>header{display:flex!important;flex:0 0 36px!important;max-width:780px!important;width:100%;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;gap:8px}
+#ai2.ai-reference>header>div{display:none;flex:1;text-align:center;min-width:0}
+#ai2.ai-reference.ai-context-active>header>div{display:flex;flex-direction:column;gap:2px}
+#ai2.ai-reference #ai2Title{font-size:13px!important}
+#ai2.ai-reference #aiHeaderSub{font-size:10px}
+#ai2.ai-reference #aix,#ai2.ai-reference #ainew{border:0!important;background:transparent!important;color:#858589!important;font-size:12px!important;padding:7px 9px!important;min-height:36px}
+#ai2.ai-reference #aix{font-size:18px!important;line-height:1}
+#ai2.ai-reference.ai-context-active #aix{font-size:12px!important}
+#ai2.ai-reference #ainew[hidden]{display:none!important}
+#ai2.ai-reference>#ailog{flex:1 1 0!important;min-height:0!important;max-width:780px!important;width:100%;margin:0!important;padding:6px 0!important;display:flex!important;flex-direction:column!important;gap:8px!important;overflow:auto!important;overscroll-behavior:contain;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;scrollbar-width:thin}
+#ai2.ai-reference #aiChatLog{display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%}
+#ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false] #aiChatLog{flex:1 1 auto;justify-content:center;align-items:center;margin:auto 0;width:100%;gap:0}
+#ai2.ai-reference .ai-reference-start{width:min(100%,520px);max-width:100%!important;align-items:center;text-align:center;padding:0 0 5px;gap:13px}
+#ai2.ai-reference .ai-reference-start h2{margin:0;font-size:clamp(27px,8.4vw,36px);font-weight:750;letter-spacing:-.055em;line-height:1.13;color:inherit}
+#ai2.ai-reference .ai-reference-start p{color:#858589;font-size:clamp(14px,4vw,16px);line-height:1.52;margin:0;max-width:365px;text-align:center;font-weight:400}
+#ai2.ai-reference .ai-reference-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;width:min(100%,460px);max-width:100%;margin:20px auto 0;align-self:center}
+#ai2.ai-reference .ai-reference-pills button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;background:#fff!important;color:#222326!important;border:1px solid #e4e4e7!important;border-radius:999px!important;box-shadow:0 2px 9px rgba(25,25,31,.025);padding:8px 7px!important;font-size:clamp(11px,3.35vw,14px);font-weight:600;line-height:1.1;white-space:nowrap}
+#ai2.ai-reference .ai-reference-pills button svg{flex:none;color:#858589;width:17px;height:17px}
+#ai2.ai-reference .ai-reference-pills button>span{display:inline;width:auto;height:auto;background:transparent;color:inherit;font-size:inherit;border-radius:0;min-width:0;letter-spacing:-.015em}
+body.dark #ai2.ai-reference .ai-reference-pills button{background:var(--bg-elevated)!important;color:var(--ink)!important;border-color:var(--hairline)!important}
+#ai2.ai-reference .ai-reference-context-welcome{padding:14px 4px 5px;gap:6px;align-self:center}
+#ai2.ai-reference .ai-context-active .ai-reference-context-welcome h2{font-size:18px}
+#ai2.ai-reference #aiRecommendations{flex:0 0 auto;max-height:none;overflow:visible;padding:10px;background:var(--bg-elevated);border:1px solid var(--hairline);border-radius:18px;gap:8px}
+#ai2.ai-reference #aiRecommendations[data-empty=true]{display:none!important}
+#ai2.ai-reference #aiRecommendations h2{font-size:14px}
+#ai2.ai-reference #aiBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ai2.ai-reference #aiBoard>.prod-card{max-width:none}
+#ai2.ai-reference>#aich{flex:0 0 auto!important;max-width:780px!important;width:100%;padding:2px 0 8px!important}
+#ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false]>#aich{display:none!important}
+#ai2.ai-reference>form{flex:0 0 auto!important;display:flex!important;align-items:center!important;max-width:780px!important;width:100%;min-height:58px;padding:7px 8px 7px 20px!important;margin:0!important;background:#fbfbfc!important;border:1px solid #e6e6e8!important;border-radius:999px!important;box-shadow:0 6px 25px rgba(25,25,31,.055)!important;gap:8px}
+#ai2.ai-reference>form input{font-size:16px!important;letter-spacing:-.025em;color:inherit!important}
+#ai2.ai-reference>form input::placeholder{color:#8d8d92}
+#ai2.ai-reference>form button{display:grid!important;place-items:center;width:42px;height:42px;min-height:42px;flex:0 0 42px!important;padding:0!important;border-radius:50%!important;border:0!important;background:#e8e8eb!important;color:#7d7d81!important;font-size:23px!important;font-weight:500!important;line-height:1}
+#ai2.ai-reference>form input:not(:placeholder-shown)+button{background:#28282b!important;color:#fff!important}
+body.dark #ai2.ai-reference>form{background:var(--bg-elevated)!important;border-color:var(--hairline)!important}
+#ai2.ai-reference .ai-real-status{flex:0 0 auto;flex-wrap:wrap;max-width:780px;justify-content:center;min-height:19px;margin:9px 0 0;gap:3px 8px;text-align:center;line-height:1.25}
+#ai2.ai-reference .ai-real-status p{font-size:10px;color:#858589;margin:0}
+#ai2.ai-reference .ai-real-status>button{min-height:28px;font-size:11px!important;padding:4px 9px!important}
+#ai2.ai-reference .ai-real-status>button[hidden]{display:none!important}
+#ai2.ai-reference .ai-privacy{font-size:10px;max-width:780px;margin:2px 0 0;color:#9a9a9f;flex:0 0 auto}
+body.source-overlay:has(#ai2.ai-reference.open) .bottom-dock-wrap{display:none!important}
+@media(max-width:600px){#ai2.ai-reference #aiBoard{grid-template-columns:minmax(0,1fr)}#ai2.ai-reference .ai-reference-pills button{min-height:39px}#ai2.ai-reference .ai-reference-start h2{white-space:nowrap}}
+@media(max-width:350px){#ai2.ai-reference .ai-reference-start h2{font-size:25px}#ai2.ai-reference .ai-reference-pills{gap:6px}#ai2.ai-reference .ai-reference-pills button{font-size:11px;padding:7px 4px!important}#ai2.ai-reference .ai-reference-pills button svg{width:15px;height:15px}#ai2.ai-reference>form input{font-size:14px!important}}
+
+/* Match the reference proportions on a tall phone, without shifting short views. */
+#ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false] .ai-privacy{display:none}
+#view-ai.active #ai2.ai-reference.open:not(.ai-context-active)[data-has-messages=false][data-has-failure=false]{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))!important}
+#ai2.ai-reference .ai-reference-start h2{font-size:clamp(27px,9vw,38px);letter-spacing:-.045em}
+#ai2.ai-reference .ai-reference-start p{max-width:340px}
+#ai2.ai-reference .ai-reference-pills button{font-weight:500;font-size:clamp(11px,3.55vw,14px)}
+#ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false] .ai-real-status{margin-top:13px;min-height:20px}
+@media(min-height:700px) and (max-width:600px){#ai2.ai-reference:not(.ai-context-active)[data-has-messages=false][data-has-failure=false] .ai-reference-start{transform:translateY(min(5.5dvh,49px));gap:15px}#ai2.ai-reference .ai-reference-start p{max-width:330px}}
+@media(max-width:350px){#ai2.ai-reference .ai-reference-start h2{font-size:25px}#ai2.ai-reference .ai-reference-pills button{font-size:11px}}
